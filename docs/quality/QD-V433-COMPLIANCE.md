@@ -1,13 +1,16 @@
 # QD-V433 Compliance — kariricode/authenticator 4.2.0
 
-- **Status: PENDING**
+- **Status: PASS**
 - **Date:** 2026-11-27
 - **Specification:** KaririCode Spec v4.3.3 · ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes on a local run. The status stays
-PENDING until the first CI run on GitHub passes; it then turns PASS, and
-FAIL if a gate fails.
+Every automated gate of §29.1 passes locally and in the project's CI
+(E-006): run
+[46092125996](https://github.com/KaririCode-PHP/authenticator/actions/runs/46092125996)
+passed the gates on PHP 8.4 and the suites on PHP 8.5 with the lowest
+dependencies, at `09543be`, with the numbers §1 lists (538 tests; 767
+mutants, covered MSI 91 %, mutation code coverage 100 %).
 
 ## 1. Gates (§29.1)
 
