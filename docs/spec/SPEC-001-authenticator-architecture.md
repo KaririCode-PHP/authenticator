@@ -155,7 +155,7 @@ and total duration.
 
 ## 11. Error Model
 
-kariricode/authenticator owns **8400–8599** (ADR-010; to be registered).
+CODE-BLOCKS.md of kariricode/exception registers **8400–8499** under the prefix AU for this verification layer (status claimed) and proposes 8800–8899 for the login layer of 5.0.0, since processor-pipeline already throws from 8500–8599 (ADR-010).
 
 | Code | Type | Raised when |
 |---|---|---|
@@ -181,26 +181,24 @@ the root `ExceptionInterface` until the contract adds one (ADR-009).
 | Secrets in logs | query-string keys opt-in; `#[\SensitiveParameter]`; vague client messages; secret scan in `composer security` |
 | Error-path bypass | fail-closed pipeline; every `catch` reviewed by a conformance test |
 
-## 13. Quality Gates (measured 2026-10-01, PHP 8.4.23 static; coverage and mutation on PHP 8.4.26 + pcov)
+## 13. Quality Gates (measured 2026-11-27, PHP 8.4.28 + pcov, KaririCode Devkit 1.2.2)
 
 | Gate (§29.1) | Command | Result |
 |---|---|---|
 | Tests | `composer test` | 538 tests, 2 832 assertions — Unit 257, Integration 9, Conformance 272 |
 | Static analysis | `composer phpstan` | level max + strict rules: 0 errors |
-| Type coverage | `composer psalm` | level 1: 0 errors; 98.7 % of types inferred |
+| Type coverage | `composer psalm` | level 1: 0 errors; 98.76 % of types inferred |
 | Style | `composer cs-check` | PER Coding Style (php-cs-fixer `@PER-CS`, 3.0): 0 files |
-| Complexity | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 (two documented constructor exceptions), cognitive ≤ 15: 0 violations |
-| Mutation | `composer infection` | covered MSI 91 % — 771 mutants, 705 killed, 2 timeouts, mutation code coverage 100 % (target 80 %, §19.4) |
-| Coverage | PHPUnit + pcov | lines 98.9 %, methods 95.8 % |
-| Security | `composer security` | `composer audit` + secret scan: clean |
-| SBOM | `composer sbom` | CycloneDX 1.5 |
+| Complexity | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 (one baselined constructor, ADR-011), cognitive ≤ 15: 0 violations |
+| Mutation | `composer mutation` | MSI 91.3 % — 767 mutants, 698 killed, 2 timeouts, 67 escaped, mutation code coverage 100 % (target 80 %, §19.4) |
+| Coverage | PHPUnit + pcov | lines 98.3 %, methods 93.0 % |
+| Security | `composer security` | validate, audit of both locks, secret scan: clean |
+| SBOM | `composer sbom` | CycloneDX 1.5: 2 runtime components |
 
 ## 14. Known Limitations
 
-- kariricode/contract 2.11.0 is not on Packagist yet: verification used a
-  mirror of the four contract types consumed here, rebuilt from the
-  contract's ADR-005. `composer.lock` is not shipped for the same reason.
-- CI (`.github/workflows/ci.yml`, SHA-pinned actions) has not run yet.
+- The exceptions are not on the kariricode/exception bases yet: they move
+  with the contract's decision on a 401 family (ADR-009, ADR-011).
 - Keys are bound to an algorithm family, not to a single algorithm.
 - `InMemoryReplayGuard` does not share state between PHP-FPM workers.
 - php-cs-fixer offers PER-CS up to 3.0; the spec names 3.1.
@@ -219,3 +217,4 @@ the root `ExceptionInterface` until the contract adds one (ADR-009).
 | [008](../adr/ADR-008-token-revocation-at-the-edge.md) | Token Revocation at the Edge |
 | [009](../adr/ADR-009-contract-2-11-alignment.md) | Alignment with kariricode/contract 2.11.0 |
 | [010](../adr/ADR-010-single-authenticator.md) | One kariricode/authenticator — Merge of the Two Code Bases |
+| [011](../adr/ADR-011-toolchain-through-kcode.md) | Quality Gates through KaririCode Devkit, with the Root Configs |

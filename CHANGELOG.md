@@ -3,12 +3,28 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
-## [4.2.0] - 2026-10-01
+## [Unreleased]
+
+## [4.2.0] - 2026-11-27
 
 Alignment with kariricode/contract 2.11.0 and KaririCode Spec v4.3.3, and
 preparation of the merge of the two `kariricode/authenticator` code bases
 (ADR-010). Not on Packagist yet; strict SemVer would call the identity and
 exception changes major — 4.2.0 is used because no 4.x release was published.
+
+### Toolchain (ADR-011, 2026-11-27)
+
+- The gates run through KaririCode Devkit with the configs committed at the
+  root: `devkit.php` pins PHPUnit 11.5.56, PHPStan 2.3.7 with the strict
+  rules and the cognitive-complexity rule, Psalm 6.19.1, PHP-CS-Fixer
+  3.95.27 and Infection 0.35.5. `require-dev` keeps the PSR-7/15/17 test
+  packages; `phpstan.complexity.neon` is merged into `phpstan.neon`.
+- `composer.lock` is committed (it was ignored), resolved from Packagist;
+  `composer security` validates the manifest and audits both locks;
+  `composer mutation` replaces `composer infection`.
+- `extra.kariricode` declares the error-code range, AU 8400–8499.
+- CI installs kcode by version and SHA-256 and runs the suites again on
+  PHP 8.5 with the lowest dependencies.
 
 ### Decisions (ADR-008 – ADR-010)
 

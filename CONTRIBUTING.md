@@ -2,33 +2,31 @@
 
 ## Requirements
 
-- PHP 8.4+ with ext-openssl; pcov or Xdebug for `composer infection`
+- PHP 8.4+ with ext-openssl; pcov or Xdebug for `composer mutation`
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) 1.2.2 (`kcode`), checked against its published SHA-256
 - Composer 2.x
 
 ## Setup
 
-kariricode/contract 2.11 is not on Packagist yet. Point Composer at a local
-checkout before installing:
-
 ```bash
-composer config repositories.contract path ../kariricode-contract
-composer install
+composer install     # the runtime and the PSR test packages, from composer.lock
+kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-011)
 ```
 
 ## Quality Gates (Spec v4.3.3 §29.1)
 
-Every pull request must pass `composer check`, and `composer infection` in CI.
+Every pull request must pass `composer check` and `composer security`.
 
 | Gate | Command | Configuration |
 |---|---|---|
 | Style | `composer cs-check` (`cs-fix` to apply) | `.php-cs-fixer.dist.php` — PER Coding Style |
 | Static analysis | `composer phpstan` | `phpstan.neon` — level max + strict rules |
 | Types | `composer psalm` | `psalm.xml` — error level 1 |
-| Complexity | `composer complexity` | conformance test + `phpstan.complexity.neon` (cognitive ≤ 15) |
-| Tests | `composer test` | `phpunit.xml.dist` — Unit, Integration, Conformance |
-| Mutation | `composer infection` | `infection.json5` — MSI and covered MSI ≥ 80 % |
-| Security | `composer security` | `composer audit` + `tools/secret-scan.php` |
-| SBOM | `composer sbom` | `tools/sbom.php` → `build/sbom.cdx.json` (CycloneDX 1.5) |
+| Complexity | `composer complexity` | `tools/complexity.php` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
+| Tests | `composer test` | `phpunit.xml.dist` — unit, integration, conformance |
+| Mutation | `composer mutation` | `infection.json5` — MSI and covered MSI ≥ 80 % |
+| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `tools/secret-scan.php` |
+| SBOM | `composer sbom` | `tools/sbom.php` → `sbom.cdx.json` (CycloneDX 1.5) |
 
 ## Code Standards
 

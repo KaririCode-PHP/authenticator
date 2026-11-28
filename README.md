@@ -39,15 +39,6 @@ Spec v4.3.3 — see §7.
 composer require kariricode/authenticator
 ```
 
-Neither this package nor kariricode/contract 2.11 is on Packagist yet. Until
-they are, declare both as VCS or path repositories:
-
-```json
-"repositories": [
-    { "type": "path", "url": "../kariricode-contract" },
-    { "type": "path", "url": "../kariricode-authenticator" }
-]
-```
 
 ## 4. Architecture
 
@@ -326,21 +317,26 @@ the login layer after the merge (ADR-010).
 ## 9. Testing and Quality Gates
 
 ```bash
-composer check              # cs-check + phpstan + psalm + complexity + test + security
+composer install            # the runtime and the PSR test packages, from composer.lock
+kcode init                  # the toolchain pinned in devkit.php, into .kcode/
+composer check              # cs-check + phpstan + psalm + complexity + the three suites + mutation
 composer test-conformance   # Spec rules (AST), fail-closed security suite, error codes
-composer infection          # mutation testing (needs pcov or Xdebug)
-composer sbom               # CycloneDX 1.5 → build/sbom.cdx.json
+composer security           # validate, audit of both locks, secret scan
+composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
-Results for 4.2.0: 538 tests / 2 832 assertions passing; PHPStan level max and
-Psalm level 1 without errors; 0 style violations (PER Coding Style); every
-method within cyclomatic 10, cognitive 15, nesting 3; line coverage 98.9 %;
-covered MSI 91 %; `composer audit` and the secret scan clean.
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
+with the configs committed at the root (ADR-011). Results for 4.2.0, measured
+on 2026-11-27: 538 tests / 2 832 assertions passing; PHPStan level max with
+the strict rules and Psalm level 1 without errors; 0 style violations (PER
+Coding Style); every method within cyclomatic 10, cognitive 15, nesting 3;
+line coverage 98.3 %; MSI 91.3 %; `composer audit` and the secret scan clean.
+Details: [docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## 10. Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests must pass
-`composer quality`.
+`composer check` and `composer security`.
 
 ## 11. Changelog
 
