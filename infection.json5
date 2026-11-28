@@ -1,10 +1,16 @@
 {
-    "$schema": "vendor/infection/infection/resources/schema.json",
+    "$schema": ".kcode/vendor/infection/infection/resources/schema.json",
+    // Spec V4.3.3 §19.4: MSI >= 80% on core domain code. The suites keep no
+    // state outside the process, so mutant runs can share the machine.
     "source": { "directories": ["src"] },
     "timeout": 20,
-    "logs": { "text": ".infection/infection.log", "summary": ".infection/summary.log" },
+    "phpUnit": {
+        "customPath": ".kcode/vendor/bin/phpunit"
+    },
+    "logs": { "text": "build/infection/infection.log", "summary": "build/infection/summary.log" },
     "mutators": { "@default": true },
-    // Spec v4.3.3 §19.4: MSI >= 80% on core domain code
     "minMsi": 80,
-    "minCoveredMsi": 80
+    "minCoveredMsi": 80,
+    "testFramework": "phpunit",
+    "testFrameworkOptions": "--testsuite=unit,integration"
 }

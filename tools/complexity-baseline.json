@@ -1,0 +1,5 @@
+{
+    "parameters": {
+        "Identity::__construct": "The value object of an authenticated identity: subject, scheme and claims promoted, plus the role and scope lists, which the constructor stores deduplicated as kariricode/contract's Identity requires, so they cannot be promoted."
+    }
+}

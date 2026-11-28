@@ -1,8 +1,9 @@
 /vendor/
-composer.lock
+/.kcode/
 /.phpunit.cache/
 .php-cs-fixer.cache
 .phpunit.result.cache
 /coverage/
 /.infection/
 /build/
+/sbom.cdx.json

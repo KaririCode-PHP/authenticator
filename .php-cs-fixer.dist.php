@@ -7,7 +7,8 @@ declare(strict_types=1);
  * PSR-12) is the formatting floor.
  */
 $finder = PhpCsFixer\Finder::create()
-    ->in([__DIR__ . '/src', __DIR__ . '/tests']);
+    ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools'])
+    ->append([__FILE__, __DIR__ . '/devkit.php']);
 
 return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
