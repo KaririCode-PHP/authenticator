@@ -1,0 +1,10 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": { "directories": ["src"] },
+    "timeout": 20,
+    "logs": { "text": ".infection/infection.log", "summary": ".infection/summary.log" },
+    "mutators": { "@default": true },
+    // Spec v4.3.3 §19.4: MSI >= 80% on core domain code
+    "minMsi": 80,
+    "minCoveredMsi": 80
+}

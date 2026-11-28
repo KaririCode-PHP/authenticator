@@ -1,0 +1,113 @@
+{
+    "name": "kariricode/authenticator",
+    "description": "Protocol-agnostic authentication for PHP 8.4+: credential extraction, JWT/API key/Basic/mTLS validation and identity resolution for HTTP (PSR-15), gRPC and WebSocket.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "kariricode",
+        "authentication",
+        "jwt",
+        "jws",
+        "mtls",
+        "api-key",
+        "psr-15",
+        "grpc",
+        "websocket",
+        "arfa"
+    ],
+    "authors": [
+        {
+            "name": "Walmir Silva",
+            "email": "walmir.silva@kariricode.org"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "ext-openssl": "*",
+        "kariricode/contract": "^2.11",
+        "psr/clock": "^1.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "infection/infection": "^0.35.5",
+        "nikic/php-parser": "^5.4",
+        "nyholm/psr7": "^1.8",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^11.0",
+        "psr/http-factory": "^1.1",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0",
+        "tomasvotruba/cognitive-complexity": "^1.2",
+        "vimeo/psalm": "^6.19"
+    },
+    "suggest": {
+        "psr/http-server-middleware": "Required by Integration\\HttpAuthenticationMiddleware (PSR-15)",
+        "psr/http-factory": "Required by Integration\\HttpAuthenticationMiddleware (PSR-17 response factory)",
+        "kariricode/http": "PSR-7/17 implementation and ClientCertificateMiddleware (mTLS request attribute)",
+        "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor",
+        "kariricode/websocket": "Handshake headers for Extractor\\HandshakeCredentialExtractor"
+    },
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\Authenticator\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\Authenticator\\Tests\\": "tests/",
+            "KaririCode\\Grpc\\": "tests/Stubs/Grpc/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test-unit": "phpunit --testsuite Unit",
+        "test-integration": "phpunit --testsuite Integration",
+        "test-conformance": "phpunit --testsuite Conformance",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "psalm --no-progress --show-info=false",
+        "cs-check": "php-cs-fixer fix --dry-run --diff --using-cache=no",
+        "cs-fix": "php-cs-fixer fix --using-cache=no",
+        "complexity": [
+            "phpunit --testsuite Conformance --filter testMethodsStayWithinComplexityBudgets",
+            "phpstan analyse --no-progress --memory-limit=1G -c phpstan.complexity.neon"
+        ],
+        "infection": "infection --threads=max --show-mutations=0 --no-progress",
+        "security": [
+            "@composer audit",
+            "@php tools/secret-scan.php"
+        ],
+        "sbom": "@php tools/sbom.php",
+        "check": [
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@test",
+            "@security"
+        ],
+        "quality": "@check"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    },
+    "extra": {
+        "kariricode": {
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.3.3"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

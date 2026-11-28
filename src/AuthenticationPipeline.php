@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator;
+
+use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Contract\CredentialExtractor;
+use KaririCode\Authenticator\Contract\IdentityProvider;
+use KaririCode\Authenticator\Contract\TokenValidator;
+use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Result\AuthenticationResult;
+
+/**
+ * The authentication flow: extract → validate → resolve.
+ *
+ * ARFA 1.3 P2 (Reactive Flow Composition): three independent stages
+ * composed into one decision. ARFA 1.3 P4 (Protocol Agnosticism): the
+ * extractor is the only protocol-aware stage.
+ *
+ * Spec v4.3.3: Stateless service (`final readonly`). Fail closed (Spec V4.3
+ * §8.3): a throwable from any stage becomes an InternalError result
+ * (HTTP 503 / gRPC UNAVAILABLE), never an authenticated one. The scheme
+ * of the extracted credential is passed to the identity provider and
+ * recorded on the result, so identities always carry the scheme that was
+ * actually validated.
+ *
+ * Preconditions: the extractor, validator and identity provider are
+ * configured for the same credential types; the pipeline adds no policy of
+ * its own.
+ *
+ * Thread-safety: immutable; one instance can serve every request when its
+ * collaborators are safe to share.
+ *
+ * Side effects: none of its own; collaborators may write (a ReplayGuard, a
+ * user store).
+ *
+ * Example:
+ *
+ *     $pipeline = new AuthenticationPipeline(
+ *         extractor: new HttpCredentialExtractor(),
+ *         validator: new JwtValidator(['default' => $publicKeyPem]),
+ *         identityProvider: new ClaimsIdentityProvider(),
+ *     );
+ *     $result = $pipeline->authenticate($psrRequest);
+ *
+ * References: ADR-001; Spec v4.3.3 §8.3 (fail closed); RFC 9110 §11.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc9110#section-11
+ */
+final readonly class AuthenticationPipeline implements Authenticator
+{
+    public function __construct(
+        private CredentialExtractor $extractor,
+        private TokenValidator $validator,
+        private IdentityProvider $identityProvider,
+    ) {}
+
+    #[\Override]
+    public function authenticate(mixed $source): AuthenticationResult
+    {
+        try {
+            $credential = $this->extractor->extract($source);
+        } catch (\Throwable $e) {
+            return AuthenticationResult::failure(FailureReason::InternalError, 'Extraction error: ' . $e->getMessage());
+        }
+
+        if ($credential === null) {
+            return AuthenticationResult::failure(FailureReason::MissingCredential);
+        }
+
+        $scheme = $credential->scheme();
+
+        try {
+            $validation = $this->validator->validate($credential);
+            if (!$validation->valid) {
+                return AuthenticationResult::failure(
+                    $validation->reason ?? FailureReason::InvalidCredentials,
+                    $validation->detail,
+                    $scheme,
+                );
+            }
+
+            $identity = $this->identityProvider->resolve($validation->claims, $scheme);
+        } catch (\Throwable $e) {
+            return AuthenticationResult::failure(FailureReason::InternalError, 'Pipeline error: ' . $e->getMessage(), $scheme);
+        }
+
+        if ($identity === null) {
+            /** @var mixed $subject */
+            $subject = $validation->claims['sub'] ?? null;
+
+            return AuthenticationResult::failure(
+                FailureReason::SubjectNotFound,
+                'No identity for subject ' . (is_string($subject) ? $subject : '(missing)'),
+                $scheme,
+            );
+        }
+
+        return AuthenticationResult::success($identity, $scheme);
+    }
+}

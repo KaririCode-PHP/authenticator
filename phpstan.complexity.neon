@@ -1,0 +1,15 @@
+# Spec v4.3.3 §13: cognitive complexity <= 15 per method (Campbell/SonarSource).
+# Cyclomatic complexity, nesting and parameter budgets are checked by
+# tests/Conformance/ArfaConformanceTest (composer complexity runs both).
+includes:
+    - vendor/tomasvotruba/cognitive-complexity/config/extension.neon
+
+parameters:
+    level: 0
+    paths:
+        - src
+    scanDirectories:
+        - tests/Stubs/Grpc
+    cognitive_complexity:
+        function: 15
+        class: 80

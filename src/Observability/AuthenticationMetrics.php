@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Observability;
+
+use KaririCode\Authenticator\Contract\AuthenticationObserver;
+use KaririCode\Authenticator\Result\AuthenticationResult;
+
+/**
+ * In-process counters of authentication outcomes.
+ *
+ * ARFA 1.3 P5 (Continuous Observability): out-of-the-box metrics —
+ * attempts, successes, failures per reason, attempts per scheme and
+ * latency — readable by a health endpoint or scraped into a metrics
+ * backend.
+ *
+ * Spec v4.3.3: Entity (`public private(set)`, PHP 8.4 asymmetric
+ * visibility): readable everywhere, written only by observe(). Labels
+ * are the enums' backing values, so cardinality is bounded. Counters live
+ * in process memory: aggregate across workers in the metrics backend.
+ *
+ * Preconditions: counts only what observe() receives; aggregate across
+ * workers in the metrics backend.
+ *
+ * Thread-safety: not synchronized: one instance per process or worker.
+ *
+ * Side effects: observe() updates the counters.
+ *
+ * Example:
+ *
+ *     $metrics = new AuthenticationMetrics();
+ *     $authenticator = new ObservedAuthenticator($pipeline, $metrics);
+ *     // ...
+ *     $metrics->attempts;                // 120
+ *     $metrics->failed;                  // 7
+ *     $metrics->attemptsByScheme;        // ['Bearer' => 110, 'none' => 10]
+ *
+ * References: ADR-006; OpenTelemetry metrics semantic conventions.
+ *
+ * @see https://opentelemetry.io/docs/specs/semconv/general/metrics/
+ */
+final class AuthenticationMetrics implements AuthenticationObserver
+{
+    public private(set) int $attempts = 0;
+
+    public private(set) int $succeeded = 0;
+
+    /** @var array<string, int> FailureReason value => count */
+    public private(set) array $failuresByReason = [];
+
+    /** @var array<string, int> AuthenticationScheme value (or "none") => count */
+    public private(set) array $attemptsByScheme = [];
+
+    public private(set) float $totalDurationSeconds = 0.0;
+
+    public int $failed {
+        get => $this->attempts - $this->succeeded;
+    }
+
+    #[\Override]
+    public function observe(AuthenticationResult $result, float $durationSeconds): void
+    {
+        ++$this->attempts;
+        $this->totalDurationSeconds += $durationSeconds;
+
+        $scheme = $result->scheme === null ? 'none' : $result->scheme->value;
+        $this->attemptsByScheme[$scheme] = ($this->attemptsByScheme[$scheme] ?? 0) + 1;
+
+        if ($result->authenticated) {
+            ++$this->succeeded;
+
+            return;
+        }
+
+        $reason = $result->reason === null ? 'unauthenticated' : $result->reason->value;
+        $this->failuresByReason[$reason] = ($this->failuresByReason[$reason] ?? 0) + 1;
+    }
+}

@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Validator;
+
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Validator\JwtValidationPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class JwtValidationPolicyTest extends TestCase
+{
+    public function testSecureDefaults(): void
+    {
+        $policy = new JwtValidationPolicy();
+
+        self::assertSame(['RS256'], $policy->allowedAlgorithms);
+        self::assertTrue($policy->requireExpiration);
+        self::assertSame(30, $policy->clockSkew);
+        self::assertSame([], $policy->audiences);
+    }
+
+    public function testRejectsEmptyAllowlist(): void
+    {
+        $this->expectExceptionCode(ConfigurationException::EMPTY_ALGORITHM_ALLOWLIST);
+
+        new JwtValidationPolicy(allowedAlgorithms: []);
+    }
+
+    #[DataProvider('unsupportedAlgorithms')]
+    public function testRejectsUnsupportedAlgorithms(string $algorithm): void
+    {
+        $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
+
+        new JwtValidationPolicy(allowedAlgorithms: ['RS256', $algorithm]);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unsupportedAlgorithms(): iterable
+    {
+        yield 'none' => ['none'];
+        yield 'lowercase' => ['hs256'];
+        yield 'PS256 (not implemented)' => ['PS256'];
+    }
+
+    #[DataProvider('clockSkews')]
+    public function testClockSkewBounds(int $skew, bool $valid): void
+    {
+        if (!$valid) {
+            $this->expectExceptionCode(ConfigurationException::INVALID_CLOCK_SKEW);
+        }
+
+        self::assertSame($skew, (new JwtValidationPolicy(clockSkew: $skew))->clockSkew);
+    }
+
+    /** @return iterable<string, array{int, bool}> */
+    public static function clockSkews(): iterable
+    {
+        yield 'zero' => [0, true];
+        yield 'five minutes' => [300, true];
+        yield 'negative' => [-1, false];
+        yield 'too large' => [301, false];
+    }
+
+    public function testTypeMatchingFollowsRfc7515(): void
+    {
+        $policy = new JwtValidationPolicy(tokenType: 'at+jwt');
+
+        self::assertTrue($policy->acceptsType('at+jwt'));
+        self::assertTrue($policy->acceptsType('application/AT+JWT'));
+        self::assertFalse($policy->acceptsType('JWT'));
+        self::assertFalse($policy->acceptsType(null));
+        self::assertTrue((new JwtValidationPolicy())->acceptsType(null));
+    }
+}

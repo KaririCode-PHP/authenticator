@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Credential;
+
+use KaririCode\Authenticator\Contract\Credential;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+
+/**
+ * A bearer token (JWT or opaque) exactly as the client sent it.
+ *
+ * ARFA 1.3 P1 (Immutable State Transformation): immutable carrier of
+ * untrusted material; nothing is parsed or verified here.
+ *
+ * Spec v4.3.3: Value Object (`final readonly`). The token is marked
+ * #[\SensitiveParameter], so it is redacted from stack traces.
+ *
+ * Preconditions: the token is opaque or a JWS compact serialization; nothing
+ * is verified here.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $token = new BearerToken('eyJhbGciOi...');
+ *     $token->isJwtFormat(); // true
+ *
+ * References: RFC 6750 §2.1.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc6750
+ */
+final readonly class BearerToken implements Credential
+{
+    public function __construct(
+        #[\SensitiveParameter]
+        public string $token,
+    ) {}
+
+    #[\Override]
+    public function scheme(): AuthenticationScheme
+    {
+        return AuthenticationScheme::Bearer;
+    }
+
+    /** Three dot-separated segments — the JWS compact serialization shape. */
+    public function isJwtFormat(): bool
+    {
+        return substr_count($this->token, '.') === 2;
+    }
+}

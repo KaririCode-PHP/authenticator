@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Observability;
+
+use KaririCode\Authenticator\Contract\AuthenticationObserver;
+use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Result\AuthenticationResult;
+
+/**
+ * Times every authentication attempt and reports it to observers.
+ *
+ * ARFA 1.3 P5 (Continuous Observability): the measurement point for
+ * traces, metrics and structured logs, added by decoration so the
+ * pipeline itself stays free of telemetry code.
+ *
+ * Spec v4.3.3: Stateless service (`final readonly`) — a decorator. The
+ * result is decided before observers run and is returned unchanged.
+ * Observer throwables are discarded: telemetry must not change the
+ * outcome of the operation it measures (OpenTelemetry error-handling
+ * principle). This does not fail open — nothing an observer does can
+ * authenticate a request.
+ *
+ * Preconditions: observers must not throw; their errors are discarded.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: notifies every observer once per attempt.
+ *
+ * Example:
+ *
+ *     $metrics = new AuthenticationMetrics();
+ *     $authenticator = new ObservedAuthenticator($pipeline, $metrics, $logObserver);
+ *     $authenticator->authenticate($request);
+ *     $metrics->failuresByReason; // ['expired' => 3, ...]
+ *
+ * References: ADR-006; OpenTelemetry error handling.
+ *
+ * @see https://opentelemetry.io/docs/specs/otel/error-handling/
+ */
+final readonly class ObservedAuthenticator implements Authenticator
+{
+    /** @var list<AuthenticationObserver> */
+    private array $observers;
+
+    public function __construct(
+        private Authenticator $inner,
+        AuthenticationObserver ...$observers,
+    ) {
+        $this->observers = array_values($observers);
+    }
+
+    #[\Override]
+    public function authenticate(mixed $source): AuthenticationResult
+    {
+        $started = hrtime(true);
+        $result = $this->inner->authenticate($source);
+        $durationSeconds = ((float) hrtime(true) - (float) $started) / 1e9;
+
+        foreach ($this->observers as $observer) {
+            try {
+                $observer->observe($result, $durationSeconds);
+            } catch (\Throwable) {
+                // Telemetry failures never change the authentication outcome.
+            }
+        }
+
+        return $result;
+    }
+}

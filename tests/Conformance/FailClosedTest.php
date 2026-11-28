@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Conformance;
+
+use KaririCode\Authenticator\AuthenticationPipeline;
+use KaririCode\Authenticator\Contract\Credential;
+use KaririCode\Authenticator\Contract\CredentialExtractor;
+use KaririCode\Authenticator\Contract\Identity as IdentityContract;
+use KaririCode\Authenticator\Contract\IdentityProvider;
+use KaririCode\Authenticator\Contract\TokenValidator;
+use KaririCode\Authenticator\Credential\BearerToken;
+use KaririCode\Authenticator\Credential\ClientCertCredential;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Extractor\MetadataCredentialExtractor;
+use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Result\ValidationResult;
+use KaririCode\Authenticator\Tests\Fixtures\FrozenClock;
+use KaririCode\Authenticator\Tests\Fixtures\Jwt;
+use KaririCode\Authenticator\Validator\ChainValidator;
+use KaririCode\Authenticator\Validator\ClientCertValidator;
+use KaririCode\Authenticator\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Grpc\Message\GrpcRequest;
+use KaririCode\Grpc\Message\Metadata;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Security gate (Spec V4.3 §24): every security path resolves to the safe
+ * state. Each test reproduces a defect found in 4.0.0 (proved there with a
+ * probe script on 2026-09-30) and cites the requirement it enforces.
+ */
+final class FailClosedTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    /** RFC 8725 §3.1, ASVS 5.0 9.1.2 — HS256 forged with the RSA public key. */
+    public function testAlgorithmConfusionIsRejected(): void
+    {
+        $pair = Jwt::rsaKeyPair();
+        $forged = Jwt::hmac(['sub' => 'attacker', 'exp' => self::NOW + 60], $pair['public']);
+        $validator = $this->jwt(['default' => $pair['public']], ['RS256', 'HS256']);
+
+        $result = $validator->validate(new BearerToken($forged));
+
+        self::assertFalse($result->valid);
+        self::assertSame(FailureReason::InvalidSignature, $result->reason);
+    }
+
+    /** RFC 7518 §3.2 — HMAC keys shorter than the hash output. */
+    public function testShortHmacKeyIsRejected(): void
+    {
+        $key = 'short-secret-16b';
+        $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], $key);
+
+        self::assertFalse($this->jwt(['default' => $key], ['HS256'])->validate(new BearerToken($token))->valid);
+    }
+
+    /** RFC 7518 §3.3 — RSA keys below 2048 bits. */
+    public function testWeakRsaKeyIsRejected(): void
+    {
+        $pair = Jwt::rsaKeyPair(1024);
+        $token = Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $pair['private'], 'RS256');
+
+        $result = $this->jwt(['default' => $pair['public']], ['RS256'])->validate(new BearerToken($token));
+
+        self::assertSame(FailureReason::InvalidSignature, $result->reason);
+        self::assertStringContainsString('2048', $result->detail);
+    }
+
+    /** RFC 7515 §4.1.11 — unknown critical extensions invalidate the JWS. */
+    public function testCriticalHeaderIsRejected(): void
+    {
+        $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['crit' => ['x-ext'], 'x-ext' => true]);
+
+        self::assertSame(FailureReason::MalformedCredential, $this->jwt()->validate(new BearerToken($token))->reason);
+    }
+
+    /**
+     * RFC 7519 §4.1.4, ASVS 5.0 9.2.1 — exp must be a NumericDate and is
+     * required by default.
+     *
+     * @param array<string, mixed> $claims
+     */
+    #[DataProvider('invalidValidityWindows')]
+    public function testMalformedOrMissingExpirationIsRejected(array $claims): void
+    {
+        $token = Jwt::hmac($claims);
+
+        self::assertSame(FailureReason::MalformedCredential, $this->jwt()->validate(new BearerToken($token))->reason);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function invalidValidityWindows(): iterable
+    {
+        yield 'exp as text' => [['sub' => 'u', 'exp' => 'never']];
+        yield 'exp as numeric string' => [['sub' => 'u', 'exp' => '1900000000']];
+        yield 'exp missing' => [['sub' => 'u']];
+        yield 'nbf as text' => [['sub' => 'u', 'exp' => self::NOW + 60, 'nbf' => 'now']];
+    }
+
+    /**
+     * Attacker-controlled header parameters of the wrong type used to raise
+     * a TypeError (HTTP 503); they are malformed credentials (401).
+     *
+     * @param array<string, mixed> $header
+     */
+    #[DataProvider('mistypedHeaders')]
+    public function testMistypedHeaderParametersAreMalformed(array $header): void
+    {
+        $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: $header);
+
+        self::assertSame(FailureReason::MalformedCredential, $this->jwt()->validate(new BearerToken($token))->reason);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function mistypedHeaders(): iterable
+    {
+        yield 'numeric kid' => [['kid' => 123]];
+        yield 'array kid' => [['kid' => ['a']]];
+        yield 'array alg' => [['alg' => ['HS256']]];
+    }
+
+    /** The "none" algorithm can be neither configured nor accepted (ASVS 5.0 9.1.2). */
+    public function testNoneAlgorithmCannotBeConfigured(): void
+    {
+        $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
+
+        new JwtValidationPolicy(allowedAlgorithms: ['none']);
+    }
+
+    /** Spec V4.3 §8.3 — fingerprint pinning without a fingerprint fails closed. */
+    public function testPinningRejectsCertificatesWithoutFingerprint(): void
+    {
+        $validator = new ClientCertValidator(allowedFingerprints: ['aa:bb:cc']);
+
+        self::assertFalse($validator->validate(new ClientCertCredential('CN=anyone'))->valid);
+    }
+
+    /** Scheme-based policies ("mTLS only") need the scheme that was actually validated. */
+    public function testIdentitySchemeIsTheValidatedCredentialScheme(): void
+    {
+        $token = Jwt::hmac(['sub' => 'jwt-user', 'exp' => self::NOW + 60]);
+        $pipeline = new AuthenticationPipeline(
+            new MetadataCredentialExtractor(trustCertificateMetadata: true),
+            new ChainValidator($this->jwt(), new ClientCertValidator()),
+            new ClaimsIdentityProvider(),
+        );
+
+        $jwtResult = $pipeline->authenticate($this->grpc(['authorization' => "Bearer {$token}"]));
+        $certResult = $pipeline->authenticate($this->grpc(['x-validated-client-cert' => 'CN=svc']));
+
+        self::assertSame(AuthenticationScheme::Bearer, $jwtResult->scheme);
+        self::assertTrue($jwtResult->authenticated);
+        self::assertSame(AuthenticationScheme::ClientCert, $certResult->scheme);
+    }
+
+    /** Client-controlled metadata never becomes a certificate unless explicitly trusted. */
+    public function testCertificateMetadataIsUntrustedByDefault(): void
+    {
+        $spoofed = $this->grpc(['x-validated-client-cert' => 'CN=admin', 'x-client-cert-dn' => 'CN=admin']);
+
+        self::assertNull((new MetadataCredentialExtractor())->extract($spoofed));
+    }
+
+    /** A throwable in any stage yields InternalError, never an identity. */
+    #[DataProvider('failingStages')]
+    public function testStageExceptionsFailClosed(string $stage): void
+    {
+        $credential = new BearerToken('a.b.c');
+        $pipeline = new AuthenticationPipeline(
+            new class ($stage, $credential) implements CredentialExtractor {
+                public function __construct(private readonly string $stage, private readonly Credential $credential) {}
+
+                public function extract(mixed $source): ?Credential
+                {
+                    return $this->stage === 'extractor' ? throw new \RuntimeException('boom') : $this->credential;
+                }
+            },
+            new class ($stage) implements TokenValidator {
+                public function __construct(private readonly string $stage) {}
+
+                public function supports(Credential $credential): bool
+                {
+                    return true;
+                }
+
+                public function validate(Credential $credential): ValidationResult
+                {
+                    return $this->stage === 'validator' ? throw new \TypeError('boom') : ValidationResult::success(['sub' => 'u']);
+                }
+            },
+            new class ($stage) implements IdentityProvider {
+                public function __construct(private readonly string $stage) {}
+
+                public function resolve(array $claims, AuthenticationScheme $scheme): ?IdentityContract
+                {
+                    throw new \RuntimeException('boom');
+                }
+            },
+        );
+
+        $result = $pipeline->authenticate('source');
+
+        self::assertFalse($result->authenticated);
+        self::assertSame(FailureReason::InternalError, $result->reason);
+        self::assertTrue($result->identity->isAnonymous());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function failingStages(): iterable
+    {
+        yield 'extractor' => ['extractor'];
+        yield 'validator' => ['validator'];
+        yield 'identity provider' => ['provider'];
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    /**
+     * @param array<string, string> $keys
+     * @param list<string>          $algorithms
+     */
+    private function jwt(array $keys = ['default' => Jwt::SECRET], array $algorithms = ['HS256']): JwtValidator
+    {
+        return new JwtValidator($keys, new JwtValidationPolicy(allowedAlgorithms: $algorithms), clock: new FrozenClock(self::NOW));
+    }
+
+    /**
+     * @param array<string, string> $metadata
+     */
+    private function grpc(array $metadata): GrpcRequest
+    {
+        return new GrpcRequest('svc.Service', 'Call', metadata: new Metadata($metadata));
+    }
+
+    /** Tokens the issuer revoked are rejected even though their signature and exp are valid. */
+    public function testRevokedTokensAreRejected(): void
+    {
+        $validator = new \KaririCode\Authenticator\Validator\RevocationCheckingValidator(
+            $this->jwt(),
+            new class implements \KaririCode\Authenticator\Contract\RevocationList {
+                public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool
+                {
+                    return true;
+                }
+            },
+        );
+        $token = Jwt::hmac(['sub' => 'u', 'jti' => 'j', 'iat' => self::NOW, 'exp' => self::NOW + 60]);
+
+        self::assertSame(FailureReason::Revoked, $validator->validate(new BearerToken($token))->reason);
+    }
+}

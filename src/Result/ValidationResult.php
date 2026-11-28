@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Result;
+
+use KaririCode\Authenticator\Enum\FailureReason;
+
+/**
+ * What a validator concluded about one credential.
+ *
+ * ARFA 1.3 P1 (Immutable State Transformation): created once through
+ * the two named constructors, never modified.
+ *
+ * Spec v4.3.3: Value Object (`final readonly`). On success it carries the
+ * validated claims; on failure a typed reason plus a detail string for
+ * logs (never for clients).
+ *
+ * Preconditions: claims are present only when valid; detail is for logs.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $result = $validator->validate($credential);
+ *     $result->valid ? $result->claims['sub'] : $result->reason; // FailureReason
+ *
+ * References: ADR-005; RFC 7519 §4.1.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc7519#section-4.1
+ */
+final readonly class ValidationResult
+{
+    /**
+     * @param array<string, mixed> $claims Validated claims (empty on failure)
+     */
+    private function __construct(
+        public bool $valid,
+        public array $claims = [],
+        public ?FailureReason $reason = null,
+        public string $detail = '',
+    ) {}
+
+    // ── Named Constructors ───────────────────────────────────────────────
+
+    /**
+     * @param array<string, mixed> $claims Decoded and validated claims
+     */
+    public static function success(array $claims): self
+    {
+        return new self(valid: true, claims: $claims);
+    }
+
+    public static function failure(FailureReason $reason, string $detail = ''): self
+    {
+        return new self(valid: false, reason: $reason, detail: $detail);
+    }
+}

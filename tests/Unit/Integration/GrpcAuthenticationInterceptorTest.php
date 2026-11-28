@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Integration;
+
+use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
+use KaririCode\Authenticator\Result\AuthenticationResult;
+use KaririCode\Grpc\Contract\Interceptor;
+use KaririCode\Grpc\Enum\StatusCode;
+use KaririCode\Grpc\Message\GrpcRequest;
+use KaririCode\Grpc\Message\GrpcResponse;
+use KaririCode\Grpc\Message\Metadata;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Runs against tests/Stubs/Grpc, a mirror of the kariricode/grpc 4.0 API.
+ */
+final class GrpcAuthenticationInterceptorTest extends TestCase
+{
+    public function testImplementsTheGrpcInterceptorContract(): void
+    {
+        self::assertInstanceOf(Interceptor::class, new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::anonymous())));
+    }
+
+    public function testSuccessInjectsSubjectAndClaims(): void
+    {
+        $identity = new Identity('user-1', AuthenticationScheme::Bearer, claims: ['sub' => 'user-1', 'tenant' => 't1']);
+        $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::success($identity)));
+
+        $seen = $this->forward($interceptor, $this->request());
+
+        self::assertSame('user-1', $seen?->metadata->get(GrpcAuthenticationInterceptor::SUBJECT_KEY));
+        self::assertSame('{"sub":"user-1","tenant":"t1"}', $seen?->metadata->get(GrpcAuthenticationInterceptor::CLAIMS_KEY));
+    }
+
+    public function testClientSuppliedIdentityMetadataIsRemovedInOptionalMode(): void
+    {
+        $interceptor = new GrpcAuthenticationInterceptor(
+            $this->returning(AuthenticationResult::failure(FailureReason::MissingCredential)),
+            optional: true,
+        );
+
+        $seen = $this->forward($interceptor, $this->request([
+            GrpcAuthenticationInterceptor::SUBJECT_KEY => 'admin',
+            GrpcAuthenticationInterceptor::CLAIMS_KEY => '{"roles":["admin"]}',
+        ]));
+
+        self::assertNotNull($seen);
+        self::assertFalse($seen->metadata->has(GrpcAuthenticationInterceptor::SUBJECT_KEY));
+        self::assertFalse($seen->metadata->has(GrpcAuthenticationInterceptor::CLAIMS_KEY));
+    }
+
+    public function testOptionalModeStillRejectsInvalidCredentials(): void
+    {
+        $interceptor = new GrpcAuthenticationInterceptor(
+            $this->returning(AuthenticationResult::failure(FailureReason::InvalidSignature, '', AuthenticationScheme::Bearer)),
+            optional: true,
+        );
+
+        $response = $interceptor->intercept($this->request(), $this->neverCalled());
+
+        self::assertSame(StatusCode::Unauthenticated, $response->status->code);
+        self::assertSame('Authentication failed', $response->status->message);
+    }
+
+    public function testMissingCredentialIsUnauthenticatedInRequiredMode(): void
+    {
+        $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::MissingCredential)));
+
+        self::assertSame(StatusCode::Unauthenticated, $interceptor->intercept($this->request(), $this->neverCalled())->status->code);
+    }
+
+    public function testInternalErrorMapsToUnavailable(): void
+    {
+        $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::InternalError)));
+
+        $response = $interceptor->intercept($this->request(), $this->neverCalled());
+
+        self::assertSame(StatusCode::Unavailable, $response->status->code);
+        self::assertSame(14, $response->status->code->numericCode());
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    /**
+     * @param array<string, string> $metadata
+     */
+    private function request(array $metadata = []): GrpcRequest
+    {
+        return new GrpcRequest('orders.OrderService', 'Get', metadata: new Metadata($metadata));
+    }
+
+    private function returning(AuthenticationResult $result): Authenticator
+    {
+        return new class ($result) implements Authenticator {
+            public function __construct(private readonly AuthenticationResult $result) {}
+
+            public function authenticate(mixed $source): AuthenticationResult
+            {
+                return $this->result;
+            }
+        };
+    }
+
+    private function forward(GrpcAuthenticationInterceptor $interceptor, GrpcRequest $request): ?GrpcRequest
+    {
+        $seen = null;
+        $interceptor->intercept($request, static function (GrpcRequest $forwarded) use (&$seen): GrpcResponse {
+            $seen = $forwarded;
+
+            return GrpcResponse::ok();
+        });
+
+        return $seen;
+    }
+
+    private function neverCalled(): \Closure
+    {
+        return static function (GrpcRequest $request): GrpcResponse {
+            throw new \LogicException('The call must not reach the handler');
+        };
+    }
+}

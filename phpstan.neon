@@ -1,0 +1,11 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+
+parameters:
+    level: max
+    paths:
+        - src
+    # kariricode/grpc is not on Packagist yet: analyse the gRPC adapter
+    # against the API mirror used by the tests (tests/Stubs/Grpc).
+    scanDirectories:
+        - tests/Stubs/Grpc
