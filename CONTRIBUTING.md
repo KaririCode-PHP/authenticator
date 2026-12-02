@@ -3,7 +3,7 @@
 ## Requirements
 
 - PHP 8.4+ with ext-openssl; pcov or Xdebug for `composer mutation`
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) 1.2.2 (`kcode`), checked against its published SHA-256
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) 1.3.1 (`kcode`), checked against its published SHA-256
 - Composer 2.x
 
 ## Setup
@@ -22,11 +22,11 @@ Every pull request must pass `composer check` and `composer security`.
 | Style | `composer cs-check` (`cs-fix` to apply) | `.php-cs-fixer.dist.php` — PER Coding Style |
 | Static analysis | `composer phpstan` | `phpstan.neon` — level max + strict rules |
 | Types | `composer psalm` | `psalm.xml` — error level 1 |
-| Complexity | `composer complexity` | `tools/complexity.php` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
+| Complexity | `composer complexity` | `kcode complexity` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
 | Tests | `composer test` | `phpunit.xml.dist` — unit, integration, conformance |
 | Mutation | `composer mutation` | `infection.json5` — MSI and covered MSI ≥ 80 % |
-| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `tools/secret-scan.php` |
-| SBOM | `composer sbom` | `tools/sbom.php` → `sbom.cdx.json` (CycloneDX 1.5) |
+| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan` |
+| SBOM | `composer sbom` | `kcode sbom` → `sbom.cdx.json` (CycloneDX 1.5) |
 
 ## Code Standards
 

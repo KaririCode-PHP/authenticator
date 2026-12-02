@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.2.0 (2026-11-27)
+Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1) — V4.2.0 (2026-11-27)
 
 ## Date
 
@@ -31,7 +31,7 @@ Packagist.
 | Tools | `require-dev` | `devkit.php`: PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5 |
 | `require-dev` | the toolchain and the PSR-7/15/17 packages | the PSR-7/15/17 packages only (`nyholm/psr7` ^1.8.2 and the four PSR interfaces): the HTTP middleware tests need them, and they resolve in the runtime's tree |
 | Cognitive complexity | `phpstan.complexity.neon` | `phpstan.neon`, in the same pass as level max and the strict rules |
-| Cyclomatic, nesting, parameters | the complexity test of the conformance suite | the same test, plus the ecosystem's `tools/complexity.php` behind `composer complexity`; its baseline accepts `Identity::__construct`, whose role and scope lists are stored deduplicated, as the contract requires, and so cannot be promoted |
+| Cyclomatic, nesting, parameters | the complexity test of the conformance suite | the same test, plus the ecosystem's `kcode complexity` behind `composer complexity`; its baseline accepts `Identity::__construct`, whose role and scope lists are stored deduplicated, as the contract requires, and so cannot be promoted |
 | Mutation testing | `composer infection` | `composer mutation`, every thread, on the unit and integration suites |
 | `composer security` | audit, secret scan | `composer validate --strict`, the audit of the runtime lock and of `.kcode/composer.lock`, the secret scan |
 | `composer.lock` | ignored | committed with the runtime and the PSR test packages, resolved from Packagist with a clean Composer home; `export-ignore` |
@@ -48,6 +48,13 @@ outside the six contract families, and ADR-009 keeps
 `AuthenticationException` out of every family until the contract decides
 on a 401 family; moving `ConfigurationException` alone would split the
 package's codes across two models.
+
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
 
 ## Consequences
 
@@ -77,4 +84,4 @@ package's codes across two models.
 - KaririCode Spec v4.3.3 §13, §19, §29, §32.
 - ADR-009 (no contract family for 401).
 - kariricode/circuit-breaker ADR-005 and kariricode/async-primitives ADR-008 (the same move).
-- KaririCode Devkit 1.2.2: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2
+- KaririCode Devkit 1.3.1: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1

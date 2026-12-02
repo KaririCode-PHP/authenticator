@@ -12,6 +12,12 @@ passed the gates on PHP 8.4 and the suites on PHP 8.5 with the lowest
 dependencies, at `09543be`, with the numbers §1 lists (538 tests; 767
 mutants, covered MSI 91 %, mutation code coverage 100 %).
 
+Toolchain amended 2026-12-02: the complexity check, the secret scan and
+the SBOM run from KaririCode Devkit 1.3.1 (`kcode complexity`,
+`kcode secret:scan` with its self-test, `kcode sbom`), and CI pins kcode
+1.3.1 by version and SHA-256. The copies in `tools/` are gone; the tool
+versions pinned in `devkit.php` do not change.
+
 ## 1. Gates (§29.1)
 
 Measured locally on 2026-11-27: PHP 8.4.28 with pcov, KaririCode Devkit
