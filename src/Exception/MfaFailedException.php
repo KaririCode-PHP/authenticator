@@ -7,9 +7,10 @@ namespace KaririCode\Authenticator\Exception;
 /**
  * A second-factor check that did not pass.
  *
- * ARFA 1.3 P5 (Continuous Observability): a wrong code, an expired code, too
- * many attempts, exhausted backup codes and a missing enrolment each have a
- * code; the last one is a system state, not the user's fault.
+ * ARFA 1.3 P5 (Continuous Observability): a wrong code and a missing
+ * enrolment have separate codes; the second is a system state, not the
+ * user's fault. Too many wrong codes lock the second factor, reported as
+ * AccountLockedException.
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8860–8869.
  *
@@ -31,9 +32,6 @@ namespace KaririCode\Authenticator\Exception;
 final class MfaFailedException extends AuthenticatorException
 {
     public const int INVALID_CODE = 8860;
-    public const int CODE_EXPIRED = 8861;
-    public const int TOO_MANY_ATTEMPTS = 8862;
-    public const int BACKUP_CODES_EXHAUSTED = 8863;
     public const int NOT_ENROLLED = 8864;
 
     private function __construct(string $message, int $code)
@@ -44,21 +42,6 @@ final class MfaFailedException extends AuthenticatorException
     public static function invalidCode(): self
     {
         return new self('The verification code is wrong or was already used', self::INVALID_CODE);
-    }
-
-    public static function codeExpired(): self
-    {
-        return new self('The verification code expired', self::CODE_EXPIRED);
-    }
-
-    public static function tooManyAttempts(): self
-    {
-        return new self('Too many verification attempts; the challenge is closed', self::TOO_MANY_ATTEMPTS);
-    }
-
-    public static function backupCodesExhausted(): self
-    {
-        return new self('Every backup code was used; enrol again', self::BACKUP_CODES_EXHAUSTED);
     }
 
     public static function notEnrolled(): self

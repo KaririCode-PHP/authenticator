@@ -1,5 +1,8 @@
 # Handoff — kariricode/authenticator 4.2.0 (2026-10-01)
 
+> Executed: the merge of prompt 1 shipped in 5.0.0 under AU 8800–8899 instead
+> of 8500–8599 (ADR-012). The text below is kept as it was handed off.
+
 Three prompts to run in other chats. Each one is self-contained; attach the
 files it names.
 

@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 final class MfaTest extends TestCase
 {
     private const int NOW = 1_800_000_015;
-    private const string SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
+    private const string RFC_KEY = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // the RFC 6238 SHA-1 test key "12345678901234567890" in Base32
 
     private SteppingClock $clock;
 
@@ -44,34 +44,34 @@ final class MfaTest extends TestCase
     {
         $code = self::code(0);
 
-        self::assertTrue($this->verifier->verify('u-42', self::SECRET, $code));
-        self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code), 'a code passes once (RFC 6238 §5.2)');
-        self::assertTrue($this->verifier->verify('u-7', self::SECRET, $code), 'the claim is per subject');
-        self::assertTrue($this->verifier->verify('u-42', self::SECRET, self::code(1)), 'the next step has its own code');
-        self::assertTrue($this->verifier->verify('u-42', self::SECRET, self::code(-1)));
-        self::assertFalse($this->verifier->verify('u-42', self::SECRET, self::code(2)));
-        self::assertFalse($this->verifier->verify('u-42', self::SECRET, self::code(-2)));
+        self::assertTrue($this->verifier->verify('u-42', self::RFC_KEY, $code));
+        self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, $code), 'a code passes once (RFC 6238 §5.2)');
+        self::assertTrue($this->verifier->verify('u-7', self::RFC_KEY, $code), 'the claim is per subject');
+        self::assertTrue($this->verifier->verify('u-42', self::RFC_KEY, self::code(1)), 'the next step has its own code');
+        self::assertTrue($this->verifier->verify('u-42', self::RFC_KEY, self::code(-1)));
+        self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, self::code(2)));
+        self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, self::code(-2)));
     }
 
     public function testClaimOutlivesTheWindow(): void
     {
         $code = self::code(1);
-        self::assertTrue($this->verifier->verify('u-42', self::SECRET, $code));
+        self::assertTrue($this->verifier->verify('u-42', self::RFC_KEY, $code));
 
         $this->clock->advance(60); // the code's step is now the previous one, still inside the window
-        self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code));
+        self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, $code));
     }
 
     public function testMalformedCodesAndWeakSecretsFail(): void
     {
         foreach (['12345', '1234567', 'abcdef', ' ' . self::code(0), self::code(0) . "\n", ''] as $code) {
-            self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code), var_export($code, true));
+            self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, $code), var_export($code, true));
         }
 
         self::assertFalse($this->verifier->verify('u-42', Base32::encode(str_repeat('k', 15)), Totp::at(str_repeat('k', 15), self::NOW)), 'secrets need 128 bits');
         self::assertTrue($this->verifier->verify('u-42', Base32::encode(str_repeat('k', 16)), Totp::at(str_repeat('k', 16), self::NOW)));
         self::assertFalse($this->verifier->verify('u-42', 'NOT BASE32!', '123456'));
-        self::assertTrue(TotpVerifier::isUsableSecret(self::SECRET));
+        self::assertTrue(TotpVerifier::isUsableSecret(self::RFC_KEY));
         self::assertTrue(TotpVerifier::isUsableSecret(Base32::encode(str_repeat('k', 16))));
         self::assertFalse(TotpVerifier::isUsableSecret(Base32::encode(str_repeat('k', 15))));
         self::assertFalse(TotpVerifier::isUsableSecret('1'));
@@ -80,7 +80,7 @@ final class MfaTest extends TestCase
     public function testUsedStepsAreKeptUnderAHashOfTheSubject(): void
     {
         $counters = new RecordingCounterStore($this->clock);
-        (new TotpVerifier($counters, $this->clock))->verify('ana@example.com', self::SECRET, self::code(0));
+        (new TotpVerifier($counters, $this->clock))->verify('ana@example.com', self::RFC_KEY, self::code(0));
 
         self::assertSame(['auth.totp.used.' . hash('sha256', 'ana@example.com') . '.' . intdiv(self::NOW, 30)], $counters->keys);
         self::assertSame([120], $counters->ttls, 'the claim outlives the 90-second window');
@@ -90,7 +90,7 @@ final class MfaTest extends TestCase
     {
         $verifier = new TotpVerifier(new InMemoryCounterStore());
 
-        self::assertTrue($verifier->verify('u-42', self::SECRET, Totp::at('12345678901234567890', time())));
+        self::assertTrue($verifier->verify('u-42', self::RFC_KEY, Totp::at('12345678901234567890', time())));
     }
 
     // ── TotpMfaProvider ──────────────────────────────────────────────────
@@ -103,7 +103,7 @@ final class MfaTest extends TestCase
         self::assertFalse($provider->isEnrolled('u-42'));
         self::assertFalse($provider->verify('u-42', self::code(0)));
 
-        $this->store->secrets['u-42'] = self::SECRET;
+        $this->store->secrets['u-42'] = self::RFC_KEY;
         $provider->challenge('u-42');
         self::assertTrue($provider->isEnrolled('u-42'));
         self::assertTrue($provider->verify('u-42', self::code(0)));
@@ -207,7 +207,7 @@ final class MfaTest extends TestCase
     public function testCodesCanBeRegeneratedAndTheFactorDisabled(): void
     {
         $enroller = new TotpEnroller($this->store, $this->store, new CheapHasher(), $this->verifier);
-        $this->store->secrets['u-42'] = self::SECRET;
+        $this->store->secrets['u-42'] = self::RFC_KEY;
         $this->store->codes['u-42'] = ['old'];
 
         $fresh = $enroller->regenerateBackupCodes('u-42');

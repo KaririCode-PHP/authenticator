@@ -7,8 +7,9 @@ namespace KaririCode\Authenticator\Exception;
 /**
  * An attempt refused by a rate limiter before any credential was checked.
  *
- * ARFA 1.3 P5 (Continuous Observability): login and second-factor throttling
- * have separate codes; the wait travels with the exception for Retry-After.
+ * ARFA 1.3 P5 (Continuous Observability): login throttling has its own
+ * code, and the wait travels with the exception for Retry-After; wrong
+ * second-factor codes lock instead (AccountLockedException).
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8870–8879.
  *
@@ -29,7 +30,6 @@ namespace KaririCode\Authenticator\Exception;
 final class RateLimitExceededException extends AuthenticatorException
 {
     public const int LOGIN = 8870;
-    public const int MFA = 8871;
 
     private function __construct(string $message, int $code, public readonly int $retryAfterSeconds)
     {
@@ -41,12 +41,5 @@ final class RateLimitExceededException extends AuthenticatorException
         $seconds = max(1, $retryAfterSeconds);
 
         return new self(sprintf('Too many login attempts; retry after %d s', $seconds), self::LOGIN, $seconds);
-    }
-
-    public static function mfa(int $retryAfterSeconds): self
-    {
-        $seconds = max(1, $retryAfterSeconds);
-
-        return new self(sprintf('Too many verification attempts; retry after %d s', $seconds), self::MFA, $seconds);
     }
 }

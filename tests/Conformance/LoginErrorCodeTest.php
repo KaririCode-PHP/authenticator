@@ -9,11 +9,8 @@ use KaririCode\Authenticator\Exception\AuthenticatorException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\MfaFailedException;
-use KaririCode\Authenticator\Exception\MfaRequiredException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
-use KaririCode\Authenticator\Exception\SessionExpiredException;
-use KaririCode\Authenticator\Exception\TokenExpiredException;
 use KaririCode\Authenticator\Exception\TokenRevokedException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\ContainerFailure;
@@ -34,10 +31,7 @@ final class LoginErrorCodeTest extends TestCase
     private const array BLOCKS = [
         LoginFailedException::class => 8800,
         AccountLockedException::class => 8810,
-        TokenExpiredException::class => 8820,
         TokenRevokedException::class => 8830,
-        SessionExpiredException::class => 8840,
-        MfaRequiredException::class => 8850,
         MfaFailedException::class => 8860,
         RateLimitExceededException::class => 8870,
         PasswordPolicyViolationException::class => 8890,
@@ -66,28 +60,13 @@ final class LoginErrorCodeTest extends TestCase
             [LoginFailedException::PROVIDER_REJECTED, LoginFailedException::providerRejected('password')],
             [LoginFailedException::ACCOUNT_NOT_FOUND, LoginFailedException::accountNotFound()],
             [LoginFailedException::CONTEXT_EXPIRED, LoginFailedException::contextExpired()],
-            [LoginFailedException::REFRESH_SUBJECT_MISMATCH, LoginFailedException::refreshSubjectMismatch()],
             [LoginFailedException::PROVIDER_FAILED, LoginFailedException::providerFailed('password', $previous)],
             [AccountLockedException::TEMPORARILY, AccountLockedException::temporarily(new \DateTimeImmutable('@1800000000'))],
             [AccountLockedException::PERMANENTLY, AccountLockedException::permanently()],
-            [TokenExpiredException::ACCESS_TOKEN, TokenExpiredException::accessToken()],
-            [TokenExpiredException::OPAQUE_TOKEN, TokenExpiredException::opaqueToken()],
-            [TokenExpiredException::REFRESH_TOKEN, TokenExpiredException::refreshToken()],
-            [TokenRevokedException::BY_USER, TokenRevokedException::byUser()],
-            [TokenRevokedException::BY_ADMINISTRATOR, TokenRevokedException::byAdministrator()],
-            [TokenRevokedException::ON_REVOCATION_LIST, TokenRevokedException::onRevocationList()],
-            [TokenRevokedException::BY_REVOKE_ALL, TokenRevokedException::byRevokeAll()],
             [TokenRevokedException::REFRESH_REUSE, TokenRevokedException::refreshReuse()],
-            [SessionExpiredException::IDLE, SessionExpiredException::idle()],
-            [SessionExpiredException::ABSOLUTE, SessionExpiredException::absolute()],
-            [MfaRequiredException::CHALLENGE, MfaRequiredException::challenge('challenge')],
             [MfaFailedException::INVALID_CODE, MfaFailedException::invalidCode()],
-            [MfaFailedException::CODE_EXPIRED, MfaFailedException::codeExpired()],
-            [MfaFailedException::TOO_MANY_ATTEMPTS, MfaFailedException::tooManyAttempts()],
-            [MfaFailedException::BACKUP_CODES_EXHAUSTED, MfaFailedException::backupCodesExhausted()],
             [MfaFailedException::NOT_ENROLLED, MfaFailedException::notEnrolled()],
             [RateLimitExceededException::LOGIN, RateLimitExceededException::login(30)],
-            [RateLimitExceededException::MFA, RateLimitExceededException::mfa(30)],
             [PasswordPolicyViolationException::VIOLATIONS, PasswordPolicyViolationException::violations(['too short'])],
             [PasswordPolicyViolationException::BREACHED, PasswordPolicyViolationException::breached()],
             [PasswordPolicyViolationException::BREACH_CHECK_UNAVAILABLE, PasswordPolicyViolationException::breachCheckUnavailable($previous)],

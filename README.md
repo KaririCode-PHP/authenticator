@@ -2,33 +2,44 @@
 
 ## 1. Overview
 
-Protocol-agnostic authentication for PHP 8.4+. One pipeline — extract a
-credential, validate it, resolve an identity — serves HTTP (PSR-15), gRPC and
-WebSocket. Supported credentials: JWT/JWS (HS, RS and ES families), API keys,
-HTTP Basic and mTLS client certificates.
+Authentication for PHP 8.4+, in two layers that share one identity type,
+one JWT verifier and one revocation store:
+
+- **Verification layer** — one pipeline (extract a credential, validate it,
+  resolve an identity) serves HTTP (PSR-15), gRPC and WebSocket. Supported
+  credentials: JWT/JWS (HS, RS and ES families), opaque tokens, API keys,
+  HTTP Basic and mTLS client certificates.
+- **Login layer** — password login with throttling and lockout, NIST SP
+  800-63B-4 password rules with breached-password checks, TOTP and recovery
+  codes, server-side sessions, remember-me, trusted devices, token issuance
+  (JWT pairs with refresh families, single-use purpose tokens, opaque
+  tokens), social login with PKCE, and audit events.
 
 Expected failures are typed results, never exceptions; every error path fails
 closed. Secure defaults: `exp` required, `none` impossible, keys bound to their
-algorithm family, no API keys from URLs and no certificates from client
-metadata unless you opt in.
+algorithm family, no API keys from URLs, no certificates from client metadata
+unless you opt in, secrets stored only as digests, and one answer for an
+unknown account and a wrong password.
 
 Identities implement `KaririCode\Contract\Security\Identity`, so authorization,
 routers and handlers type against kariricode/contract instead of this package.
-This code base is the verification layer of the single
-`kariricode/authenticator`; the login layer (credentials, MFA, sessions, token
-issuance) joins it as described in ADR-010.
 
-**Conformance:** ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2 (V9) · KaririCode
-Spec v4.3.3 — see §7.
+**Conformance:** ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2 (V6, V7, V9, V10,
+V16) · KaririCode Spec v4.3.3 — see §7.
 
 ## 2. Requirements
 
 | Package | Needed for |
 |---|---|
-| PHP ≥ 8.4, `ext-openssl` | everything (RS*/ES* verification) |
+| PHP ≥ 8.4, `ext-openssl` | everything (RS*/ES* signing and verification) |
 | `psr/clock` ^1.0 | everything (installed automatically) |
-| `kariricode/contract` ^2.11 | `Security\Identity`, `Context\ContextStorage`, exception families |
+| `kariricode/contract` ^2.11 | `Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
 | `psr/http-server-middleware`, `psr/http-factory` | `HttpAuthenticationMiddleware` |
+| `psr/http-client`, `psr/http-factory` | `HibpBreachedPasswordChecker` (PSR-18/17) |
+| `psr/simple-cache` (optional) | caching Pwned Passwords ranges |
+| `psr/log` | `PsrAuditLogger` |
+| `ext-pdo` | `PdoOpaqueTokenStorage` (PostgreSQL, MySQL, MariaDB, SQLite) |
+| `ext-redis` | `RedisCounterStore`, `RedisOpaqueTokenStorage` |
 | `kariricode/http` (optional) | PSR-7/17 implementation, `ClientCertificateMiddleware` for mTLS |
 | `kariricode/grpc` (optional) | `GrpcAuthenticationInterceptor` |
 | `kariricode/websocket` (optional) | handshake headers for `HandshakeCredentialExtractor` |
@@ -39,35 +50,59 @@ Spec v4.3.3 — see §7.
 composer require kariricode/authenticator
 ```
 
-
 ## 4. Architecture
 
 ```
+Verification (every request)
 source ──▶ CredentialExtractor ──▶ TokenValidator ──▶ IdentityProvider ──▶ AuthenticationResult
-           HTTP / gRPC / WS         JWT, API key,       claims + scheme       authenticated, identity,
-           (protocol-aware)         Basic, mTLS         → Identity            reason, detail, scheme
+           HTTP / gRPC / WS         JWT, opaque, API     claims + scheme       authenticated, identity,
+           (protocol-aware)         key, Basic, mTLS     → Identity            reason, detail, scheme
+
+Login (once per sign-in)
+Credentials ──▶ LoginGuard ──▶ LoginProvider ──▶ SecondFactor ──▶ LoginResult ──▶ Sessions / JwtTokens /
+                limits,        password, or       TOTP, recovery    Succeeded,      OpaqueTokens / RememberMe
+                lockout        your own           codes, devices    MfaRequired, …
+                                    ▲
+                SocialLogin ── OAuth 2.0 + PKCE ──┘ (afterFirstFactor)
 ```
 
 ```
-Contract/       Authenticator, Credential, CredentialExtractor, TokenValidator,
-                IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver,
-                Identity (deprecated alias of Contract\Security\Identity)
+Contract/       verification: Authenticator, Credential, CredentialExtractor, TokenValidator,
+                IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver
+                login: Login, LoginProvider, UserProvider, PasswordHasher, BreachedPasswordChecker,
+                AccountLockoutPolicy, CounterStore, TokenIssuer, OpaqueTokenStorage, MfaProvider,
+                TotpSecretStore, BackupCodeStore, SocialProvider, ExternalAccounts
 Credential/     BearerToken, BasicCredential, ApiKeyCredential, ClientCertCredential
 Extractor/      HttpCredentialExtractor, MetadataCredentialExtractor,
                 HandshakeCredentialExtractor, ChainExtractor
-Validator/      JwtValidator, JwtValidationPolicy, RevocationCheckingValidator,
-                ApiKeyValidator, BasicValidator, ClientCertValidator,
-                ChainValidator, InMemoryReplayGuard
+Validator/      JwtValidator, JwtValidationPolicy, RevocationCheckingValidator, OpaqueTokenValidator,
+                ApiKeyValidator, BasicValidator, ClientCertValidator, ChainValidator, InMemoryReplayGuard
 Identity/       Identity, AnonymousIdentity, ClaimsIdentityProvider
-Result/         AuthenticationResult, ValidationResult
+Result/         AuthenticationResult, ValidationResult, LoginResult, RefreshResult
 Integration/    HttpAuthenticationMiddleware (PSR-15), GrpcAuthenticationInterceptor,
                 ContextPublishingAuthenticator
 Observability/  ObservedAuthenticator, AuthenticationMetrics
-Enum/           AuthenticationScheme, FailureReason
-Exception/      AuthenticatorException → AuthenticationException, ConfigurationException
+Core/           LoginOrchestrator, LoginGuard, ProviderRegistry, SecondFactor, SocialLogin
+Provider/       PasswordProvider
+Security/       Argon2idHasher, BcryptHasher, PasswordPolicyEnforcer, HibpBreachedPasswordChecker,
+                AccountLockout, CredentialStuffingDetector, RevocationStore
+Token/          JwtIssuer, HmacJwtSigner, OpenSslJwtSigner, JwtTokens, PurposeTokens, OpaqueTokens, …
+Session/        Sessions, RememberMe, TrustedDevices
+Mfa/            Totp, TotpVerifier, TotpEnroller, TotpMfaProvider, BackupCodeMfaProvider,
+                MfaProviders, MfaChallenges, Base32
+Event/          EventSink, LoginSucceeded, LoginFailed, SecondFactorRequested
+Bridge/         InMemory/Redis CounterStore, InMemory/Pdo/Redis OpaqueTokenStorage, IdentityCodec,
+                PsrAuditLogger
+ValueObject/    Credentials, UserAccount, HashedPassword, policies, tokens, …
+Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginStatus, MfaMethod,
+                TokenType, HashAlgorithm
+Exception/      AuthenticatorException → AuthenticationException, ConfigurationException and the
+                login exceptions (§8)
 ```
 
 ## 5. Quick Start
+
+### Verify requests
 
 ```php
 use KaririCode\Authenticator\AuthenticationPipeline;
@@ -101,6 +136,42 @@ $identity->hasRole('admin');   // bool
 
 Without a token the client receives `401` with `WWW-Authenticate: Bearer
 realm="orders"`; with an invalid one, `error="invalid_token"` is added.
+
+### Log users in
+
+```php
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Bridge\PdoOpaqueTokenStorage;
+use KaririCode\Authenticator\Core\LoginGuard;
+use KaririCode\Authenticator\Core\LoginOrchestrator;
+use KaririCode\Authenticator\Core\ProviderRegistry;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Provider\PasswordProvider;
+use KaririCode\Authenticator\Security\AccountLockout;
+use KaririCode\Authenticator\Security\Argon2idHasher;
+use KaririCode\Authenticator\Session\Sessions;
+use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+use KaririCode\Authenticator\ValueObject\Credentials;
+
+$counters = new InMemoryCounterStore();               // RedisCounterStore across processes
+$login = new LoginOrchestrator(
+    new ProviderRegistry(new PasswordProvider($users, new Argon2idHasher())),   // $users: your UserProvider
+    new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters)), // kariricode/contract RateLimiters
+);
+$sessions = new Sessions(new PdoOpaqueTokenStorage($pdo, 'auth_sessions'));
+
+$result = $login->login(new Credentials($email, $password), new AuthenticationContext($ip, $userAgent));
+if ($result->status === LoginStatus::Succeeded) {
+    $cookie = $sessions->start($result->identity)->value;   // Secure, HttpOnly, SameSite cookie
+}
+
+// Later requests:
+$identity = $sessions->resume($cookieValue);                // null once ended or expired
+```
+
+Every refusal is a `LoginResult` with a status — `Failed`, `AccountLocked`,
+`RateLimited`, `ProviderUnavailable` — and an exception carrying its code for
+the log; show the user one generic message.
 
 ## 6. Features
 
@@ -249,7 +320,8 @@ $validator = new RevocationCheckingValidator($jwtValidator, $revocationList);
 ```
 
 The decorated validator then needs `jti`, `sub` and `iat`; a revoked token
-fails as `FailureReason::Revoked` (8426).
+fails as `FailureReason::Revoked` (8426). `Security\RevocationStore` is the
+login layer's implementation of `RevocationList`.
 
 ### 6.11 Request context
 
@@ -265,54 +337,238 @@ $identity = $contextStorage->find(Identity::class); // never null after authenti
 `$contextStorage` is the runtime's `KaririCode\Contract\Context\ContextStorage`
 (one context per request, coroutine or fiber; cleared at the end).
 
+### 6.12 Password login and throttling
+
+`LoginOrchestrator` trims and lower-cases the principal, refuses through
+`LoginGuard` before any credential is checked, asks the provider for the
+credentials' key (`password` by default), and emits one audit event per
+answer.
+
+| Control | Behaviour |
+|---|---|
+| Address and principal limiters | any `KaririCode\Contract\Resilience\RateLimiter`; only wrong credentials are charged; keys are SHA-256 digests |
+| Account lockout | `AccountLockout` over a `CounterStore`: exponential, from the 5th failure by default (`LockoutPolicy`); the failure that starts a lock answers with it |
+| Credential stuffing | optional `CredentialStuffingDetector`: too many distinct principals failing from one address |
+| Same answer | an unknown account and a wrong password both give 8800, and an unknown account still costs one hash verification |
+| Rehash | a correct password stored with outdated parameters is hashed again and saved |
+
+Hashers: `Argon2idHasher` (19 MiB, t = 2, p = 1 by default) and
+`BcryptHasher` (cost 12, no prehash); each verifies the other's hashes, so a
+migration needs no flag day. A provider that throws gives
+`ProviderUnavailable` with its cause; your own `LoginProvider` (LDAP, a
+legacy store) plugs into `ProviderRegistry`.
+
+### 6.13 Password rules and breached passwords
+
+```php
+use KaririCode\Authenticator\Security\HibpBreachedPasswordChecker;
+use KaririCode\Authenticator\Security\PasswordPolicyEnforcer;
+use KaririCode\Authenticator\ValueObject\PasswordPolicy;
+
+$enforcer = new PasswordPolicyEnforcer(
+    new HibpBreachedPasswordChecker($psr18Client, $psr17RequestFactory, $psr16Cache),
+    PasswordPolicy::singleFactor(),            // 15 characters; withSecondFactor(): 8
+);
+$enforcer->enforce($newPassword, $email, 'Acme');   // throws PasswordPolicyViolationException
+```
+
+NIST SP 800-63B-4 §3.1.1.2: length counted in code points, a maximum of at
+least 64, no composition rules, the whole password compared with words tied
+to the account, and a blocklist — the Pwned Passwords range API, queried by a
+five-character SHA-1 prefix with padding. When the blocklist cannot be
+reached the password is refused (8892), never accepted unchecked.
+
+### 6.14 Second factor
+
+```php
+use KaririCode\Authenticator\Core\SecondFactor;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\Mfa\MfaChallenges;
+use KaririCode\Authenticator\Mfa\MfaProviders;
+
+$secondFactor = new SecondFactor(
+    new MfaProviders($totpProvider, $backupCodeProvider),
+    new MfaChallenges($challengeStorage),       // server-side, 5 minutes, single use
+    new AccountLockout($counters),              // wrong codes lock the second factor
+    $trustedDevices,                            // optional
+);
+$login = new LoginOrchestrator($providers, $guard, $secondFactor, $events);
+
+$result = $login->login($credentials, $context, $deviceCookie);
+if ($result->status === LoginStatus::MfaRequired) {
+    // show the methods: $secondFactor->methods($result->challengeToken)
+    $result = $login->completeMfa($result->challengeToken, MfaMethod::Totp, $code, $context);
+}
+$result->level;   // AuthenticationLevel::Mfa
+```
+
+Enrolment: `TotpEnroller::begin()` returns the secret, the `otpauth://` URI
+and ten recovery codes, and stores nothing until `confirm()` receives a valid
+code. TOTP follows RFC 6238 (SHA-1, 6 digits, 30 s, ±1 step) with each code
+accepted once; recovery codes are stored hashed and consumed atomically.
+A trusted device (`TrustedDevices`) skips the prompt but leaves the login at
+`AuthenticationLevel::Password`: NIST SP 800-63B-4 §5.1 does not let a
+"remember my browser" feature replace authentication.
+
+### 6.15 Sessions
+
+| `SessionPolicy` | Default | Rule |
+|---|---|---|
+| `idleSeconds` | 1 800 | renewed by every `resume()` |
+| `absoluteSeconds` | 86 400 | counted from the session's start, never moved |
+
+```php
+$token = $sessions->start($identity);            // kss_ + 256 random bits
+$identity = $sessions->resume($cookieValue);     // renews the idle timeout
+$new = $sessions->regenerate($cookieValue);      // after a privilege change (CWE-384)
+$sessions->endAll($subject);                     // after a password change
+```
+
+Only authentication state is kept; application data belongs in the
+application's own session.
+
+### 6.16 Remember me
+
+```php
+use KaririCode\Authenticator\Session\RememberMe;
+
+$rememberMe = new RememberMe($rememberStorage, $revocations);   // RevocationStore
+$cookie = $rememberMe->issue($identity)->value;
+$restored = $rememberMe->restore($cookieValue);   // RememberedLogin: identity + the next token
+```
+
+Each use hands out the next token of a family. The replaced token keeps
+working for 30 s (`RememberMePolicy`, 0–60 s) for requests already in flight;
+if it comes back later, two parties hold the family and the whole family is
+revoked. A restored login is at `AuthenticationLevel::Remembered`: ask for the
+password before anything sensitive.
+
+### 6.17 Issuing tokens
+
+```php
+use KaririCode\Authenticator\Token\JwtIssuer;
+use KaririCode\Authenticator\Token\JwtTokens;
+use KaririCode\Authenticator\Token\OpenSslJwtSigner;
+
+$issuer = new JwtIssuer(new OpenSslJwtSigner($privateKeyPem, 'ES256', '2026-12'), 'https://auth.example.com', 'orders-api');
+$tokens = new JwtTokens($issuer, $revocations, $users);
+
+$pair = $tokens->issuePair($identity);            // at+jwt (15 min) and refresh+jwt (14 days)
+$refreshed = $tokens->refresh($pair->refreshToken->value);   // rotation; reuse revokes the family
+$validator = $tokens->accessTokenValidator();     // JwtValidator behind RevocationCheckingValidator
+```
+
+`PurposeTokens` issues single-use tokens for password resets, e-mail
+verification and login links; `OpaqueTokens` issues random `kat_`/`krt_`
+tokens kept as digests, verified by `OpaqueTokenValidator`.
+
+### 6.18 Social login
+
+```php
+use KaririCode\Authenticator\Core\SocialLogin;
+
+$social = new SocialLogin($externalAccounts, null, $googleAdapter, $githubAdapter);
+
+$pending = $social->begin('google');           // keep $pending in the session, redirect to $pending->url
+$result = $social->complete($pending, $code, $state);
+$result = $login->afterFirstFactor($result, 'social:google', $context, $deviceCookie);
+```
+
+The authorization code flow with PKCE (S256) and a 256-bit state; the
+provider comes from the pending login, never from the callback (RFC 9700
+§4.4). Adapters implement `SocialProvider` (`authorizationUrl()`,
+`exchange()`); your `ExternalAccounts` follows links by the provider's stable
+identifier and decides, for verified e-mails only, whether an unlinked
+identity gets an account.
+
+### 6.19 Audit events
+
+```php
+use KaririCode\Authenticator\Bridge\PsrAuditLogger;
+use KaririCode\Authenticator\Event\EventSink;
+
+$events = new EventSink((new PsrAuditLogger($logger))(...));
+$events = new EventSink(static fn(object $event) => $dispatcher->dispatch($event));   // PSR-14
+```
+
+Each answer emits `LoginSucceeded`, `SecondFactorRequested` or `LoginFailed`
+(account, provider, status, AU code, request context). No secret, token or
+exception message is logged, and a listener failure never changes a login.
+
+### 6.20 Storage
+
+| Port | Bridges |
+|---|---|
+| `CounterStore` — limiters, lockout, revocation, TOTP replay | `InMemoryCounterStore`, `RedisCounterStore` |
+| `OpaqueTokenStorage` — opaque tokens, sessions, remember-me, devices, MFA challenges | `InMemoryOpaqueTokenStorage`, `PdoOpaqueTokenStorage` (`createTableStatements()`, `purgeExpired()`), `RedisOpaqueTokenStorage` |
+| `UserProvider`, `ExternalAccounts`, `TotpSecretStore`, `BackupCodeStore` | your user store |
+
+Stores receive SHA-256 digests of tokens, never the tokens. Give each service
+its own table or prefix: `endAll()` and `forgetAll()` remove every token of
+the subject in their storage.
+
 ## 7. Conformance
 
 | ARFA 1.3 principle | How |
 |---|---|
-| P1 Immutable State | value objects and services `final readonly` |
-| P2 Flow Composition | extract → validate → resolve; chains |
-| P4 Protocol Agnosticism | protocol logic only in extractors and adapters |
-| P5 Observability | `ObservedAuthenticator`, `AuthenticationMetrics`, stable codes |
+| P1 Immutable State | value objects and services `final readonly`; state only in stores and metrics |
+| P2 Flow Composition | extract → validate → resolve; guard → provider → second factor; chains and decorators |
+| P4 Protocol Agnosticism | protocol logic only in extractors and adapters; no HTTP or cookie type in the login layer |
+| P5 Observability | `ObservedAuthenticator`, `AuthenticationMetrics`, login events, stable codes |
 
 | OWASP ASVS 5.0 | Status |
 |---|---|
+| V6 Authentication — password rules, breached passwords, throttling and lockout, generic answers, MFA (TOTP, recovery codes) | implemented in the login layer |
+| V7 Session Management — server-side sessions, 256-bit tokens stored as digests, idle and absolute timeouts, regeneration, revoke-all | implemented (`Session/`) |
 | 9.1.1 verify before use · 9.1.2 allowlist + key-confusion control · 9.1.3 trusted keys | implemented |
 | 9.2.1 `exp`/`nbf` · 9.2.2 token type · 9.2.3 audience | implemented (type/audience via policy) |
-| 9.2.4 audience restriction at the issuer | issuer-side, not applicable |
+| 9.2.4 audience restriction at the issuer | `JwtIssuer` binds one audience per issuer |
+| V10 OAuth and OIDC — client side | PKCE S256, state, mix-up defence (`SocialLogin`); ID token validation is the adapter's |
+| V16 Security Logging — authentication events without sensitive data | `EventSink`, `PsrAuditLogger` |
 
 `composer.json` declares the levels as Spec v4.3.3 §4 requires:
 
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.3.3" } }
+                           "spec": "4.3.3",
+                           "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
 kariricode/contract 2.11: `Identity` and `AnonymousIdentity` implement
 `Security\Identity` (including its semantics: a present `null` claim reads as
 `null`, roles and scopes without duplicates); `ConfigurationException`
-implements the `Configuration` family (ADR-009).
+implements the `Configuration` family (ADR-009). Secrets come from
+`random_bytes()` rather than an injected engine — a declared exception to Spec
+§19.2 (ADR-012).
 
 Standards implemented: RFC 7515/7518/7519 (JWS/JWA/JWT), RFC 8725 (JWT BCP),
 RFC 9110 §11 (HTTP authentication), RFC 6750 (bearer), RFC 7617 (Basic),
-RFC 6455 (WebSocket), PSR-7/15/17/20.
+RFC 6455 (WebSocket), RFC 4226/6238 (HOTP/TOTP), RFC 4648 (Base32), RFC 7636
+(PKCE), RFC 9700 (OAuth 2.0 Security BCP), NIST SP 800-63B-4,
+PSR-3/7/14/15/16/17/18/20.
 
 ## 8. Error Codes
 
 | Code | Meaning |
 |---|---|
-| 8400 | `JwtValidator` without signing keys |
-| 8401 | empty signing key |
-| 8402 | unsupported algorithm in the allowlist (including `none`) |
-| 8403 | empty algorithm allowlist |
-| 8404 | clock skew outside 0–300 s |
-| 8405 | invalid API key entry |
-| 8406 | Basic user entry without a `password_hash()` value |
-| 8407 | realm cannot be sent in WWW-Authenticate |
+| 8400–8407 | `ConfigurationException`: no keys, empty key, unsupported algorithm (including `none`), empty allowlist, clock skew outside 0–300 s, API key entry, Basic user entry, realm |
 | 8410–8426 | `AuthenticationException`, one per `FailureReason` (8410 missing credential … 8424 internal error, 8425 invalid token type, 8426 revoked) |
+| 8800 | invalid credentials — wrong password and unknown account alike |
+| 8801 | the provider rejected the login (social: an identity naming another provider) |
+| 8802 | no account: a social login without a link or a registration, a refresh for a deleted account |
+| 8803 | login context expired: an unknown MFA challenge, an OAuth state mismatch |
+| 8805 | the provider failed instead of answering (cause attached) |
+| 8810 / 8811 | account locked temporarily (with the end) / permanently |
+| 8834 | a retired refresh token came back: its family is revoked |
+| 8860 / 8864 | wrong second-factor code / no such second factor enrolled |
+| 8870 | login rate limit (with the wait for `Retry-After`) |
+| 8880–8883 | `ConfigurationException`: provider not registered, invalid policy, invalid value, unusable signing key |
+| 8890–8892 | password policy violations / breached password / breach check unavailable |
 
-Package range: 8400–8599 — 8400–8499 for this verification layer, 8500–8599 for
-the login layer after the merge (ADR-010).
+Package range: AU **8400–8499** (verification) and **8800–8899** (login),
+registered in CODE-BLOCKS.md of kariricode/exception. A login code from 4.1
+maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## 9. Testing and Quality Gates
 
@@ -326,12 +582,8 @@ composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
-with the configs committed at the root (ADR-011). Results for 4.2.0, measured
-on 2026-11-27: 538 tests / 2 832 assertions passing; PHPStan level max with
-the strict rules and Psalm level 1 without errors; 0 style violations (PER
-Coding Style); every method within cyclomatic 10, cognitive 15, nesting 3;
-line coverage 98.3 %; MSI 91.3 %; `composer audit` and the secret scan clean.
-Details: [docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md).
+with the configs committed at the root (ADR-011). Results for 5.0.0 are in
+[docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## 10. Contributing
 
@@ -340,8 +592,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Pull requests must pass
 
 ## 11. Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). 4.1.0 contains breaking changes and security
-fixes; the changelog lists how to upgrade from 4.0.0.
+See [CHANGELOG.md](CHANGELOG.md). 5.0.0 merges the login layer and breaks
+both earlier code bases; the changelog has the migration table.
 
 ## 12. License
 

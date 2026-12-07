@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Integration;
 
 use KaririCode\Authenticator\AuthenticationPipeline;
-use KaririCode\Authenticator\Contract\Identity as IdentityContract;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Extractor\HttpCredentialExtractor;
@@ -19,6 +18,7 @@ use KaririCode\Authenticator\Validator\BasicValidator;
 use KaririCode\Authenticator\Validator\ChainValidator;
 use KaririCode\Authenticator\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Contract\Security\Identity as IdentityContract;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;

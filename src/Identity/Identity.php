@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Identity;
 
-use KaririCode\Authenticator\Contract\Identity as IdentityContract;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Contract\Security\Identity as IdentityContract;
 
 /**
  * An authenticated principal: who it is, how it proved it, and what it

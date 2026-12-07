@@ -68,16 +68,17 @@ Date, Context, Decision, Consequences, Alternatives Considered, References).
 
 ## Error Codes
 
-kariricode/authenticator owns 8400–8599 (ADR-010, to be registered):
+kariricode/authenticator owns AU 8400–8499 and 8800–8899, registered in
+CODE-BLOCKS.md of kariricode/exception (ADR-010, ADR-012):
 
 | Range | Use |
 |---|---|
-| 8400–8409 | `ConfigurationException` |
+| 8400–8409 | `ConfigurationException` (verification) |
 | 8410–8429 | `AuthenticationException` (one code per `FailureReason`) |
 | 8430–8499 | reserved (verification layer) |
-| 8500–8599 | login layer (KC Authenticator 7010–7109 after the merge) |
+| 8800–8879 | login exceptions, ten codes per exception (`LoginErrorCodeTest`) |
+| 8880–8889 | `ConfigurationException` (login) |
+| 8890–8899 | `PasswordPolicyViolationException` |
 
-Known allocation: AsyncHelper 1000–1499, EventLoop 2000–2499, Async
-3000–3049, Queue 4000–4099, Template 7000–7099, CircuitBreaker 7100–7199,
-Authorization 7300–7499, EventDispatcher 8100–8199, Observability 8200–8249,
-RateLimiter 8300–8399, Authenticator 8400–8599.
+8500–8599 belongs to kariricode/processor-pipeline; CODE-BLOCKS.md is the
+source of truth for every other package's block.

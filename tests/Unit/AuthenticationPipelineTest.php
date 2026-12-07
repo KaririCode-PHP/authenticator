@@ -7,7 +7,6 @@ namespace KaririCode\Authenticator\Tests\Unit;
 use KaririCode\Authenticator\AuthenticationPipeline;
 use KaririCode\Authenticator\Contract\Credential;
 use KaririCode\Authenticator\Contract\CredentialExtractor;
-use KaririCode\Authenticator\Contract\Identity as IdentityContract;
 use KaririCode\Authenticator\Contract\IdentityProvider;
 use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Credential\BasicCredential;
@@ -17,6 +16,7 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
 use KaririCode\Authenticator\Identity\Identity;
 use KaririCode\Authenticator\Result\ValidationResult;
+use KaririCode\Contract\Security\Identity as IdentityContract;
 use PHPUnit\Framework\TestCase;
 
 final class AuthenticationPipelineTest extends TestCase

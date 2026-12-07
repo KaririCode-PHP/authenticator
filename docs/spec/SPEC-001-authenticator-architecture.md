@@ -1,33 +1,44 @@
-# SPEC-001: KaririCode Authenticator — Verification Layer
+# SPEC-001: KaririCode Authenticator — Verification and Login Layers
 
 ## Version
 
-4.2.0 — 2026-10-01 (supersedes 4.1.0 of 2026-09-30)
+5.0.0 — 2026-12-07 (supersedes 4.2.0 of 2026-10-01, never tagged, and the
+4.1 login code base; ADR-012)
 
 ## Abstract
 
-Protocol-agnostic request authentication for PHP 8.4+: extract a credential
-from an HTTP request, gRPC call or WebSocket handshake, validate it (JWT/JWS,
-API key, HTTP Basic, mTLS client certificate), check revocation, resolve an
-identity that implements `KaririCode\Contract\Security\Identity`, and answer
-with a typed result. Runtime dependencies: `ext-openssl`, `psr/clock` and
-`kariricode/contract` ^2.11. This code base is the verification layer of the
-single `kariricode/authenticator`; the login layer joins it per ADR-010.
+Authentication for PHP 8.4+ in one package with two layers. The
+verification layer extracts a credential from an HTTP request, gRPC call or
+WebSocket handshake, validates it (JWT/JWS, opaque token, API key, HTTP
+Basic, mTLS client certificate), checks revocation, resolves an identity
+that implements `KaririCode\Contract\Security\Identity`, and answers with a
+typed result. The login layer signs subjects in: password login with
+throttling and lockout, password rules and breached-password checks, a
+second factor, sessions, remember-me, trusted devices, token issuance,
+social login and audit events. Runtime dependencies: `ext-openssl`,
+`psr/clock` and `kariricode/contract` ^2.11.
 
 ---
 
 ## 1. Scope
 
-**In scope:** credential extraction per protocol; token/key/password/
-certificate validation; replay protection (`jti`); revocation checks
-against the issuer's store; identity resolution from claims; PSR-15 and
-gRPC adapters; publication of the identity in the request context;
-observability hooks.
+**Verification layer:** credential extraction per protocol; token, key,
+password and certificate validation; replay protection (`jti`); revocation
+checks; identity resolution from claims; PSR-15 and gRPC adapters;
+publication of the identity in the request context; observability hooks.
 
-**Out of scope here (login layer, ADR-010):** credential login flows,
-password hashing, MFA, sessions, token issuance and revocation writes.
-**Out of scope of the package:** authorization decisions
-(kariricode/authorization), OAuth/OIDC flows, rate limiting.
+**Login layer:** credential login through providers; password hashing,
+rules and blocklist; address, principal and stuffing throttling; account
+lockout; TOTP, recovery codes and enrolment; server-side MFA challenges;
+trusted devices; sessions with idle and absolute timeouts; remember-me with
+rotation and theft detection; JWT issuance with refresh families, purpose
+tokens and opaque tokens; revocation writes; OAuth 2.0/OIDC client login
+with PKCE; audit events.
+
+**Out of scope:** authorization decisions (kariricode/authorization);
+application session data; WebAuthn (ADR-012); an OAuth/OIDC server; HTTP
+clients for identity providers (adapters implement `SocialProvider`); rate
+limiter implementations (`kariricode/contract`'s `RateLimiter`).
 
 ## 2. Conformance
 
@@ -36,62 +47,72 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.3.3" } }
+                           "spec": "4.3.3",
+                           "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
 ### 2.1 ARFA 1.3 — Level 1
 
 | Principle | Implementation |
 |---|---|
-| P1 Immutable State Transformation | credentials, results, identities and the JWT policy are `final readonly`; mutable state only in `InMemoryReplayGuard` and `AuthenticationMetrics` (private / `private(set)`) |
-| P2 Reactive Flow Composition | extract → validate → resolve; chains and decorators (`ChainValidator`, `RevocationCheckingValidator`) |
+| P1 Immutable State Transformation | credentials, results, identities, policies and services are `final readonly`; mutable state only in stores (`InMemory*`), `InMemoryReplayGuard`, `AuthenticationMetrics` and the lazy decoy of `PasswordProvider` |
+| P2 Reactive Flow Composition | extract → validate → resolve; guard → provider → second factor → result; chains and decorators |
 | P3 Adaptive Context Awareness | not claimed (Level 1) |
-| P4 Protocol Agnosticism | protocol knowledge only in extractors and adapters |
-| P5 Continuous Observability | `ObservedAuthenticator` + `AuthenticationObserver`, `AuthenticationMetrics`, stable codes; profiling belongs to the runtime |
+| P4 Protocol Agnosticism | protocol knowledge only in extractors and adapters; the login layer has no HTTP or cookie type |
+| P5 Continuous Observability | `ObservedAuthenticator`, `AuthenticationMetrics`, login events through `EventSink`, `PsrAuditLogger`, stable codes |
 
-### 2.2 OWASP ASVS 5.0 — Level 2 (V9 Self-contained Tokens)
+### 2.2 OWASP ASVS 5.0 — Level 2
 
-| Requirement | Implementation |
+| Chapter | Implementation |
 |---|---|
-| 9.1.1 verify before use | claims decoded only after the signature verifies |
-| 9.1.2 allowlist, no `none`, key-confusion control | `JwtValidationPolicy`; `none` unsupported; key/algorithm family binding (ADR-005) |
-| 9.1.3 trusted key sources | keys from configuration only; `jku`/`x5u`/`jwk` ignored |
-| 9.2.1 validity window | `exp` required by default; RFC 7519 boundaries (valid while now < exp + skew, from nbf − skew) |
-| 9.2.2 token type | `tokenType` (`typ`, RFC 8725 §3.11) |
-| 9.2.3 audience | `audiences` allowlist |
-| 9.2.4 issuer audience restriction | issuer side (login layer) |
+| V6 Authentication | NIST SP 800-63B-4 password rules (15 characters alone, 8 with a second factor, maximum ≥ 64, no composition rules, context words, blocklist); Argon2id/bcrypt; throttling and exponential lockout; one answer and one timing for unknown accounts; TOTP (RFC 6238) and hashed recovery codes; second-factor lockout |
+| V7 Session Management | random 256-bit session tokens stored as SHA-256; idle and absolute timeouts; regeneration; end-all; remember-me at a lower level |
+| V9 Self-contained Tokens | 9.1.1 verify before use; 9.1.2 allowlist, no `none`, key-family binding (ADR-005); 9.1.3 keys from configuration only; 9.2.1 `exp` required, RFC 7519 boundaries; 9.2.2 `typ`; 9.2.3 audience allowlist; 9.2.4 `JwtIssuer` always sets `aud` |
+| V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login (mix-up); ID token validation in the adapter |
+| V16 Security Logging | one event per login answer; `PsrAuditLogger` writes account, provider, status, code and request context, never secrets |
 
-## 3. Package Inventory (41 source files)
+## 3. Package Inventory (129 source files)
 
 | Directory | Types |
 |---|---|
 | `src/` | AuthenticationPipeline |
-| `Contract/` | AuthenticationObserver, Authenticator, Credential, CredentialExtractor, Identity, IdentityProvider, ReplayGuard, RevocationList, TokenValidator |
+| `Bridge/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, PsrAuditLogger, RedisCounterStore, RedisOpaqueTokenStorage |
+| `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
+| `Core/` | LoginGuard, LoginOrchestrator, ProviderRegistry, SecondFactor, SocialLogin |
 | `Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
-| `Enum/` | AuthenticationScheme, FailureReason |
-| `Exception/` | AuthenticationException, AuthenticatorException, ConfigurationException |
+| `Enum/` | AuthenticationLevel, AuthenticationScheme, FailureReason, HashAlgorithm, LoginStatus, MfaMethod, TokenType |
+| `Event/` | EventSink, LoginFailed, LoginSucceeded, SecondFactorRequested |
+| `Exception/` | AccountLockedException, AuthenticationException, AuthenticatorException, ConfigurationException, LoginFailedException, MfaFailedException, PasswordPolicyViolationException, RateLimitExceededException, TokenRevokedException |
 | `Extractor/` | ChainExtractor, HandshakeCredentialExtractor, HttpCredentialExtractor, MetadataCredentialExtractor |
 | `Identity/` | AnonymousIdentity, ClaimsIdentityProvider, Identity |
 | `Integration/` | ContextPublishingAuthenticator, GrpcAuthenticationInterceptor, HttpAuthenticationMiddleware |
+| `Mfa/` | BackupCodeMfaProvider, Base32, MfaChallenges, MfaProviders, Totp, TotpEnroller, TotpMfaProvider, TotpVerifier |
 | `Observability/` | AuthenticationMetrics, ObservedAuthenticator |
-| `Result/` | AuthenticationResult, ValidationResult |
-| `Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, RevocationCheckingValidator |
+| `Provider/` | PasswordProvider |
+| `Result/` | AuthenticationResult, LoginResult, RefreshResult, ValidationResult |
+| `Security/` | AccountLockout, Argon2idHasher, BcryptHasher, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
+| `Session/` | RememberMe, Sessions, TrustedDevices |
+| `Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens |
+| `Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
+| `ValueObject/` | AuthToken, AuthenticationContext, BackupCodeSet, Credentials, ExternalIdentity, HashedPassword, LockoutPolicy, PasswordPolicy, RememberMePolicy, RememberedLogin, SessionPolicy, SocialAuthorization, TokenPair, TokenPolicy, TotpEnrollment, UserAccount |
 
 ## 4. Type Taxonomy (Spec v4.3.3 §5)
 
 | Kind | Types |
 |---|---|
-| Value Object (`final readonly`) | BearerToken, BasicCredential, ApiKeyCredential, ClientCertCredential, Identity, AnonymousIdentity, ValidationResult, AuthenticationResult, JwtValidationPolicy (parameter object) |
-| Stateless service (`final readonly`) | AuthenticationPipeline, extractors, validators except the replay guard, RevocationCheckingValidator, ClaimsIdentityProvider, adapters, ObservedAuthenticator, ContextPublishingAuthenticator |
-| Entity (private / `private(set)` state) | InMemoryReplayGuard, AuthenticationMetrics |
-| Contract (local) | Authenticator, Credential, CredentialExtractor, TokenValidator, IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver, Identity (deprecated alias) |
-| Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Exception\ExceptionInterface, Exception\Configuration |
-| Backed enum (E-003) | AuthenticationScheme, FailureReason |
-| Exception | AuthenticatorException (abstract, root family) → AuthenticationException, ConfigurationException (`Configuration`) |
+| Value Object (`final readonly`) | credentials, identities, results, policies, tokens, `UserAccount`, `HashedPassword`, `ExternalIdentity`, `SocialAuthorization`, `RememberedLogin`, `TotpEnrollment`, `BackupCodeSet`, events |
+| Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Session/`, `Token/`, `Security/`, `Mfa/` services, storage bridges over PDO or Redis, `PsrAuditLogger` |
+| Entity (private state) | `InMemoryReplayGuard`, `AuthenticationMetrics`, `InMemoryCounterStore`, `InMemoryOpaqueTokenStorage`, `PasswordProvider` (decoy hash) |
+| Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec` |
+| Contract (local) | 22 interfaces in `Contract/` |
+| Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface, Exception\Configuration, Exception\Validation |
+| Enum | AuthenticationScheme, FailureReason, AuthenticationLevel (backed); HashAlgorithm, LoginStatus, MfaMethod, TokenType (pure) |
+| Exception | AuthenticatorException (abstract root) → AuthenticationException, ConfigurationException (`Configuration`), PasswordPolicyViolationException (`Validation`), and the login failures on the root only |
 
 ## 5. Contracts
 
 ```php
+// Verification
 interface Authenticator       { public function authenticate(mixed $source): AuthenticationResult; }
 interface CredentialExtractor { public function extract(mixed $source): ?Credential; }
 interface TokenValidator      { public function supports(Credential $c): bool;
@@ -100,12 +121,31 @@ interface IdentityProvider    { public function resolve(array $claims, Authentic
 interface ReplayGuard         { public function consume(string $jti, int $ttl): bool; }
 interface RevocationList      { public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool; }
 interface AuthenticationObserver { public function observe(AuthenticationResult $r, float $durationSeconds): void; }
+
+// Login
+interface Login               { public function login(Credentials $c, AuthenticationContext $ctx, ?string $deviceToken = null): LoginResult;
+                                public function completeMfa(string $challengeToken, MfaMethod $m, string $code, AuthenticationContext $ctx): LoginResult;
+                                public function afterFirstFactor(LoginResult $first, string $provider, AuthenticationContext $ctx, ?string $deviceToken = null): LoginResult; }
+interface LoginProvider       { public function key(): string; public function login(Credentials $c): LoginResult; }
+interface UserProvider        { public function findByPrincipal(string $p): ?UserAccount; public function findBySubject(string $s): ?UserAccount;
+                                public function updatePasswordHash(string $subject, HashedPassword $h): void; }
+interface PasswordHasher      { public function hash(string $p): HashedPassword; public function verify(string $p, HashedPassword $h): bool;
+                                public function needsRehash(HashedPassword $h): bool; }
+interface BreachedPasswordChecker { public function isBreached(string $password): bool; }
+interface AccountLockoutPolicy { public function lockedUntil(string $a): ?\DateTimeImmutable; public function recordFailure(string $a): ?\DateTimeImmutable;
+                                 public function reset(string $a): void; }
+interface CounterStore        { public function increment(string $k, int $by, int $ttl): int; public function get(string $k): int;
+                                public function put(string $k, int $v, int $ttl): void; public function delete(string $k): void; }
+interface OpaqueTokenStorage  { store, find, consume, extend, delete, deleteAll — by SHA-256 of the token }
+interface TokenIssuer         { issuePair, refresh, revoke, revokeAll, accessTokenValidator }
+interface MfaProvider         { method, isEnrolled, challenge, verify — by subject }
+interface TotpSecretStore, BackupCodeStore
+interface SocialProvider      { public function name(): string; public function authorizationUrl(string $state, string $challenge, array $scopes): string;
+                                public function exchange(string $code, string $verifier): ExternalIdentity; }
+interface ExternalAccounts    { public function find(ExternalIdentity $i): ?UserAccount; public function register(ExternalIdentity $i): ?UserAccount; }
 ```
 
-`Contract\Identity` is an empty `@deprecated` alias of
-`KaririCode\Contract\Security\Identity`, kept until 5.0.0 (ADR-009).
-
-## 6. Pipeline Semantics
+## 6. Verification Semantics
 
 1. `extract()` — exception → `InternalError`; null → `MissingCredential`.
 2. `validate()` — failure → its reason (null reason → `InvalidCredentials`);
@@ -118,92 +158,163 @@ Every failure carries an `AnonymousIdentity`; failures after extraction
 carry the presented scheme. `requireIdentity()` turns a failure into
 `AuthenticationException` (code = `FailureReason::errorCode()`).
 
-## 7. Extraction and Trust
-
 | Extractor | Order | Opt-in (default off) |
 |---|---|---|
 | HTTP | `Authorization` Bearer/Basic (case-insensitive scheme) → API key header → API key query → `client_certificate` attribute | `apiKeyQueryParam` |
 | gRPC metadata | `authorization: Bearer` → `x-validated-client-cert` → `x-client-cert-dn` (+ `x-client-cert-hash`) | `trustCertificateMetadata` |
 | WebSocket handshake | `authorization` → `access_token.<jwt>` subprotocol → `x-api-key` | — |
 
-## 8. Validators
-
 | Validator | Rules |
 |---|---|
 | `JwtValidator` | HS/RS/ES 256–512; key family binding; `alg`/`kid` strings; no `crit`; `typ` when required; canonical base64url; header and claims must be JSON objects; NumericDate `exp`/`nbf` with RFC 7519 boundaries; issuer, audiences; `jti` replay (TTL = remaining lifetime + skew, ≥ 1 s) |
 | `RevocationCheckingValidator` | decorates any validator; after success requires `jti`, `sub`, `iat` and asks the `RevocationList`; revoked → `Revoked` (ADR-008) |
+| `OpaqueTokenValidator` | `kat_` bearer tokens looked up by SHA-256 in the `OpaqueTokenStorage` |
 | `ApiKeyValidator` | SHA-256 hex digests validated at construction; full constant-time scan; key ID → `sub` |
 | `BasicValidator` | verifier closure; `fromHashMap()` validates `password_hash()` values and equalises timing |
 | `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes |
 | `ChainValidator` | the first supporting validator decides; no fallback after a failure |
 | `InMemoryReplayGuard` | per process; TTL ≥ 1 s; eviction every 100 calls |
 
-## 9. Protocol Adapters and Context
+Adapters: `HttpAuthenticationMiddleware` answers 401 with the RFC 6750/7617
+challenge and 503 for internal errors (ADR-007); `GrpcAuthenticationInterceptor`
+strips client identity metadata; `ContextPublishingAuthenticator` stores the
+identity in `ContextStorage` after every attempt.
 
-| Component | Behaviour |
-|---|---|
-| `HttpAuthenticationMiddleware` (PSR-15 + PSR-17) | 401 with RFC 6750/7617 challenge, 503 for internal errors, optional mode only without credentials (ADR-007) |
-| `GrpcAuthenticationInterceptor` (kariricode/grpc `Interceptor`) | strips client identity metadata; UNAUTHENTICATED / UNAVAILABLE |
-| `ContextPublishingAuthenticator` | `ContextStorage::store(Identity::class, $identity)` after every attempt (anonymous included) |
+## 7. Login Semantics
 
-## 10. Observability
+### 7.1 `LoginOrchestrator::login()`
 
-`ObservedAuthenticator` times each attempt and notifies observers with the
-unchanged result; observer errors are discarded. `AuthenticationMetrics`
-exposes attempts, succeeded, failed, failures per reason, attempts per scheme
-and total duration.
+1. Principal ← `mb_strtolower(trim(principal))`; empty → `Failed` 8800.
+2. `LoginGuard::refusal()` — address limiter (when an address is known),
+   principal limiter, stuffing verdict → `RateLimited` 8870; a lock in
+   force → `AccountLocked` 8810. Nothing is charged.
+3. The provider for `Credentials::provider` — unknown → `ProviderUnavailable`
+   8880; throws → `ProviderUnavailable` 8805 with the cause.
+4. `Failed` → `LoginGuard::failed()` charges the limiters, the stuffing
+   detector and the lockout; the failure that starts a lock answers
+   `AccountLocked`. Other non-successes are not charged.
+5. Success → the principal's limiter and lockout are reset (never the
+   address's) and `afterFirstFactor()` runs.
+6. Every answer emits one event: `LoginSucceeded`, `SecondFactorRequested`
+   or `LoginFailed`.
 
-## 11. Error Model
+### 7.2 Second factor
 
-CODE-BLOCKS.md of kariricode/exception registers **8400–8499** under the prefix AU for this verification layer (status claimed) and proposes 8800–8899 for the login layer of 5.0.0, since processor-pipeline already throws from 8500–8599 (ADR-010).
+`SecondFactor::begin()`: no enrolled method, or a device token that
+`TrustedDevices` vouches for → `Succeeded` at `Password`; a second-factor
+lock in force → `AccountLocked`; else `MfaRequired` with a `kmc_` challenge
+(256 bits, stored server-side with the first-factor identity, 300 s by
+default, 60–900 s). `complete()`: unknown challenge → `Failed` 8803; lock →
+`AccountLocked`; method not offered or not enrolled → `Failed` 8864; wrong
+code → `Failed` 8860 and a failure counted under `mfa:<subject>` (the one
+that locks answers `AccountLocked`); right code → the challenge is redeemed
+once (a concurrent finish → 8803), failures reset, `Succeeded` at `Mfa`.
+
+### 7.3 Providers
+
+`PasswordProvider` (`password`): malformed credentials → 8800 without a
+lookup; unknown account or account without a password → one verification
+against a decoy, then 8800; wrong password → 8800; right password → rehash
+when the hasher asks, then `Succeeded` with `auth_time`.
+
+`SocialLogin`: `begin()` draws a 32-byte state and verifier (base64url) and
+the S256 challenge; `complete()` takes the provider from the pending login,
+compares the state with `hash_equals` (mismatch → 8803), calls `exchange()`
+(throws → 8805 with the cause; an identity naming another provider →
+8801), follows the link, and calls `register()` only for a verified e-mail
+(none → 8802). Success is at `Password`, scheme `Federated`.
+
+### 7.4 Sessions and long-lived tokens
+
+| Service | Token | Lifetime | Rules |
+|---|---|---|---|
+| `Sessions` | `kss_` + 64 hex | idle 1 800 s, absolute 86 400 s (`SessionPolicy`, 60 s ≤ idle ≤ absolute ≤ 30 days) | `session_start` claim; `resume()` extends to min(start + absolute, now + idle) and deletes at the deadline; `regenerate()` consumes and reopens with the same start |
+| `RememberMe` | `krm_` + family (32 hex) + `.` + 64 hex | 30 days, grace 30 s (`RememberMePolicy`, grace 0–60 s) | family revoked → null; first use claims the token and shortens it to the grace; a replaced token seen after it → family revoked |
+| `TrustedDevices` | `kdt_` + 64 hex | 30 days (60 s–30 days) | vouches for its subject only; the login stays at `Password` |
+| `MfaChallenges` | `kmc_` + 64 hex | 300 s (60–900 s) | single use |
+| `OpaqueTokens` | `kat_` / `krt_` + 64 hex | `TokenPolicy` | refresh consumes the token |
+
+Storage bridges: `InMemoryOpaqueTokenStorage` (clock-aware), `PdoOpaqueTokenStorage`
+(table of `token_hash CHAR(64)`, `subject`, `identity_json`, `expires_at`;
+`consume()` wins only with its own one-row DELETE; `extend()` updates live
+rows only; `purgeExpired()`), `RedisOpaqueTokenStorage` (key per token with
+TTL ≤ 30 days; sorted-set index per subject scored by expiry and pruned on
+every store; `consume()` as MULTI GET/DEL).
+
+### 7.5 Token issuance
+
+`JwtIssuer` signs with HMAC (keys ≥ 32/48/64 bytes) or OpenSSL RSA/EC keys,
+sets `iss`, `aud`, `sub`, `iat`, `nbf`, `exp` and a 128-bit `jti`, and types
+each token (`at+jwt`, `refresh+jwt`, `password-reset+jwt`,
+`email-verification+jwt`, `login-link+jwt`). `JwtTokens` issues access and
+refresh pairs (900 s and 14 days by default, at most 30 days), rotates
+refresh tokens within a family and revokes the family when a retired one
+returns (8834). `PurposeTokens::consume()` accepts a single-use token once.
+`RevocationStore` keeps token, subject-cutoff and family revocations in the
+counter store.
+
+## 8. Error Model
+
+CODE-BLOCKS.md of kariricode/exception registers **8400–8499** and
+**8800–8899** under the prefix AU for this package. The login block came
+from ADR-010's 8500–8599, which processor-pipeline already throws; a 4.1
+code maps by +1790 (ADR-012).
 
 | Code | Type | Raised when |
 |---|---|---|
-| 8400–8407 | `ConfigurationException` (`Contract\Exception\Configuration`) | no keys (8400), empty key (8401), unsupported algorithm (8402), empty allowlist (8403), skew outside 0–300 s (8404), API key entry (8405), Basic user entry (8406), realm (8407) |
+| 8400–8407 | `ConfigurationException` (`Configuration`) | verification configuration (keys, algorithms, skew, API keys, Basic users, realm) |
 | 8410–8426 | `AuthenticationException` via `FailureReason::errorCode()` | MissingCredential 8410 … InternalError 8424, InvalidTokenType 8425, Revoked 8426 |
-| 8427–8499 | reserved | verification layer |
-| 8500–8599 | login layer | KC Authenticator 7010–7109 after the merge |
+| 8800–8805 | `LoginFailedException` | invalid credentials 8800, provider rejected 8801, no account 8802, context expired 8803, provider failed 8805 |
+| 8810–8811 | `AccountLockedException` | temporarily (with the end), permanently |
+| 8834 | `TokenRevokedException` | a retired refresh token returned |
+| 8860, 8864 | `MfaFailedException` | wrong code, not enrolled |
+| 8870 | `RateLimitExceededException` | login throttled (`retryAfterSeconds`) |
+| 8880–8883 | `ConfigurationException` (`Configuration`) | provider not registered, invalid policy, invalid value, unusable signing key |
+| 8890–8892 | `PasswordPolicyViolationException` (`Validation`) | violations, breached, breach check unavailable |
 
-No contract family maps to 401; `AuthenticationException` implements only
-the root `ExceptionInterface` until the contract adds one (ADR-009).
+No contract family maps to 401, 423 or 429; those exceptions implement only
+the root `ExceptionInterface` until the contract adds one (ADR-009). Login
+failures travel inside `LoginResult` and are not thrown.
 
-## 12. Security Considerations
+## 9. Security Considerations
 
 | Threat | Control |
 |---|---|
-| Algorithm confusion | key family binding (ASVS 9.1.2) |
-| `alg: none` | unsupported, cannot be configured |
-| Weak keys | HMAC ≥ hash size, RSA ≥ 2048 bits, EC curve per algorithm |
+| Algorithm confusion, `alg: none`, weak keys | key family binding; `none` unsupported; key size minimums (ASVS 9.1.2) |
 | Token malleability | canonical base64url; JSON objects only |
-| Revoked token still accepted | `RevocationCheckingValidator` (ADR-008) |
-| Replay | `jti` + `ReplayGuard` (shared store for multiple workers) |
+| Revoked token still accepted | `RevocationCheckingValidator` over `RevocationStore` (ADR-008) |
+| Replay | `jti` + `ReplayGuard`; TOTP codes claimed per step; single-use purpose tokens and challenges |
 | Identity spoofing | adapters strip identity metadata; certificate metadata opt-in |
-| Secrets in logs | query-string keys opt-in; `#[\SensitiveParameter]`; vague client messages; secret scan in `composer security` |
-| Error-path bypass | fail-closed pipeline; every `catch` reviewed by a conformance test |
+| Password guessing | address and principal limiters, stuffing detection, exponential lockout (NIST SP 800-63B-4 §3.2.2) |
+| Account enumeration | one code and one hash verification for unknown accounts (CWE-204, CWE-208) |
+| Weak or breached passwords | NIST length rules and Pwned Passwords; unavailable blocklist refuses (fail closed) |
+| Second-factor brute force | lockout keyed `mfa:<subject>`; a lock refuses new challenges |
+| Session fixation and theft | random 256-bit tokens, digests at rest, `regenerate()`, idle and absolute timeouts |
+| Remember-me theft | rotation with family revocation on reuse; restored logins at `Remembered` |
+| Refresh token theft | rotation with family revocation on reuse (RFC 9700 §4.14.2) |
+| OAuth CSRF, code injection, mix-up | state, PKCE S256, provider bound to the pending login |
+| Predictable secrets | `random_bytes()` only (declared §19.2 exception, ADR-012) |
+| Secrets in logs | `#[\SensitiveParameter]`; `__debugInfo()` redaction; events without tokens; vague client messages; secret scan |
+| Error-path bypass | fail-closed pipeline and orchestrators; every `catch` reviewed by a conformance test |
 
-## 13. Quality Gates (measured 2026-11-27, PHP 8.4.28 + pcov, KaririCode Devkit 1.2.2)
+## 10. Quality Gates
 
-| Gate (§29.1) | Command | Result |
-|---|---|---|
-| Tests | `composer test` | 538 tests, 2 832 assertions — Unit 257, Integration 9, Conformance 272 |
-| Static analysis | `composer phpstan` | level max + strict rules: 0 errors |
-| Type coverage | `composer psalm` | level 1: 0 errors; 98.76 % of types inferred |
-| Style | `composer cs-check` | PER Coding Style (php-cs-fixer `@PER-CS`, 3.0): 0 files |
-| Complexity | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 (one baselined constructor, ADR-011), cognitive ≤ 15: 0 violations |
-| Mutation | `composer mutation` | MSI 91.3 % — 767 mutants, 698 killed, 2 timeouts, 67 escaped, mutation code coverage 100 % (target 80 %, §19.4) |
-| Coverage | PHPUnit + pcov | lines 98.3 %, methods 93.0 % |
-| Security | `composer security` | validate, audit of both locks, secret scan: clean |
-| SBOM | `composer sbom` | CycloneDX 1.5: 2 runtime components |
+Measured for 5.0.0; see `docs/quality/QD-V433-COMPLIANCE.md` for the run,
+the commands and the numbers.
 
-## 14. Known Limitations
+## 11. Known Limitations
 
 - The exceptions are not on the kariricode/exception bases yet: they move
   with the contract's decision on a 401 family (ADR-009, ADR-011).
 - Keys are bound to an algorithm family, not to a single algorithm.
-- `InMemoryReplayGuard` does not share state between PHP-FPM workers.
+- `InMemoryReplayGuard`, `InMemoryCounterStore` and
+  `InMemoryOpaqueTokenStorage` do not share state between processes.
+- `RedisOpaqueTokenStorage` and `RedisCounterStore` are covered by mock
+  tests only; `PdoOpaqueTokenStorage` runs against SQLite in the suite.
+- No WebAuthn; no application session data.
 - php-cs-fixer offers PER-CS up to 3.0; the spec names 3.1.
 
-## 15. ADR Index
+## 12. ADR Index
 
 | ADR | Title |
 |---|---|
@@ -218,3 +329,4 @@ the root `ExceptionInterface` until the contract adds one (ADR-009).
 | [009](../adr/ADR-009-contract-2-11-alignment.md) | Alignment with kariricode/contract 2.11.0 |
 | [010](../adr/ADR-010-single-authenticator.md) | One kariricode/authenticator — Merge of the Two Code Bases |
 | [011](../adr/ADR-011-toolchain-through-kcode.md) | Quality Gates through KaririCode Devkit, with the Root Configs |
+| [012](../adr/ADR-012-login-layer-merged.md) | The Login Layer Joins — the Merge of ADR-010, Executed |

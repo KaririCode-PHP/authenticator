@@ -7,9 +7,10 @@ namespace KaririCode\Authenticator\Exception;
 /**
  * Why a login did not succeed, carried by the LoginResult for the audit log.
  *
- * ARFA 1.3 P5 (Continuous Observability): each cause has its own code, so a
- * burst of unknown accounts and a burst of wrong passwords stay apart in the
- * logs without parsing messages.
+ * ARFA 1.3 P5 (Continuous Observability): each cause has its own code, so
+ * the audit log needs no message parsing. An unknown account and a wrong
+ * password share 8800 on purpose: not even a careless caller can tell them
+ * apart (CWE-204).
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8800–8809.
  * The login layer returns it inside a
@@ -24,8 +25,8 @@ namespace KaririCode\Authenticator\Exception;
  *
  * Example:
  *
- *     $result = $login->authenticate($credentials, $context);
- *     $result->failure?->getCode(); // 8800 for a wrong password
+ *     $result = $login->login($credentials, $context);
+ *     $result->failure?->getCode(); // 8800 for a wrong password or an unknown account
  *
  * References: ADR-010, ADR-012; OWASP Authentication Cheat Sheet
  * (authentication responses).
@@ -38,7 +39,6 @@ final class LoginFailedException extends AuthenticatorException
     public const int PROVIDER_REJECTED = 8801;
     public const int ACCOUNT_NOT_FOUND = 8802;
     public const int CONTEXT_EXPIRED = 8803;
-    public const int REFRESH_SUBJECT_MISMATCH = 8804;
     public const int PROVIDER_FAILED = 8805;
 
     private function __construct(string $message, int $code, ?\Throwable $previous = null)
@@ -64,11 +64,6 @@ final class LoginFailedException extends AuthenticatorException
     public static function contextExpired(): self
     {
         return new self('The login context expired and must be started again', self::CONTEXT_EXPIRED);
-    }
-
-    public static function refreshSubjectMismatch(): self
-    {
-        return new self('The refresh token belongs to another subject', self::REFRESH_SUBJECT_MISMATCH);
     }
 
     /** A provider that failed instead of answering, such as an account store that is down. */

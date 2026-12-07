@@ -1,6 +1,6 @@
 {
     "name": "kariricode/authenticator",
-    "description": "Protocol-agnostic authentication for PHP 8.4+: credential extraction, JWT/API key/Basic/mTLS validation and identity resolution for HTTP (PSR-15), gRPC and WebSocket.",
+    "description": "Authentication for PHP 8.4+: request verification (JWT, opaque tokens, API keys, Basic, mTLS over HTTP, gRPC and WebSocket) and login (passwords, MFA, sessions, remember-me, token issuance, social login).",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -13,6 +13,12 @@
         "psr-15",
         "grpc",
         "websocket",
+        "login",
+        "mfa",
+        "totp",
+        "session",
+        "password",
+        "oauth2",
         "arfa"
     ],
     "authors": [

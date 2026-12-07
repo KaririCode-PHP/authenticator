@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Identity;
 
-use KaririCode\Authenticator\Contract\Identity as IdentityContract;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Identity\AnonymousIdentity;
 use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Contract\Security\Identity as IdentityContract;
 use KaririCode\Contract\Security\Identity as SecurityIdentity;
 use PHPUnit\Framework\TestCase;
 

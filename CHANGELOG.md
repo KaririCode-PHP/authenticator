@@ -5,7 +5,100 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-07
+
+The login layer joins the verification layer: one package, one identity
+type, one JWT verifier, one revocation store (ADR-010, executed as ADR-012).
+5.0.0 is the first tag after 4.1.0 — 4.2.0 was never tagged, and its changes
+ship here. It breaks the users of both earlier code bases.
+
+### Breaking — verification layer (4.2.0)
+
+- `Contract\Identity`, deprecated in 4.2.0, is removed: type against
+  `KaririCode\Contract\Security\Identity`.
+- `AuthenticationScheme` gains `Password` and `Federated`; exhaustive
+  `match` expressions need the new cases.
+
+### Breaking — login layer (4.1): migration
+
+| 4.1 | 5.0.0 |
+|---|---|
+| `Contract\Authenticator` (login facade) | `Contract\Login`: `login()`, `completeMfa()`, `afterFirstFactor()` |
+| `Core\AuthenticationOrchestrator` | `Core\LoginOrchestrator` with `Core\LoginGuard` |
+| `authenticate($credentials, $context)` | `login($credentials, $context, $deviceToken = null)` |
+| `verifyToken($token)` | the verification layer: `JwtTokens::accessTokenValidator()` in an `AuthenticationPipeline` |
+| `logout()`, `revokeAllSessions()` | `Sessions::end()`/`endAll()`, `RememberMe::forget()`/`forgetAll()`, `JwtTokens::revoke()`/`revokeAll()` |
+| `stepUp($credentials, $context, $level)` | `login()` again, then `LoginResult::satisfies($level)` |
+| `Contract\IdentityProvider` (user lookup) | `Contract\UserProvider`, returning `ValueObject\UserAccount` |
+| `ValueObject\Identity{id, tenantId, email, roles, attributes, authenticatedAt}` | `Identity\Identity{subject, scheme, roles, scopes, claims}` with `tid`, `email`, `auth_time` claims |
+| `ValueObject\AuthenticationResult`, `Enum\AuthenticationStatus` | `Result\LoginResult`, `Enum\LoginStatus` |
+| `Contract\AuthenticationProvider` (`supports`, `authenticate`, `providerKey`) | `Contract\LoginProvider` (`key`, `login`) |
+| `Provider\CredentialAuthProvider` | `Provider\PasswordProvider` |
+| `Provider\TokenAuthProvider` | removed: tokens are verified by the verification layer |
+| `ProviderRegistry::register()` | `new ProviderRegistry(...$providers)` |
+| `Core\MfaOrchestrator`, `Contract\MfaGateway` | `Core\SecondFactor`, `Mfa\MfaProviders`, `Mfa\MfaChallenges` |
+| `Core\MfaEnrollmentOrchestrator`, `Contract\MfaEnrollmentGateway` | `Mfa\TotpEnroller` |
+| `Core\SocialAuthOrchestrator::handleCallback()` (eight arguments) | `Core\SocialLogin::begin()` and `complete($pending, $code, $state)` |
+| `Contract\SocialAuthProvider` | `Contract\SocialProvider`: `authorizationUrl($state, $codeChallenge, $scopes)`, `exchange($code, $codeVerifier)` |
+| `Contract\IdentityLinker` | `Contract\ExternalAccounts`: `find()`, `register()` |
+| `ValueObject\OAuthIdentity` | `ValueObject\ExternalIdentity` (`verifiedEmail` set only when verified) |
+| `Contract\AuditLogger`, `LoggingBridge`, `CompositeAuditLogger`, `EventDispatcherBridge` | `Event\EventSink` and `Bridge\PsrAuditLogger` |
+| the eight events of `Event/` | `LoginSucceeded`, `LoginFailed`, `SecondFactorRequested` |
+| `Contract\TokenProvider`, `JwtEngine`, `JwtTokenProvider`, `AsymmetricJwtTokenProvider` | `Token\JwtIssuer`, the signers and `Token\JwtTokens` |
+| `Contract\PurposeTokenProvider`, `Contract\LoginLinkProvider` | `Token\PurposeTokens` |
+| `Contract\SessionRegistry`, `Contract\SessionStorage`, `StorageSessionRegistry`, `PdoSessionStorage`, `RedisSessionStorage`, `PhpNativeSessionStorage` | `Session\Sessions` over `Contract\OpaqueTokenStorage` (in-memory, PDO, Redis bridges) |
+| `Contract\RememberMe`, `SplitTokenRememberMe`, `Contract\RememberMeStorage` | `Session\RememberMe` |
+| `DeviceTrustRegistry`, `Contract\TrustedDeviceStorage` | `Session\TrustedDevices` |
+| `JtiBlacklistPair`, `RevocationNoncePair`, `TotpReplayPair`, `LockoutStore`, `CacheBridge` | `Contract\CounterStore` with `Security\RevocationStore`, `Security\AccountLockout`, `Mfa\TotpVerifier` |
+| `Attribute/`, `WebAuthnCredential` | removed |
+| error codes 7010–7109 | 8800–8899, each code + 1790; the codes of conditions that no longer raise (expired tokens and sessions, MFA required as an exception, …) are gone — README §8 lists every code in use |
+
+### Added
+
+- Password login: `LoginOrchestrator`, `LoginGuard` (address and principal
+  limiters, credential-stuffing verdict, exponential lockout),
+  `PasswordProvider` (one answer for unknown accounts and wrong passwords,
+  decoy verification, transparent rehash), `Argon2idHasher`,
+  `BcryptHasher`.
+- Password rules after NIST SP 800-63B-4 §3.1.1.2 (`PasswordPolicy`,
+  `PasswordPolicyEnforcer`) and the Pwned Passwords range API
+  (`HibpBreachedPasswordChecker`, PSR-18/17, optional PSR-16 cache).
+- Second factor: RFC 6238 TOTP with replay protection, hashed recovery
+  codes, two-step enrolment (`TotpEnroller`), server-side challenges, a
+  second-factor lockout, trusted devices.
+- Sessions with idle and absolute timeouts and regeneration; remember-me
+  with rotation, a grace period and family revocation; trusted devices.
+- Token issuance: HMAC, RSA and EC signers, `JwtIssuer`, `JwtTokens`
+  (access and refresh pairs, refresh families, reuse detection),
+  `PurposeTokens`, `OpaqueTokens` with `Validator\OpaqueTokenValidator`,
+  `RevocationStore`.
+- Social login with PKCE S256 and a bound provider (`SocialLogin`).
+- Audit events through `EventSink`; `PsrAuditLogger` (PSR-3).
+- Storage ports `CounterStore` and `OpaqueTokenStorage` with in-memory,
+  PDO and Redis bridges.
+- `composer.json`: `error-code-range` `AU 8400–8499, 8800–8899`;
+  `psr/http-client`, `psr/simple-cache` and `psr/log` in `require-dev` and
+  `suggest`; `ext-redis` and `ext-pdo` suggested. CI loads `redis` and
+  `pdo_sqlite`.
+
+### Security
+
+Defects of the 4.1 login code fixed by the port:
+
+- The bcrypt prehash broke verification across hashers and invited
+  password shucking; no prehash now.
+- `PasswordPolicy::strict()` imposed composition rules and a history depth
+  that was never enforced, against NIST SP 800-63B-4.
+- The password hash travelled in the identity's attributes, towards
+  sessions and tokens.
+- The MFA challenge token was the subject itself, no challenge was issued
+  after a password login, and recovery codes were never stored.
+- Device trust rested on an IP and user-agent fingerprint any browser of
+  the same make behind the same address shared.
+
 ## [4.2.0] - 2026-11-27
+
+Never tagged: these changes ship in 5.0.0 (ADR-012).
 
 Alignment with kariricode/contract 2.11.0 and KaririCode Spec v4.3.3, and
 preparation of the merge of the two `kariricode/authenticator` code bases
