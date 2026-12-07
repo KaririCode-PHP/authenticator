@@ -56,9 +56,34 @@ Nothing blocks PASS. Open, not blocking:
 
 | # | Item | Note |
 |---|---|---|
-| 1 | Release tag `v5.0.0` | created from the GitHub UI it is not signed; `git tag -s v5.0.0` signs it |
-| 2 | AU rows of CODE-BLOCKS.md (kariricode/exception) | 8400–8499 and 8800–8899 go to claimed for 5.0.0, then to released once `v5.0.0` is tagged |
+| 1 | Release tag `v5.0.0` | created on 2026-12-07 from the GitHub UI, at `7272fae`, unsigned; `git tag -s` signs the next one |
+| 2 | AU rows of CODE-BLOCKS.md (kariricode/exception) | released since `v5.0.0` (exception `8d8f2ad`, for its next release) |
 | 3 | Exceptions are not on the kariricode/exception bases | they move when kariricode/contract decides on a 401 family (ADR-009, ADR-011) |
 | 4 | Independent review of the login layer (G3) | a reviewer who did not write it; the security tables of SPEC-001 §9 and ADR-012 are the checklist |
 | 5 | Redis bridges | `RedisCounterStore` and `RedisOpaqueTokenStorage` are tested against a mocked `\Redis`; no live Redis ran in this measurement |
 | 6 | PER-CS 3.1 | php-cs-fixer ships rule sets up to PER-CS 3.0 |
+
+## 4. After 5.0.0 (unreleased)
+
+Writing the requirement-level ASVS 5.0 map ([SECURITY.md](../../SECURITY.md))
+found three gaps, closed in `dfa88bc` (ADR-012, amendment): the mix-up check
+in `SocialLogin::complete()`, messages and details that cannot forge a log
+line (`DiagnosticText`), and `TotpVerifier(driftSteps: 0)`. CI run
+[47794772922](https://github.com/KaririCode-PHP/authenticator/actions/runs/47794772922)
+passed the gates on PHP 8.4 and the suites on PHP 8.5 with the lowest
+dependencies, at `dfa88bc`.
+
+| Gate | Result |
+|---|---|
+| Tests | 1,545 tests, 9,321 assertions: unit 724, integration 17, conformance 804 |
+| Static analysis | PHPStan level max: 0 errors |
+| Types | Psalm level 1: 0 errors; 99.56 % of types inferred |
+| Style | 0 of 211 files to fix |
+| Complexity | 534 methods within the budgets; the same accepted breach |
+| Mutation | 2,294 mutants: 2,220 killed, 3 timed out, 71 escaped, none uncovered; MSI and covered MSI 96.9 %; no escaped mutant in the changed code |
+| Coverage | lines 99.24 % (1,566/1,578), methods 97.69 % (465/476) |
+| Security | secret scan clean |
+
+The behaviour change for applications with two or more social providers
+(`complete()` needs the callback's provider) is a security fix; the version
+of the next tag is the maintainer's call (CHANGELOG, Unreleased).
