@@ -303,22 +303,22 @@ final class AuthenticationPipelineTest extends TestCase
         );
         $validatorFails = new AuthenticationPipeline(
             $this->extractorReturning(new BearerToken('x')),
-            $this->validatorThrowing(new \RuntimeException('key store down')),
+            $this->validatorThrowing(new \RuntimeException("key store down\n[2026-12-07] login.succeeded admin")),
             $this->neverCalledIdentityProvider(),
         );
 
         self::assertSame('Extraction error: parser bug', $extractorFails->authenticate('s')->detail);
-        self::assertSame('Pipeline error: key store down', $validatorFails->authenticate('s')->detail);
+        self::assertSame('Pipeline error: key store down\n[2026-12-07] login.succeeded admin', $validatorFails->authenticate('s')->detail);
     }
 
     public function testSubjectNotFoundDetailNamesTheSubject(): void
     {
         $pipeline = new AuthenticationPipeline(
             $this->extractorReturning(new BearerToken('x')),
-            $this->validatorReturning(ValidationResult::success(['sub' => 'ghost'])),
+            $this->validatorReturning(ValidationResult::success(['sub' => "ghost\u{202E}"])),
             $this->identityProviderReturning(null),
         );
 
-        self::assertSame('No identity for subject ghost', $pipeline->authenticate('s')->detail);
+        self::assertSame('No identity for subject "ghost\u202e"', $pipeline->authenticate('s')->detail);
     }
 }

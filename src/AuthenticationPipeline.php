@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Contract\CredentialExtractor;
 use KaririCode\Authenticator\Contract\IdentityProvider;
 use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Exception\DiagnosticText;
 use KaririCode\Authenticator\Result\AuthenticationResult;
 
 /**
@@ -23,7 +24,9 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * (HTTP 503 / gRPC UNAVAILABLE), never an authenticated one. The scheme
  * of the extracted credential is passed to the identity provider and
  * recorded on the result, so identities always carry the scheme that was
- * actually validated.
+ * actually validated. A stage's exception message reaches the result's
+ * detail with control and bidirectional characters escaped, and the subject
+ * of an unresolved identity is quoted, so neither can forge a log line.
  *
  * Preconditions: the extractor, validator and identity provider are
  * configured for the same credential types; the pipeline adds no policy of
@@ -92,7 +95,7 @@ final readonly class AuthenticationPipeline implements Authenticator
 
             return AuthenticationResult::failure(
                 FailureReason::SubjectNotFound,
-                'No identity for subject ' . (is_string($subject) ? $subject : '(missing)'),
+                'No identity for subject ' . (is_string($subject) ? DiagnosticText::quote($subject) : '(missing)'),
                 $scheme,
             );
         }

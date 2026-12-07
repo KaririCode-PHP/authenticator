@@ -26,16 +26,22 @@ use Psr\Clock\ClockInterface;
  * Spec v4.3.3: final service. begin() draws a 256-bit state and a PKCE
  * verifier of 256 bits (43 base64url characters) and builds the S256
  * challenge. complete() takes the provider from the server-side pending
- * login, never from the callback, so a response cannot be swapped between
- * providers; it compares the state in constant time, redeems the code, and
- * follows or creates the account link. A provider failure is refused with
- * LoginFailedException 8805 and its cause; a provider's identity that names
- * another provider is refused with 8801. A successful login is at
- * AuthenticationLevel::Password with AuthenticationScheme::Federated; pass
- * it to Login::afterFirstFactor() for the second step and the audit.
+ * login, never from the callback. With more than one provider it also needs
+ * the provider whose redirect URI received the response, and refuses one
+ * that differs (8803) before the code reaches any token endpoint: the mix-up
+ * defence of RFC 9700 §4.4.2.2, which a pending login alone does not give;
+ * without that provider it answers ProviderUnavailable with
+ * ConfigurationException 8882. It then compares the state in constant time,
+ * redeems the code, and follows or creates the account link. A provider
+ * failure is refused with LoginFailedException 8805 and its cause; a
+ * provider's identity that names another provider is refused with 8801. A
+ * successful login is at AuthenticationLevel::Password with
+ * AuthenticationScheme::Federated; pass it to Login::afterFirstFactor() for
+ * the second step and the audit.
  *
- * Preconditions: providers with distinct names; the pending login kept in
- * the application's session between begin() and complete().
+ * Preconditions: providers with distinct names; with more than one, a
+ * redirect URI of its own for each provider; the pending login kept in the
+ * application's session between begin() and complete().
  *
  * Thread-safety: immutable; the collaborators carry the concurrency.
  *
@@ -44,14 +50,14 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $pending = $social->begin('google');                  // keep it, redirect to $pending->url
- *     $result = $social->complete($pending, $code, $state); // on the callback
+ *     $pending = $social->begin('google');                            // keep it, redirect to $pending->url
+ *     $result = $social->complete($pending, $code, $state, 'google'); // on google's callback
  *     $result = $login->afterFirstFactor($result, 'social:google', $context, $deviceCookie);
  *
- * References: ADR-012; RFC 7636; RFC 9700 §2.1 and §4.4 (mix-up attacks);
+ * References: ADR-012; RFC 7636; RFC 9700 §2.1 and §4.4.2 (mix-up attacks);
  * OWASP OAuth 2.0 Cheat Sheet.
  *
- * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.4
+ * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.4.2
  */
 final readonly class SocialLogin
 {
@@ -89,15 +95,20 @@ final readonly class SocialLogin
         return new SocialAuthorization($provider, $social->authorizationUrl($state, Base64Url::encode(hash('sha256', $verifier, true)), $scopes), $state, $verifier);
     }
 
-    public function complete(SocialAuthorization $pending, #[\SensitiveParameter] string $code, string $state): LoginResult
+    /**
+     * Ends the login on the callback. $callbackProvider names the provider whose redirect URI received
+     * the response; it may be left out only when one provider is registered (RFC 9700 §4.4.2).
+     */
+    public function complete(SocialAuthorization $pending, #[\SensitiveParameter] string $code, string $state, ?string $callbackProvider = null): LoginResult
     {
         $social = $this->providers[$pending->provider] ?? null;
         if ($social === null) {
             return LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($pending->provider));
         }
 
-        if (!hash_equals($pending->state, $state)) {
-            return LoginResult::failed(LoginFailedException::contextExpired());
+        $refusal = $this->refusal($pending, $state, $callbackProvider);
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         $external = $this->exchange($social, $code, $pending->codeVerifier);
@@ -110,6 +121,21 @@ final readonly class SocialLogin
         return $account === null
             ? LoginResult::failed(LoginFailedException::accountNotFound())
             : LoginResult::succeeded($account->identity(AuthenticationScheme::Federated, $this->clock?->now() ?? new \DateTimeImmutable()));
+    }
+
+    /** Why the response cannot redeem its code, or null: it belongs to another provider or another login. */
+    private function refusal(SocialAuthorization $pending, string $state, ?string $callbackProvider): ?LoginResult
+    {
+        if ($callbackProvider === null && count($this->providers) > 1) {
+            return LoginResult::providerUnavailable(ConfigurationException::invalidValue(
+                'SocialLogin',
+                'with more than one provider, complete() needs the provider whose redirect URI received the response (RFC 9700 §4.4.2)',
+            ));
+        }
+
+        $sameProvider = $callbackProvider === null || $callbackProvider === $pending->provider;
+
+        return $sameProvider && hash_equals($pending->state, $state) ? null : LoginResult::failed(LoginFailedException::contextExpired());
     }
 
     private function exchange(SocialProvider $social, string $code, string $verifier): ExternalIdentity|LoginFailedException

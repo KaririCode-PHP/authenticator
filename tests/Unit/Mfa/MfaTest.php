@@ -53,6 +53,28 @@ final class MfaTest extends TestCase
         self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, self::code(-2)));
     }
 
+    public function testDriftCanBeTurnedOff(): void
+    {
+        $strict = new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock, driftSteps: 0);
+
+        self::assertFalse($strict->verify('u-42', self::RFC_KEY, self::code(-1)));
+        self::assertFalse($strict->verify('u-42', self::RFC_KEY, self::code(1)));
+        self::assertTrue($strict->verify('u-42', self::RFC_KEY, self::code(0)));
+    }
+
+    public function testDriftIsZeroOrOneStep(): void
+    {
+        foreach ([-1, 2] as $drift) {
+            try {
+                new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock, $drift);
+                self::fail("a drift of {$drift} steps must be refused");
+            } catch (ConfigurationException $refused) {
+                self::assertSame(ConfigurationException::INVALID_POLICY, $refused->getCode());
+                self::assertSame("TotpVerifier: the drift must be 0 or 1 step, {$drift} given", $refused->getMessage());
+            }
+        }
+    }
+
     public function testClaimOutlivesTheWindow(): void
     {
         $code = self::code(1);

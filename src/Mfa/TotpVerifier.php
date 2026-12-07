@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Mfa;
 
 use KaririCode\Authenticator\Contract\CounterStore;
+use KaririCode\Authenticator\Exception\ConfigurationException;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -14,12 +15,15 @@ use Psr\Clock\ClockInterface;
  * injected; the enrolment and the login share one verifier, so a code used
  * to confirm an enrolment cannot be replayed at login.
  *
- * Spec v4.3.3: final service. A code is six digits, matched within one step
- * either side of the current one; the step it matched is claimed for the
- * subject for the whole window, so the same code fails the second time
- * (RFC 6238 §5.2).
+ * Spec v4.3.3: final service. A code is six digits, matched in the current
+ * step and, by default, one step either side of it for clock drift (RFC
+ * 6238 §5.2); `driftSteps: 0` holds a code to its own 30-second step, the
+ * lifetime OWASP ASVS 5.0 6.5.5 sets for TOTP. The step a code matched is
+ * claimed for the subject beyond the window, so the same code fails the
+ * second time.
  *
- * Preconditions: secrets are Base32 with at least 128 bits (RFC 4226 R6).
+ * Preconditions: secrets are Base32 with at least 128 bits (RFC 4226 R6);
+ * the drift is 0 or 1 step.
  *
  * Thread-safety: immutable; the counters carry the concurrency.
  *
@@ -28,6 +32,7 @@ use Psr\Clock\ClockInterface;
  * Example:
  *
  *     $verifier->verify('u-42', $base32Secret, '287082'); // true once
+ *     new TotpVerifier($counters, driftSteps: 0);         // the current step only
  *
  * References: ADR-012; RFC 4226 §4 (R6); RFC 6238 §5.2.
  *
@@ -36,15 +41,24 @@ use Psr\Clock\ClockInterface;
 final readonly class TotpVerifier
 {
     public const int MIN_SECRET_BYTES = 16;
-    private const int WINDOW = 1;
 
-    /** Four steps: a code stays acceptable for the three steps of the window, plus one step of margin. */
+    /** Four steps: a code stays acceptable for at most the three steps of the widest window, plus one step of margin. */
     private const int CLAIM_SECONDS = 120;
 
+    /**
+     * @param int $driftSteps Steps accepted either side of the current one: 1 (RFC 6238 §5.2) or 0 (ASVS 5.0 6.5.5)
+     *
+     * @throws ConfigurationException 8881 for any other drift
+     */
     public function __construct(
         private CounterStore $counters,
         private ?ClockInterface $clock = null,
-    ) {}
+        private int $driftSteps = 1,
+    ) {
+        if ($driftSteps !== 0 && $driftSteps !== 1) {
+            throw ConfigurationException::invalidPolicy('TotpVerifier', sprintf('the drift must be 0 or 1 step, %d given', $driftSteps));
+        }
+    }
 
     /** Whether the secret decodes to at least 128 bits. */
     public static function isUsableSecret(#[\SensitiveParameter] string $base32Secret): bool
@@ -59,7 +73,7 @@ final readonly class TotpVerifier
             return false;
         }
 
-        $step = Totp::match($key, $code, ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp(), self::WINDOW);
+        $step = Totp::match($key, $code, ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp(), $this->driftSteps);
 
         return $step !== null
             && $this->counters->increment('auth.totp.used.' . hash('sha256', $subject) . '.' . $step, 1, self::CLAIM_SECONDS) === 1;

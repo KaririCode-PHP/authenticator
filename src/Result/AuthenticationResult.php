@@ -7,6 +7,7 @@ namespace KaririCode\Authenticator\Result;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
+use KaririCode\Authenticator\Exception\DiagnosticText;
 use KaririCode\Authenticator\Identity\AnonymousIdentity;
 use KaririCode\Contract\Security\Identity as IdentityContract;
 
@@ -62,7 +63,8 @@ final readonly class AuthenticationResult
     }
 
     /**
-     * @param string                    $detail Internal diagnostic for logs, never for clients
+     * @param string                    $detail Internal diagnostic for logs, never for clients; control and
+     *                                          bidirectional characters are escaped (CWE-117)
      * @param AuthenticationScheme|null $scheme Scheme of the rejected credential, if one was presented
      */
     public static function failure(
@@ -70,7 +72,7 @@ final readonly class AuthenticationResult
         string $detail = '',
         ?AuthenticationScheme $scheme = null,
     ): self {
-        return new self(identity: new AnonymousIdentity(), reason: $reason, detail: $detail, scheme: $scheme);
+        return new self(identity: new AnonymousIdentity(), reason: $reason, detail: DiagnosticText::text($detail), scheme: $scheme);
     }
 
     /** Unauthenticated but not rejected — for code paths that allow anonymous access. */

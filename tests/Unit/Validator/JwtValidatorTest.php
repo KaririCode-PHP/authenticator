@@ -121,6 +121,33 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::UnknownKeyId, $validator->validate(new BearerToken($token))->reason);
     }
 
+    public function testKeysNamedInTheHeaderAreIgnored(): void
+    {
+        $attackerSecret = str_repeat('e', 32);
+        $token = Jwt::hmac(['sub' => 'admin', 'exp' => self::NOW + 60], $attackerSecret, header: [
+            'jwk' => ['kty' => 'oct', 'k' => Jwt::b64($attackerSecret)],
+            'jku' => 'https://attacker.example/jwks.json',
+            'x5u' => 'https://attacker.example/cert.pem',
+        ]);
+
+        self::assertSame(FailureReason::InvalidSignature, $this->hs256()->validate(new BearerToken($token))->reason);
+    }
+
+    public function testRejectedHeaderValuesAreNotRepeated(): void
+    {
+        $forged = "HS256\n[2026-12-07] login.succeeded admin";
+        $claims = ['sub' => 'u', 'exp' => self::NOW + 60];
+        $twoKeys = $this->validator(['a' => Jwt::SECRET, 'b' => str_repeat('b', 40)]);
+
+        $algorithm = $this->hs256()->validate(new BearerToken(Jwt::raw(['alg' => $forged, 'typ' => 'JWT'], $claims)));
+        $keyId = $twoKeys->validate(new BearerToken(Jwt::hmac($claims, header: ['kid' => $forged])));
+        $noKeyId = $twoKeys->validate(new BearerToken(Jwt::hmac($claims)));
+
+        self::assertSame([FailureReason::UnsupportedAlgorithm, 'The alg header names an algorithm outside the allowlist'], [$algorithm->reason, $algorithm->detail]);
+        self::assertSame([FailureReason::UnknownKeyId, 'No key for the kid header'], [$keyId->reason, $keyId->detail]);
+        self::assertSame([FailureReason::UnknownKeyId, 'No kid header and no default key'], [$noKeyId->reason, $noKeyId->detail]);
+    }
+
     // ── Malformed input ──────────────────────────────────────────────────
 
     public function testMalformedTokenWrongSegmentCount(): void

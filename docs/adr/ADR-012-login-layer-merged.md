@@ -97,7 +97,8 @@ refreshSubjectMismatch()`. The kept codes keep their +1790 numbers, so a
   instead of authentication.
 - `Core\SocialLogin` runs the authorization code flow with PKCE (S256) and
   a 256-bit state. The provider is taken from the server-side pending
-  login, never from the callback (mix-up defence, RFC 9700 §4.4). Links
+  login, never from the callback: the first half of the mix-up defence of
+  RFC 9700 §4.4.2; the amendment below adds the second. Links
   follow the provider's stable identifier; `ExternalAccounts::register()`
   sees only identities whose e-mail the provider verified. The 4.1
   orchestrator's eight-parameter callback and identity-factory closure
@@ -162,6 +163,30 @@ refreshSubjectMismatch()`. The kept codes keep their +1790 numbers, so a
 - The MFA challenge token was the subject itself, and no challenge was ever
   issued after a password login.
 - Recovery codes were never stored.
+
+### Amendment after 5.0.0 (2026-12-07)
+
+Writing the requirement-level ASVS 5.0 map (SECURITY.md) found three gaps,
+fixed after the tag:
+
+1. **Mix-up.** RFC 9700 §4.4.2 asks a client with more than one
+   authorization server to compare where the response came from with where
+   the request went. The pending login gave the first half only: it records
+   where the request went.
+   `SocialLogin::complete()` now takes the provider whose redirect URI
+   received the response; with more than one provider registered it is
+   required (`ProviderUnavailable`, 8882, without it), and another provider
+   is refused (8803) before the code reaches a token endpoint.
+2. **Log forging.** The unverified `alg` and `kid` header values, the
+   messages of exceptions thrown by a pipeline stage and the unresolved
+   subject reached exception messages and result details as written.
+   Every message and detail now passes through `Exception\DiagnosticText`,
+   which escapes control and bidirectional characters the way
+   kariricode/exception's `CarriesErrorCode` does (CWE-117), and the
+   rejected header values are no longer repeated (E-047).
+3. **TOTP lifetime.** One step of drift either side lets a code pass up to
+   30 s after its step. `TotpVerifier(driftSteps: 0)` keeps the current step
+   only, the 30 s of ASVS 5.0 6.5.5; the default stays at one step.
 
 ## Consequences
 

@@ -138,6 +138,7 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame(LoginStatus::RateLimited, $login->login(new Credentials('ana@example.com', self::PASSWORD), $this->context)->status);
         self::assertCount(1, $this->users->lookups);
         self::assertSame(1, $this->addresses->used['auth.login.address.' . hash('sha256', '203.0.113.7')], 'a refusal is not charged');
+        self::assertFailedEvent('ana@example.com', 'password', LoginStatus::RateLimited);
     }
 
     public function testUnknownProviderKeyIsAConfigurationProblemNotAGuess(): void

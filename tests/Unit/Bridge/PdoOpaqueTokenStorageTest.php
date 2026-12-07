@@ -46,7 +46,7 @@ final class PdoOpaqueTokenStorageTest extends TestCase
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
-        $this->expectExceptionMessage(sprintf('PdoOpaqueTokenStorage: "%s" is not a plain table name of at most 55 characters', $table));
+        $this->expectExceptionMessage(sprintf('PdoOpaqueTokenStorage: "%s" is not a plain table name of at most 55 characters', strtr($table, ["\n" => '\n'])));
 
         PdoOpaqueTokenStorage::createTableStatements($table);
     }

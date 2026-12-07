@@ -161,7 +161,7 @@ final readonly class JwtValidator implements TokenValidator
 
         $key = $this->resolveKey($keyId);
         if ($key === null) {
-            return ValidationResult::failure(FailureReason::UnknownKeyId, 'No key for kid ' . ($keyId ?? '(none)'));
+            return ValidationResult::failure(FailureReason::UnknownKeyId, $keyId === null ? 'No kid header and no default key' : 'No key for the kid header');
         }
 
         return self::checkSignature($algorithm, $key, $signingInput, $encodedSignature);
@@ -189,7 +189,7 @@ final readonly class JwtValidator implements TokenValidator
         }
 
         if (!in_array($algorithm, $this->policy->allowedAlgorithms, true)) {
-            return ValidationResult::failure(FailureReason::UnsupportedAlgorithm, "Algorithm not allowed: {$algorithm}");
+            return ValidationResult::failure(FailureReason::UnsupportedAlgorithm, 'The alg header names an algorithm outside the allowlist');
         }
 
         if (!$this->policy->acceptsType($header['typ'] ?? null)) {

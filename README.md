@@ -25,7 +25,8 @@ Identities implement `KaririCode\Contract\Security\Identity`, so authorization,
 routers and handlers type against kariricode/contract instead of this package.
 
 **Conformance:** ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2 (V6, V7, V9, V10,
-V16) · KaririCode Spec v4.3.3 — see §7.
+V16) · KaririCode Spec v4.3.3 — see §7 and the requirement map in
+[SECURITY.md](SECURITY.md).
 
 ## 2. Requirements
 
@@ -97,7 +98,7 @@ ValueObject/    Credentials, UserAccount, HashedPassword, policies, tokens, …
 Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginStatus, MfaMethod,
                 TokenType, HashAlgorithm
 Exception/      AuthenticatorException → AuthenticationException, ConfigurationException and the
-                login exceptions (§8)
+                login exceptions (§8); DiagnosticText
 ```
 
 ## 5. Quick Start
@@ -307,6 +308,11 @@ try {
 }
 ```
 
+`getMessage()` and a result's `detail` are for logs: control and
+bidirectional characters in them are escaped and they stop after 512
+characters, so text copied from a request cannot forge a log line, and a
+rejected `alg` or `kid` header is never repeated.
+
 ### 6.10 Revocation
 
 Tokens revoked by the issuer (logout, password change) are refused before
@@ -405,7 +411,9 @@ $result->level;   // AuthenticationLevel::Mfa
 Enrolment: `TotpEnroller::begin()` returns the secret, the `otpauth://` URI
 and ten recovery codes, and stores nothing until `confirm()` receives a valid
 code. TOTP follows RFC 6238 (SHA-1, 6 digits, 30 s, ±1 step) with each code
-accepted once; recovery codes are stored hashed and consumed atomically.
+accepted once; `new TotpVerifier($counters, driftSteps: 0)` accepts the
+current step only, the 30-second lifetime of ASVS 5.0 6.5.5. Recovery codes
+are stored hashed and consumed atomically.
 A trusted device (`TrustedDevices`) skips the prompt but leaves the login at
 `AuthenticationLevel::Password`: NIST SP 800-63B-4 §5.1 does not let a
 "remember my browser" feature replace authentication.
@@ -470,16 +478,22 @@ use KaririCode\Authenticator\Core\SocialLogin;
 $social = new SocialLogin($externalAccounts, null, $googleAdapter, $githubAdapter);
 
 $pending = $social->begin('google');           // keep $pending in the session, redirect to $pending->url
-$result = $social->complete($pending, $code, $state);
+
+// on /login/google/callback: each provider has a redirect URI of its own
+$result = $social->complete($pending, $code, $state, 'google');
 $result = $login->afterFirstFactor($result, 'social:google', $context, $deviceCookie);
 ```
 
 The authorization code flow with PKCE (S256) and a 256-bit state; the
-provider comes from the pending login, never from the callback (RFC 9700
-§4.4). Adapters implement `SocialProvider` (`authorizationUrl()`,
-`exchange()`); your `ExternalAccounts` follows links by the provider's stable
-identifier and decides, for verified e-mails only, whether an unlinked
-identity gets an account.
+provider comes from the pending login, never from the callback. With more
+than one provider, `complete()` also needs the provider whose redirect URI
+received the response, and refuses one that differs (8803) before the code
+reaches a token endpoint: the mix-up defence of RFC 9700 §4.4.2. Without it,
+`complete()` answers `ProviderUnavailable` with 8882. Adapters implement
+`SocialProvider` (`authorizationUrl()`, `exchange()`); your
+`ExternalAccounts` follows links by the provider's stable identifier and
+decides, for verified e-mails only, whether an unlinked identity gets an
+account.
 
 ### 6.19 Audit events
 
@@ -523,8 +537,11 @@ the subject in their storage.
 | 9.1.1 verify before use · 9.1.2 allowlist + key-confusion control · 9.1.3 trusted keys | implemented |
 | 9.2.1 `exp`/`nbf` · 9.2.2 token type · 9.2.3 audience | implemented (type/audience via policy) |
 | 9.2.4 audience restriction at the issuer | `JwtIssuer` binds one audience per issuer |
-| V10 OAuth and OIDC — client side | PKCE S256, state, mix-up defence (`SocialLogin`); ID token validation is the adapter's |
-| V16 Security Logging — authentication events without sensitive data | `EventSink`, `PsrAuditLogger` |
+| V10 OAuth and OIDC — client side | PKCE S256, state, mix-up defence through the callback's provider (`SocialLogin`); ID token validation is the adapter's |
+| V16 Security Logging — authentication events without sensitive data, messages that cannot forge log lines | `EventSink`, `PsrAuditLogger`, `DiagnosticText` |
+
+Requirement by requirement, with what stays with the application and the
+tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 `composer.json` declares the levels as Spec v4.3.3 §4 requires:
 
@@ -557,7 +574,7 @@ PSR-3/7/14/15/16/17/18/20.
 | 8800 | invalid credentials — wrong password and unknown account alike |
 | 8801 | the provider rejected the login (social: an identity naming another provider) |
 | 8802 | no account: a social login without a link or a registration, a refresh for a deleted account |
-| 8803 | login context expired: an unknown MFA challenge, an OAuth state mismatch |
+| 8803 | login context expired: an unknown MFA challenge, an OAuth state mismatch, a response received for another provider |
 | 8805 | the provider failed instead of answering (cause attached) |
 | 8810 / 8811 | account locked temporarily (with the end) / permanently |
 | 8834 | a retired refresh token came back: its family is revoked |

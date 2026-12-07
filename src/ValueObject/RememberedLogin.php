@@ -25,7 +25,7 @@ use KaririCode\Authenticator\Identity\Identity;
  *
  * Example:
  *
- *     $restored = $rememberMe->consume($cookieValue);
+ *     $restored = $rememberMe->restore($cookieValue);
  *     $cookies->set('remember', $restored?->token->value);
  *
  * References: ADR-012; OWASP Session Management Cheat Sheet.

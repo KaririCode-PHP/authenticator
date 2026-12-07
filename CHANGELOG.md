@@ -5,6 +5,45 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+Writing the requirement-level ASVS 5.0 map in `SECURITY.md` found three gaps
+in 5.0.0 (ADR-012, amendment).
+
+### Security
+
+- `SocialLogin::complete()` takes the provider whose redirect URI received
+  the response, as a fourth argument. With more than one provider registered
+  it is required, and a response for another provider is refused (8803)
+  before the code reaches a token endpoint: the mix-up defence of RFC 9700
+  §4.4.2, which the pending login alone did not give.
+- Exception messages and the `detail` of `ValidationResult` and
+  `AuthenticationResult` escape control and bidirectional characters and stop
+  after 512 characters (`Exception\DiagnosticText`, CWE-117). The unverified
+  `alg` and `kid` header values are no longer repeated (E-047), and the
+  subject of an unresolved identity is quoted.
+
+### Added
+
+- `TotpVerifier(driftSteps: 0)` accepts the current 30-second step only, the
+  lifetime of ASVS 5.0 6.5.5; the default stays at one step either side.
+- `SECURITY.md`: threat model, authentication pathways, throttling and
+  lockout, lifetimes, and the ASVS 5.0 requirement map.
+
+### Changed
+
+- With two or more social providers, `complete()` without the callback's
+  provider answers `ProviderUnavailable` with `ConfigurationException` 8882
+  instead of redeeming the code.
+- Detail texts: `The alg header names an algorithm outside the allowlist`,
+  `No key for the kid header`, `No kid header and no default key`, and
+  `No identity for subject "…"` with the subject quoted.
+
+### Fixed
+
+- The example of `RememberedLogin` called `consume()`; the method is
+  `restore()`.
+- The docblock of `AuthenticatorException` named the 8500–8599 range; the
+  package owns AU 8400–8499 and 8800–8899.
+
 ## [5.0.0] - 2026-12-07
 
 The login layer joins the verification layer: one package, one identity

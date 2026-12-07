@@ -97,6 +97,50 @@ final class SocialLoginTest extends TestCase
         self::assertSame([], $google->exchanges);
     }
 
+    public function testWithSeveralProvidersTheCallbackMustNameItsProvider(): void
+    {
+        $google = new FakeSocialProvider('google', self::external());
+        $github = new FakeSocialProvider('github', new ExternalIdentity('github', 'h-1', 'ana@example.com'));
+        $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google, $github);
+        $pending = $social->begin('google');
+
+        $unnamed = $social->complete($pending, 'code-1', $pending->state);
+
+        self::assertSame(LoginStatus::ProviderUnavailable, $unnamed->status);
+        self::assertSame(ConfigurationException::INVALID_VALUE, $unnamed->failure?->getCode());
+        self::assertSame(
+            'SocialLogin: with more than one provider, complete() needs the provider whose redirect URI received the response (RFC 9700 §4.4.2)',
+            $unnamed->failure->getMessage(),
+        );
+        self::assertSame([], $google->exchanges);
+        self::assertSame('u-1', $social->complete($pending, 'code-1', $pending->state, 'google')->identity?->subject);
+        self::assertSame([['code-1', $pending->codeVerifier]], $google->exchanges);
+    }
+
+    public function testResponseReceivedForAnotherProviderIsRefusedBeforeTheCodeIsRedeemed(): void
+    {
+        $google = new FakeSocialProvider('google', self::external());
+        $github = new FakeSocialProvider('github', new ExternalIdentity('github', 'h-1', 'ana@example.com'));
+        $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google, $github);
+        $pending = $social->begin('google');
+
+        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', $pending->state, 'github'));
+        self::assertSame([], $google->exchanges);
+        self::assertSame([], $github->exchanges);
+    }
+
+    public function testWithOneProviderTheCallbackMayNameItsProvider(): void
+    {
+        $google = new FakeSocialProvider('google', self::external());
+        $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google);
+        $pending = $social->begin('google');
+
+        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', $pending->state, 'github'));
+        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', 'forged', 'google'));
+        self::assertSame([], $google->exchanges);
+        self::assertSame('u-1', $social->complete($pending, 'code-1', $pending->state, 'google')->identity?->subject);
+    }
+
     public function testPendingLoginForAProviderNoLongerConfigured(): void
     {
         $result = (new SocialLogin(new InMemoryExternalAccounts()))->complete(new SocialAuthorization('google', 'https://idp.example', 's', 'v'), 'code-1', 's');

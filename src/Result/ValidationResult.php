@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Result;
 
 use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Exception\DiagnosticText;
 
 /**
  * What a validator concluded about one credential.
@@ -14,7 +15,8 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Spec v4.3.3: Value Object (`final readonly`). On success it carries the
  * validated claims; on failure a typed reason plus a detail string for
- * logs (never for clients).
+ * logs (never for clients), with control and bidirectional characters
+ * escaped (CWE-117).
  *
  * Preconditions: claims are present only when valid; detail is for logs.
  *
@@ -53,8 +55,9 @@ final readonly class ValidationResult
         return new self(valid: true, claims: $claims);
     }
 
+    /** The detail is for logs, made safe by {@see DiagnosticText::text()}. */
     public static function failure(FailureReason $reason, string $detail = ''): self
     {
-        return new self(valid: false, reason: $reason, detail: $detail);
+        return new self(valid: false, reason: $reason, detail: DiagnosticText::text($detail));
     }
 }

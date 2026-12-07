@@ -68,8 +68,8 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | V6 Authentication | NIST SP 800-63B-4 password rules (15 characters alone, 8 with a second factor, maximum ≥ 64, no composition rules, context words, blocklist); Argon2id/bcrypt; throttling and exponential lockout; one answer and one timing for unknown accounts; TOTP (RFC 6238) and hashed recovery codes; second-factor lockout |
 | V7 Session Management | random 256-bit session tokens stored as SHA-256; idle and absolute timeouts; regeneration; end-all; remember-me at a lower level |
 | V9 Self-contained Tokens | 9.1.1 verify before use; 9.1.2 allowlist, no `none`, key-family binding (ADR-005); 9.1.3 keys from configuration only; 9.2.1 `exp` required, RFC 7519 boundaries; 9.2.2 `typ`; 9.2.3 audience allowlist; 9.2.4 `JwtIssuer` always sets `aud` |
-| V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login (mix-up); ID token validation in the adapter |
-| V16 Security Logging | one event per login answer; `PsrAuditLogger` writes account, provider, status, code and request context, never secrets |
+| V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login and, with more than one provider, compared with the provider whose redirect URI received the response (mix-up, RFC 9700 §4.4.2); ID token validation in the adapter |
+| V16 Security Logging | one event per login answer; `PsrAuditLogger` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
 
 ## 3. Package Inventory (129 source files)
 
@@ -82,7 +82,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | `Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
 | `Enum/` | AuthenticationLevel, AuthenticationScheme, FailureReason, HashAlgorithm, LoginStatus, MfaMethod, TokenType |
 | `Event/` | EventSink, LoginFailed, LoginSucceeded, SecondFactorRequested |
-| `Exception/` | AccountLockedException, AuthenticationException, AuthenticatorException, ConfigurationException, LoginFailedException, MfaFailedException, PasswordPolicyViolationException, RateLimitExceededException, TokenRevokedException |
+| `Exception/` | AccountLockedException, AuthenticationException, AuthenticatorException, ConfigurationException, DiagnosticText, LoginFailedException, MfaFailedException, PasswordPolicyViolationException, RateLimitExceededException, TokenRevokedException |
 | `Extractor/` | ChainExtractor, HandshakeCredentialExtractor, HttpCredentialExtractor, MetadataCredentialExtractor |
 | `Identity/` | AnonymousIdentity, ClaimsIdentityProvider, Identity |
 | `Integration/` | ContextPublishingAuthenticator, GrpcAuthenticationInterceptor, HttpAuthenticationMiddleware |
@@ -210,6 +210,10 @@ code → `Failed` 8860 and a failure counted under `mfa:<subject>` (the one
 that locks answers `AccountLocked`); right code → the challenge is redeemed
 once (a concurrent finish → 8803), failures reset, `Succeeded` at `Mfa`.
 
+`TotpVerifier` accepts the current step and one either side (RFC 6238
+§5.2), or the current step only with `driftSteps: 0` (ASVS 5.0 6.5.5); a
+matched step is claimed per subject for 120 s.
+
 ### 7.3 Providers
 
 `PasswordProvider` (`password`): malformed credentials → 8800 without a
@@ -218,8 +222,11 @@ against a decoy, then 8800; wrong password → 8800; right password → rehash
 when the hasher asks, then `Succeeded` with `auth_time`.
 
 `SocialLogin`: `begin()` draws a 32-byte state and verifier (base64url) and
-the S256 challenge; `complete()` takes the provider from the pending login,
-compares the state with `hash_equals` (mismatch → 8803), calls `exchange()`
+the S256 challenge; `complete()` takes the provider from the pending login;
+with more than one provider registered it needs the provider whose redirect
+URI received the response (missing → `ProviderUnavailable` with 8882, another
+provider → 8803, both before the code is redeemed); it compares the state
+with `hash_equals` (mismatch → 8803), calls `exchange()`
 (throws → 8805 with the cause; an identity naming another provider →
 8801), follows the link, and calls `register()` only for a verified e-mail
 (none → 8802). Success is at `Password`, scheme `Federated`.
@@ -292,7 +299,8 @@ failures travel inside `LoginResult` and are not thrown.
 | Session fixation and theft | random 256-bit tokens, digests at rest, `regenerate()`, idle and absolute timeouts |
 | Remember-me theft | rotation with family revocation on reuse; restored logins at `Remembered` |
 | Refresh token theft | rotation with family revocation on reuse (RFC 9700 §4.14.2) |
-| OAuth CSRF, code injection, mix-up | state, PKCE S256, provider bound to the pending login |
+| OAuth CSRF, code injection, mix-up | state, PKCE S256, provider bound to the pending login and compared with the callback's provider |
+| Log forging | messages and details escaped by `DiagnosticText` (CWE-117); rejected `alg` and `kid` values never repeated (E-047) |
 | Predictable secrets | `random_bytes()` only (declared §19.2 exception, ADR-012) |
 | Secrets in logs | `#[\SensitiveParameter]`; `__debugInfo()` redaction; events without tokens; vague client messages; secret scan |
 | Error-path bypass | fail-closed pipeline and orchestrators; every `catch` reviewed by a conformance test |
