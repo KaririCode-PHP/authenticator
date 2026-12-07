@@ -14,6 +14,9 @@ final class RecordingCounterStore implements CounterStore
     /** @var list<string> */
     public array $keys = [];
 
+    /** @var list<int> lifetimes given to increment() and put() */
+    public array $ttls = [];
+
     private InMemoryCounterStore $store;
 
     public function __construct(?ClockInterface $clock = null)
@@ -25,6 +28,7 @@ final class RecordingCounterStore implements CounterStore
     public function increment(string $key, int $by, int $ttlSeconds): int
     {
         $this->keys[] = $key;
+        $this->ttls[] = $ttlSeconds;
 
         return $this->store->increment($key, $by, $ttlSeconds);
     }
@@ -41,6 +45,7 @@ final class RecordingCounterStore implements CounterStore
     public function put(string $key, int $value, int $ttlSeconds): void
     {
         $this->keys[] = $key;
+        $this->ttls[] = $ttlSeconds;
         $this->store->put($key, $value, $ttlSeconds);
     }
 

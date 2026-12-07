@@ -1,0 +1,225 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Mfa;
+
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Mfa\BackupCodeMfaProvider;
+use KaririCode\Authenticator\Mfa\Base32;
+use KaririCode\Authenticator\Mfa\Totp;
+use KaririCode\Authenticator\Mfa\TotpEnroller;
+use KaririCode\Authenticator\Mfa\TotpMfaProvider;
+use KaririCode\Authenticator\Mfa\TotpVerifier;
+use KaririCode\Authenticator\Tests\Fixtures\CheapHasher;
+use KaririCode\Authenticator\Tests\Fixtures\InMemoryMfaStore;
+use KaririCode\Authenticator\Tests\Fixtures\RecordingCounterStore;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\ValueObject\BackupCodeSet;
+use PHPUnit\Framework\TestCase;
+
+final class MfaTest extends TestCase
+{
+    private const int NOW = 1_800_000_015;
+    private const string SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
+
+    private SteppingClock $clock;
+
+    private InMemoryMfaStore $store;
+
+    private TotpVerifier $verifier;
+
+    protected function setUp(): void
+    {
+        $this->clock = new SteppingClock(self::NOW);
+        $this->store = new InMemoryMfaStore();
+        $this->verifier = new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock);
+    }
+
+    // ── TotpVerifier ─────────────────────────────────────────────────────
+
+    public function testCodePassesOnceWithinTheWindow(): void
+    {
+        $code = self::code(0);
+
+        self::assertTrue($this->verifier->verify('u-42', self::SECRET, $code));
+        self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code), 'a code passes once (RFC 6238 §5.2)');
+        self::assertTrue($this->verifier->verify('u-7', self::SECRET, $code), 'the claim is per subject');
+        self::assertTrue($this->verifier->verify('u-42', self::SECRET, self::code(1)), 'the next step has its own code');
+        self::assertTrue($this->verifier->verify('u-42', self::SECRET, self::code(-1)));
+        self::assertFalse($this->verifier->verify('u-42', self::SECRET, self::code(2)));
+        self::assertFalse($this->verifier->verify('u-42', self::SECRET, self::code(-2)));
+    }
+
+    public function testClaimOutlivesTheWindow(): void
+    {
+        $code = self::code(1);
+        self::assertTrue($this->verifier->verify('u-42', self::SECRET, $code));
+
+        $this->clock->advance(60); // the code's step is now the previous one, still inside the window
+        self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code));
+    }
+
+    public function testMalformedCodesAndWeakSecretsFail(): void
+    {
+        foreach (['12345', '1234567', 'abcdef', ' ' . self::code(0), self::code(0) . "\n", ''] as $code) {
+            self::assertFalse($this->verifier->verify('u-42', self::SECRET, $code), var_export($code, true));
+        }
+
+        self::assertFalse($this->verifier->verify('u-42', Base32::encode(str_repeat('k', 15)), Totp::at(str_repeat('k', 15), self::NOW)), 'secrets need 128 bits');
+        self::assertTrue($this->verifier->verify('u-42', Base32::encode(str_repeat('k', 16)), Totp::at(str_repeat('k', 16), self::NOW)));
+        self::assertFalse($this->verifier->verify('u-42', 'NOT BASE32!', '123456'));
+        self::assertTrue(TotpVerifier::isUsableSecret(self::SECRET));
+        self::assertTrue(TotpVerifier::isUsableSecret(Base32::encode(str_repeat('k', 16))));
+        self::assertFalse(TotpVerifier::isUsableSecret(Base32::encode(str_repeat('k', 15))));
+        self::assertFalse(TotpVerifier::isUsableSecret('1'));
+    }
+
+    public function testUsedStepsAreKeptUnderAHashOfTheSubject(): void
+    {
+        $counters = new RecordingCounterStore($this->clock);
+        (new TotpVerifier($counters, $this->clock))->verify('ana@example.com', self::SECRET, self::code(0));
+
+        self::assertSame(['auth.totp.used.' . hash('sha256', 'ana@example.com') . '.' . intdiv(self::NOW, 30)], $counters->keys);
+        self::assertSame([120], $counters->ttls, 'the claim outlives the 90-second window');
+    }
+
+    public function testSystemClockIsTheDefault(): void
+    {
+        $verifier = new TotpVerifier(new InMemoryCounterStore());
+
+        self::assertTrue($verifier->verify('u-42', self::SECRET, Totp::at('12345678901234567890', time())));
+    }
+
+    // ── TotpMfaProvider ──────────────────────────────────────────────────
+
+    public function testTotpProviderReadsTheEnrolledSecret(): void
+    {
+        $provider = new TotpMfaProvider($this->store, $this->verifier);
+
+        self::assertSame(MfaMethod::Totp, $provider->method());
+        self::assertFalse($provider->isEnrolled('u-42'));
+        self::assertFalse($provider->verify('u-42', self::code(0)));
+
+        $this->store->secrets['u-42'] = self::SECRET;
+        $provider->challenge('u-42');
+        self::assertTrue($provider->isEnrolled('u-42'));
+        self::assertTrue($provider->verify('u-42', self::code(0)));
+
+        $this->store->secrets['u-7'] = 'corrupt!';
+        self::assertFalse($provider->isEnrolled('u-7'), 'a corrupt secret is not an enrolment');
+    }
+
+    // ── BackupCodeMfaProvider and BackupCodeSet ──────────────────────────
+
+    public function testBackupCodePassesOnceWhateverItsFormatting(): void
+    {
+        $hasher = new CheapHasher();
+        $codes = BackupCodeSet::generate($hasher, 3);
+        $this->store->codes['u-42'] = $codes->hashes;
+        $provider = new BackupCodeMfaProvider($this->store, $hasher);
+        [$first, $second, $third] = $codes->revealPlain();
+
+        self::assertSame(MfaMethod::BackupCode, $provider->method());
+        self::assertTrue($provider->isEnrolled('u-42'));
+        $provider->challenge('u-42');
+        self::assertTrue($provider->verify('u-42', $first));
+        self::assertFalse($provider->verify('u-42', $first), 'a code passes once');
+        self::assertTrue($provider->verify('u-42', strtoupper(str_replace('-', ' ', $second))));
+        self::assertTrue($provider->verify('u-42', str_replace('-', '', $third)));
+        self::assertFalse($provider->isEnrolled('u-42'), 'no codes left');
+    }
+
+    public function testBackupCodeFailsWhenWrongMalformedOrLostInARace(): void
+    {
+        $hasher = new CheapHasher();
+        $codes = BackupCodeSet::generate($hasher, 1);
+        $this->store->codes['u-42'] = $codes->hashes;
+        $provider = new BackupCodeMfaProvider($this->store, $hasher);
+
+        self::assertFalse($provider->verify('u-42', 'not-a-code'));
+        self::assertSame(0, $hasher->verified, 'a malformed code reaches no hash');
+        self::assertFalse($provider->verify('u-42', '0000-0000-0000-0000'));
+        self::assertFalse($provider->verify('u-42', $codes->revealPlain()[0] . '0'), 'seventeen digits');
+        self::assertFalse($provider->verify('u-7', $codes->revealPlain()[0]), 'codes belong to their subject');
+
+        $this->store->loseConsumeRace = true;
+        self::assertFalse($provider->verify('u-42', $codes->revealPlain()[0]));
+    }
+
+    public function testCodeSetHoldsSixtyFourBitCodesAndHidesThem(): void
+    {
+        $hasher = new CheapHasher();
+        $codes = BackupCodeSet::generate($hasher);
+
+        self::assertCount(10, $codes->revealPlain());
+        self::assertCount(10, $codes->hashes);
+        self::assertSame(10, $hasher->hashed);
+        self::assertCount(10, array_unique($codes->revealPlain()));
+        foreach ($codes->revealPlain() as $index => $code) {
+            self::assertMatchesRegularExpression('/\A[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}\z/', $code);
+            self::assertTrue(password_verify(str_replace('-', '', $code), $codes->hashes[$index]));
+        }
+        self::assertSame(['count' => 10, 'plain' => '[REDACTED]', 'hashes' => '[REDACTED]'], $codes->__debugInfo());
+    }
+
+    public function testCodeSetSizeIsBounded(): void
+    {
+        self::assertCount(20, BackupCodeSet::generate(new CheapHasher(), 20)->hashes);
+        self::assertCount(1, BackupCodeSet::generate(new CheapHasher(), 1)->hashes);
+
+        foreach ([0, 21] as $count) {
+            try {
+                BackupCodeSet::generate(new CheapHasher(), $count);
+                self::fail('expected a refusal');
+            } catch (ConfigurationException $refused) {
+                self::assertSame(sprintf('BackupCodeSet: the count must be between 1 and 20, %d given', $count), $refused->getMessage());
+            }
+        }
+    }
+
+    // ── TotpEnroller ─────────────────────────────────────────────────────
+
+    public function testEnrolmentIsSavedOnlyAfterAValidCode(): void
+    {
+        $enroller = new TotpEnroller($this->store, $this->store, new CheapHasher(), $this->verifier);
+        $pending = $enroller->begin('ana@example.com', 'Acme');
+        $key = Base32::decode($pending->secret) ?? '';
+
+        self::assertSame(20, strlen($key), '160-bit secret');
+        self::assertSame(Totp::provisioningUri($pending->secret, 'ana@example.com', 'Acme'), $pending->provisioningUri);
+        self::assertCount(10, $pending->backupCodes->hashes);
+        self::assertSame(['secret' => '[REDACTED]', 'provisioningUri' => '[REDACTED]', 'backupCodes' => '[REDACTED]'], $pending->__debugInfo());
+        self::assertSame([], $this->store->secrets, 'begin() stores nothing');
+
+        self::assertFalse($enroller->confirm('u-42', $pending, '000000'));
+        self::assertSame([], $this->store->secrets);
+
+        $code = Totp::at($key, self::NOW);
+        self::assertTrue($enroller->confirm('u-42', $pending, $code));
+        self::assertSame($pending->secret, $this->store->secrets['u-42']);
+        self::assertSame($pending->backupCodes->hashes, $this->store->codes['u-42']);
+        self::assertFalse((new TotpMfaProvider($this->store, $this->verifier))->verify('u-42', $code), 'the confirming code cannot be replayed at login');
+    }
+
+    public function testCodesCanBeRegeneratedAndTheFactorDisabled(): void
+    {
+        $enroller = new TotpEnroller($this->store, $this->store, new CheapHasher(), $this->verifier);
+        $this->store->secrets['u-42'] = self::SECRET;
+        $this->store->codes['u-42'] = ['old'];
+
+        $fresh = $enroller->regenerateBackupCodes('u-42');
+        self::assertSame($fresh->hashes, $this->store->codes['u-42']);
+
+        $enroller->disable('u-42');
+        self::assertArrayNotHasKey('u-42', $this->store->secrets);
+        self::assertSame([], $this->store->codes['u-42']);
+    }
+
+    private static function code(int $offset): string
+    {
+        return Totp::hotp('12345678901234567890', intdiv(self::NOW, 30) + $offset);
+    }
+}
