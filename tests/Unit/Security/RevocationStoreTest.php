@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Security;
+
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Security\RevocationStore;
+use KaririCode\Authenticator\Tests\Fixtures\RecordingCounterStore;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use PHPUnit\Framework\TestCase;
+
+final class RevocationStoreTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    public function testRevokedTokenStaysRevokedUntilItExpires(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revoke('jti-1', new \DateTimeImmutable('@' . (self::NOW + 60)));
+
+        self::assertTrue($store->isTokenRevoked('jti-1'));
+        self::assertTrue($store->isRevoked('jti-1', 'u-42', self::NOW));
+        self::assertFalse($store->isTokenRevoked('jti-2'));
+        $clock->advance(59);
+        self::assertTrue($store->isTokenRevoked('jti-1'));
+        $clock->advance(1);
+        self::assertFalse($store->isTokenRevoked('jti-1'));
+    }
+
+    public function testPastExpiryStillRevokesForASecond(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revoke('jti-1', new \DateTimeImmutable('@' . (self::NOW - 100)));
+
+        self::assertTrue($store->isTokenRevoked('jti-1'));
+        $clock->advance(1);
+        self::assertFalse($store->isTokenRevoked('jti-1'));
+    }
+
+    public function testClaimHasOneWinner(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $expiry = new \DateTimeImmutable('@' . (self::NOW + 60));
+
+        self::assertTrue($store->claim('jti-1', $expiry));
+        self::assertFalse($store->claim('jti-1', $expiry));
+        self::assertTrue($store->isTokenRevoked('jti-1'), 'a claimed token is consumed');
+    }
+
+    public function testRevokeAllCutsOffEarlierSecondsOnly(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revokeAll('u-42');
+
+        self::assertTrue($store->isRevoked('jti-1', 'u-42', self::NOW - 1));
+        self::assertFalse($store->isRevoked('jti-1', 'u-42', self::NOW));
+        self::assertFalse($store->isRevoked('jti-1', 'u-7', self::NOW - 1));
+        self::assertFalse($store->isTokenRevoked('jti-1'));
+
+        $clock->advance(2_592_000 - 1);
+        self::assertTrue($store->isRevoked('jti-1', 'u-42', self::NOW - 1));
+        $clock->advance(1);
+        self::assertFalse($store->isRevoked('jti-1', 'u-42', self::NOW - 1), 'the cut-off lasts as long as the longest token');
+    }
+
+    public function testFamiliesAreRevokedForThirtyDays(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revokeFamily('fam-1');
+
+        self::assertTrue($store->isFamilyRevoked('fam-1'));
+        self::assertFalse($store->isFamilyRevoked('fam-2'));
+        $clock->advance(2_592_000);
+        self::assertFalse($store->isFamilyRevoked('fam-1'));
+    }
+
+    public function testKeysAreHashed(): void
+    {
+        $counters = new RecordingCounterStore(new SteppingClock(self::NOW));
+        $store = new RevocationStore($counters, new SteppingClock(self::NOW));
+        $store->revokeAll('ana@example.com');
+        $store->revokeFamily('fam-1');
+        $store->revoke('jti-1', new \DateTimeImmutable('@' . (self::NOW + 60)));
+
+        self::assertSame(
+            ['auth.revoked.subject.' . hash('sha256', 'ana@example.com'), 'auth.revoked.family.' . hash('sha256', 'fam-1'), 'auth.revoked.token.' . hash('sha256', 'jti-1')],
+            $counters->keys,
+        );
+    }
+
+    public function testSystemClockIsTheDefault(): void
+    {
+        $store = new RevocationStore(new InMemoryCounterStore());
+        $store->revokeAll('u-42');
+
+        self::assertTrue($store->isRevoked('jti-1', 'u-42', time() - 10));
+    }
+}

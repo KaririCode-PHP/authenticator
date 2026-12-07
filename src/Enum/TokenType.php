@@ -61,4 +61,21 @@ enum TokenType
     {
         return $this !== self::Opaque;
     }
+
+    /**
+     * The JOSE typ header of the token as a JWT, or null for an opaque token:
+     * each purpose has its own type, so a validator refuses the others
+     * (RFC 8725 §3.11); access tokens use RFC 9068's at+jwt.
+     */
+    public function jwtType(): ?string
+    {
+        return match ($this) {
+            self::Jwt => 'at+jwt',
+            self::Refresh => 'refresh+jwt',
+            self::PasswordReset => 'password-reset+jwt',
+            self::EmailVerification => 'email-verification+jwt',
+            self::LoginLink => 'login-link+jwt',
+            self::Opaque => null,
+        };
+    }
 }

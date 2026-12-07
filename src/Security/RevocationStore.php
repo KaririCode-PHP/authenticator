@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Security;
+
+use KaririCode\Authenticator\Contract\CounterStore;
+use KaririCode\Authenticator\Contract\RevocationList;
+use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use Psr\Clock\ClockInterface;
+
+/**
+ * The revocation list the login layer writes and every edge reads: revoked
+ * and consumed token identifiers, per-subject cut-offs and revoked refresh
+ * families.
+ *
+ * ARFA 1.3 P2 (Explicit Dependency): the counters and the clock are
+ * injected; any process sharing the counters sees the same revocations.
+ *
+ * Spec v4.3.3: final service implementing {@see RevocationList} (ADR-008),
+ * so {@see \KaririCode\Authenticator\Validator\RevocationCheckingValidator}
+ * applies it wherever tokens are verified (ADR-010 rule 3). A revoke-all
+ * stores the instant it happened: tokens of the subject issued in an
+ * earlier second fail, tokens issued from that second on pass, so a
+ * session restarted right after a password change survives it.
+ *
+ * Preconditions: token identifiers are the verified jti; a token
+ * identifier is kept until its token expires, a cut-off and a family for
+ * the longest token lifetime (30 days).
+ *
+ * Thread-safety: immutable; the store carries the concurrency.
+ *
+ * Side effects: writes counters through the store.
+ *
+ * Example:
+ *
+ *     $revocations->revokeAll('u-42');                  // "log out everywhere"
+ *     $revocations->isRevoked($jti, 'u-42', $issuedAt); // true for older tokens
+ *
+ * References: ADR-008, ADR-010 rule 3, ADR-012; RFC 7009 §2.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc7009#section-2
+ */
+final readonly class RevocationStore implements RevocationList
+{
+    public function __construct(
+        private CounterStore $counters,
+        private ?ClockInterface $clock = null,
+    ) {}
+
+    #[\Override]
+    public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool
+    {
+        return $this->isTokenRevoked($tokenId) || $issuedAt < $this->counters->get(self::key('subject', $subject));
+    }
+
+    /** Whether the token was revoked or consumed one by one; revoke-all cut-offs not included. */
+    public function isTokenRevoked(string $tokenId): bool
+    {
+        return $this->counters->get(self::key('token', $tokenId)) > 0;
+    }
+
+    /** Revokes one token until it expires. */
+    public function revoke(string $tokenId, \DateTimeImmutable $expiresAt): void
+    {
+        $this->claim($tokenId, $expiresAt);
+    }
+
+    /** Revokes one token and returns true only for the first caller: single use without a race. */
+    public function claim(string $tokenId, \DateTimeImmutable $expiresAt): bool
+    {
+        return $this->counters->increment(self::key('token', $tokenId), 1, $this->secondsUntil($expiresAt)) === 1;
+    }
+
+    /** Revokes every token of the subject issued before the current second. */
+    public function revokeAll(string $subject): void
+    {
+        $this->counters->put(self::key('subject', $subject), $this->now(), TokenPolicy::MAX_LIFETIME_SECONDS);
+    }
+
+    public function revokeFamily(string $family): void
+    {
+        $this->counters->put(self::key('family', $family), 1, TokenPolicy::MAX_LIFETIME_SECONDS);
+    }
+
+    public function isFamilyRevoked(string $family): bool
+    {
+        return $this->counters->get(self::key('family', $family)) > 0;
+    }
+
+    private static function key(string $kind, string $id): string
+    {
+        return 'auth.revoked.' . $kind . '.' . hash('sha256', $id);
+    }
+
+    private function secondsUntil(\DateTimeImmutable $expiresAt): int
+    {
+        return max(1, $expiresAt->getTimestamp() - $this->now());
+    }
+
+    private function now(): int
+    {
+        return ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp();
+    }
+}

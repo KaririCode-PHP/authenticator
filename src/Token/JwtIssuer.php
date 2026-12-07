@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Token;
+
+use KaririCode\Authenticator\Contract\ReplayGuard;
+use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Authenticator\ValueObject\AuthToken;
+use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Issues the login layer's JWTs and builds the validator that checks them.
+ *
+ * ARFA 1.3 P2 (Explicit Dependency): the signer and the clock are injected;
+ * the issuer adds the registered claims and the explicit type.
+ *
+ * Spec v4.3.3: final service. Each token type has its own typ header (an
+ * access token is at+jwt, RFC 9068), and {@see validator()} demands it, with
+ * the signer's key and algorithm, the issuer and the audience: a token
+ * minted for one purpose fails every other validator (RFC 8725 §3.11).
+ * Every token carries iss, aud, sub, iat, nbf, exp and a random jti.
+ *
+ * Preconditions: issuer and audience are non-empty; lifetimes are 1 s to
+ * 30 days; private claims never override the registered ones.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: reads the clock and the CSPRNG.
+ *
+ * Example:
+ *
+ *     $issuer = new JwtIssuer($signer, 'https://auth.example.com', 'https://api.example.com');
+ *     $token = $issuer->issue(TokenType::PasswordReset, 'u-42', [], 3600);
+ *     $issuer->validator(TokenType::PasswordReset)->validate(new BearerToken($token->value));
+ *
+ * References: ADR-005, ADR-010 rule 3, ADR-012; RFC 7519 §4.1; RFC 8725
+ * §3.8–§3.11; RFC 9068 §2.1.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.11
+ */
+final readonly class JwtIssuer
+{
+    public function __construct(
+        private JwtSigner $signer,
+        private string $issuer,
+        private string $audience,
+        private ?ClockInterface $clock = null,
+    ) {
+        if ($issuer === '' || $audience === '') {
+            throw ConfigurationException::invalidValue('JwtIssuer', 'the issuer and the audience must not be empty (RFC 8725 §3.8, §3.9)');
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $claims Private claims; the registered ones are the issuer's
+     */
+    public function issue(TokenType $type, string $subject, array $claims, int $lifetimeSeconds): AuthToken
+    {
+        $typ = $type->jwtType() ?? throw ConfigurationException::invalidValue('JwtIssuer', 'an opaque token is not a JWT');
+        if ($lifetimeSeconds < 1 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
+            throw ConfigurationException::invalidValue(
+                'JwtIssuer',
+                sprintf('the lifetime must be between 1 and %d seconds, %d given', TokenPolicy::MAX_LIFETIME_SECONDS, $lifetimeSeconds),
+            );
+        }
+
+        $now = ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp();
+        $jti = bin2hex(random_bytes(16));
+        $header = ['alg' => $this->signer->algorithm(), 'typ' => $typ, 'kid' => $this->signer->keyId()];
+        $registered = ['iss' => $this->issuer, 'aud' => $this->audience, 'sub' => $subject, 'iat' => $now, 'nbf' => $now, 'exp' => $now + $lifetimeSeconds, 'jti' => $jti];
+        $signingInput = self::segment($header) . '.' . self::segment([...$claims, ...$registered]);
+
+        return new AuthToken(
+            value: $signingInput . '.' . Base64Url::encode($this->signer->sign($signingInput)),
+            type: $type,
+            expiresAt: new \DateTimeImmutable('@' . ($now + $lifetimeSeconds)),
+            jti: $jti,
+        );
+    }
+
+    /** A validator for tokens of $type this issuer signed: its key, algorithm, issuer, audience and typ. */
+    public function validator(TokenType $type, ?ReplayGuard $replayGuard = null): JwtValidator
+    {
+        return new JwtValidator(
+            keys: [$this->signer->keyId() => $this->signer->verificationKey()],
+            policy: new JwtValidationPolicy(
+                allowedAlgorithms: [$this->signer->algorithm()],
+                issuer: $this->issuer,
+                audiences: [$this->audience],
+                tokenType: $type->jwtType() ?? throw ConfigurationException::invalidValue('JwtIssuer', 'an opaque token is not a JWT'),
+            ),
+            replayGuard: $replayGuard,
+            clock: $this->clock,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $value
+     */
+    private static function segment(array $value): string
+    {
+        return Base64Url::encode(json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+}

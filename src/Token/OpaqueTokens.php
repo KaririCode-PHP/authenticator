@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Token;
+
+use KaririCode\Authenticator\Contract\OpaqueTokenStorage;
+use KaririCode\Authenticator\Contract\TokenIssuer;
+use KaririCode\Authenticator\Contract\TokenValidator;
+use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\AuthenticationException;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Result\RefreshResult;
+use KaririCode\Authenticator\Validator\OpaqueTokenValidator;
+use KaririCode\Authenticator\ValueObject\AuthToken;
+use KaririCode\Authenticator\ValueObject\TokenPair;
+use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Random access and refresh tokens whose meaning stays on the server: a
+ * revocation takes effect at once and the client reads nothing from them.
+ *
+ * ARFA 1.3 P2 (Explicit Dependency): the storage and the clock are
+ * injected; the tokens are 256-bit random values with a type prefix.
+ *
+ * Spec v4.3.3: final service. A refresh consumes the presented token
+ * atomically and issues a new pair with the stored identity; a used or
+ * expired refresh token fails alike. The storage only sees SHA-256 hashes.
+ *
+ * Preconditions: the storage's consume() is atomic.
+ *
+ * Thread-safety: immutable; the storage carries the concurrency.
+ *
+ * Side effects: every call but accessTokenValidator() writes to the
+ * storage.
+ *
+ * Example:
+ *
+ *     $tokens = new OpaqueTokens($storage);
+ *     $pair = $tokens->issuePair($identity);  // "kat_…" and "krt_…"
+ *
+ * References: ADR-012; RFC 6750 §5.2 (token entropy); RFC 9700 §4.14.2.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc6750#section-5.2
+ */
+final readonly class OpaqueTokens implements TokenIssuer
+{
+    public const string ACCESS_PREFIX = 'kat_';
+    public const string REFRESH_PREFIX = 'krt_';
+
+    public function __construct(
+        private OpaqueTokenStorage $storage,
+        private TokenPolicy $policy = new TokenPolicy(),
+        private ?ClockInterface $clock = null,
+    ) {}
+
+    #[\Override]
+    public function issuePair(Identity $identity): TokenPair
+    {
+        return new TokenPair(
+            accessToken: $this->issue(TokenType::Opaque, $identity, $this->policy->accessSeconds),
+            refreshToken: $this->issue(TokenType::Refresh, $identity, $this->policy->refreshSeconds),
+        );
+    }
+
+    #[\Override]
+    public function refresh(#[\SensitiveParameter] string $refreshToken): RefreshResult
+    {
+        $identity = str_starts_with($refreshToken, self::REFRESH_PREFIX) ? $this->storage->consume(self::hash($refreshToken)) : null;
+
+        return $identity === null
+            ? RefreshResult::failed(AuthenticationException::fromReason(FailureReason::InvalidCredentials, 'Unknown, expired or used refresh token'))
+            : RefreshResult::succeeded($this->issuePair($identity));
+    }
+
+    #[\Override]
+    public function revoke(AuthToken $token): void
+    {
+        $this->storage->delete(self::hash($token->value));
+    }
+
+    #[\Override]
+    public function revokeAll(string $subject): void
+    {
+        $this->storage->deleteAll($subject);
+    }
+
+    #[\Override]
+    public function accessTokenValidator(): TokenValidator
+    {
+        return new OpaqueTokenValidator($this->storage);
+    }
+
+    private function issue(TokenType $type, Identity $identity, int $lifetimeSeconds): AuthToken
+    {
+        $value = ($type === TokenType::Refresh ? self::REFRESH_PREFIX : self::ACCESS_PREFIX) . bin2hex(random_bytes(32));
+        $hash = self::hash($value);
+        $expiresAt = new \DateTimeImmutable('@' . (($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp() + $lifetimeSeconds));
+        $this->storage->store($hash, $identity, $expiresAt);
+
+        return new AuthToken($value, $type, $expiresAt, $type === TokenType::Refresh ? substr($hash, 0, 32) : null);
+    }
+
+    private static function hash(#[\SensitiveParameter] string $token): string
+    {
+        return hash('sha256', $token);
+    }
+}

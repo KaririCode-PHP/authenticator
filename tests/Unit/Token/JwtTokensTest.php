@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Token;
+
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Credential\BearerToken;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\AuthenticationException;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\TokenRevokedException;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Security\RevocationStore;
+use KaririCode\Authenticator\Tests\Fixtures\InMemoryUserProvider;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\Token\HmacJwtSigner;
+use KaririCode\Authenticator\Token\JwtIssuer;
+use KaririCode\Authenticator\Token\JwtTokens;
+use KaririCode\Authenticator\ValueObject\AuthToken;
+use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\TestCase;
+
+final class JwtTokensTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    private SteppingClock $clock;
+
+    private JwtIssuer $issuer;
+
+    private RevocationStore $revocations;
+
+    private InMemoryUserProvider $users;
+
+    private JwtTokens $tokens;
+
+    protected function setUp(): void
+    {
+        $this->clock = new SteppingClock(self::NOW);
+        $this->issuer = new JwtIssuer(new HmacJwtSigner(str_repeat('k', 32), keyId: 'k1'), 'https://auth.example.com', 'https://api.example.com', $this->clock);
+        $this->revocations = new RevocationStore(new InMemoryCounterStore($this->clock), $this->clock);
+        $this->users = new InMemoryUserProvider(['ana' => new UserAccount('u-42', roles: ['editor'], claims: ['tid' => 't-1', 'email' => 'ana@example.com', 'phone' => '555'])]);
+        $this->tokens = new JwtTokens($this->issuer, $this->revocations, $this->users, new TokenPolicy(accessSeconds: 900, refreshSeconds: 3600));
+    }
+
+    public function testPairCarriesTheAccessClaimsAndAFamily(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $access = self::payload($pair->accessToken);
+        $refresh = self::payload($pair->refreshToken);
+
+        self::assertSame(['editor'], $access['roles']);
+        self::assertSame('read write', $access['scope']);
+        self::assertSame(['t-1', 'ana@example.com', self::NOW - 60], [$access['tid'], $access['email'], $access['auth_time']]);
+        self::assertArrayNotHasKey('phone', $access, 'only the listed claims are copied');
+        self::assertSame(self::NOW + 900, $access['exp']);
+        self::assertSame(self::NOW + 3600, $refresh['exp']);
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', (string) $refresh['fam']);
+        self::assertSame(self::NOW - 60, $refresh['auth_time']);
+        self::assertArrayNotHasKey('roles', $refresh);
+        self::assertSame([TokenType::Jwt, TokenType::Refresh], [$pair->accessToken->type, $pair->refreshToken->type]);
+        self::assertNotSame($refresh['fam'], self::payload($this->tokens->issuePair(self::identity())->refreshToken)['fam']);
+    }
+
+    public function testIdentityWithoutScopesOrAuthTimeLeavesThemOut(): void
+    {
+        $pair = $this->tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password, ['editor']));
+
+        self::assertArrayNotHasKey('scope', self::payload($pair->accessToken));
+        self::assertArrayNotHasKey('auth_time', self::payload($pair->refreshToken));
+    }
+
+    public function testAccessValidatorAcceptsAccessTokensOnly(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $validator = $this->tokens->accessTokenValidator();
+
+        self::assertTrue($validator->validate(new BearerToken($pair->accessToken->value))->valid);
+        self::assertSame(FailureReason::InvalidTokenType, $validator->validate(new BearerToken($pair->refreshToken->value))->reason);
+    }
+
+    public function testRefreshRotatesWithinTheFamilyAndReadsTheAccountAgain(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $this->users->accounts['ana'] = new UserAccount('u-42', roles: ['viewer'], claims: ['tid' => 't-1']);
+        $this->clock->advance(10);
+
+        $result = $this->tokens->refresh($pair->refreshToken->value);
+
+        self::assertTrue($result->isSuccess());
+        self::assertNull($result->failure);
+        $tokens = $result->tokens ?? self::fail('expected tokens');
+        $access = self::payload($tokens->accessToken);
+        self::assertSame(['viewer'], $access['roles'], 'roles come from the account now');
+        self::assertSame(self::NOW - 60, $access['auth_time'], 'the login instant travels with the family');
+        self::assertSame(self::payload($pair->refreshToken)['fam'], self::payload($tokens->refreshToken)['fam']);
+        self::assertNotSame($pair->refreshToken->jti, $tokens->refreshToken->jti);
+    }
+
+    public function testRefreshTokenUsedTwiceRevokesItsFamily(): void
+    {
+        $first = $this->tokens->issuePair(self::identity())->refreshToken->value;
+        $second = $this->tokens->refresh($first)->tokens?->refreshToken->value ?? self::fail('expected tokens');
+
+        $replay = $this->tokens->refresh($first);
+        self::assertInstanceOf(TokenRevokedException::class, $replay->failure);
+        self::assertSame(TokenRevokedException::REFRESH_REUSE, $replay->failure->getCode());
+        self::assertNull($replay->tokens);
+
+        $afterTheft = $this->tokens->refresh($second);
+        self::assertSame(TokenRevokedException::REFRESH_REUSE, $afterTheft->failure?->getCode(), 'the whole family is revoked');
+    }
+
+    public function testRefreshFailsForAnInvalidToken(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+
+        $wrongType = $this->tokens->refresh($pair->accessToken->value)->failure;
+        self::assertInstanceOf(AuthenticationException::class, $wrongType);
+        self::assertSame(FailureReason::InvalidTokenType, $wrongType->reason);
+
+        $this->clock->advance(3600 + 30);
+        self::assertSame(FailureReason::Expired, self::reason($this->tokens->refresh($pair->refreshToken->value)->failure));
+        self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh('nope')->failure));
+    }
+
+    public function testRefreshAfterARevokeAllIsRevokedNotReuse(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $this->clock->advance(1);
+        $this->tokens->revokeAll('u-42');
+
+        self::assertSame(FailureReason::Revoked, self::reason($this->tokens->refresh($pair->refreshToken->value)->failure));
+        self::assertFalse($this->revocations->isFamilyRevoked((string) self::payload($pair->refreshToken)['fam']));
+        self::assertTrue($this->tokens->refresh($this->tokens->issuePair(self::identity())->refreshToken->value)->isSuccess(), 'tokens issued from that second on pass');
+    }
+
+    public function testRefreshFailsWhenTheAccountIsGone(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $this->users->accounts = [];
+
+        $failure = $this->tokens->refresh($pair->refreshToken->value)->failure;
+
+        self::assertInstanceOf(LoginFailedException::class, $failure);
+        self::assertSame(LoginFailedException::ACCOUNT_NOT_FOUND, $failure->getCode());
+    }
+
+    public function testRefreshTokenWithoutAFamilyIsMalformed(): void
+    {
+        $token = $this->issuer->issue(TokenType::Refresh, 'u-42', [], 600)->value;
+
+        self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh($token)->failure));
+    }
+
+    public function testRefreshTokenWithoutASubjectIsMalformed(): void
+    {
+        $token = $this->issuer->issue(TokenType::Refresh, '', ['fam' => 'f1'], 600)->value;
+
+        self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh($token)->failure));
+    }
+
+    public function testRefreshWithoutAuthTimeUsesTheTokenIssueInstant(): void
+    {
+        $refresh = $this->tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password))->refreshToken->value;
+        $this->clock->advance(5);
+
+        $tokens = $this->tokens->refresh($refresh)->tokens ?? self::fail('expected tokens');
+
+        self::assertSame(self::NOW, self::payload($tokens->accessToken)['auth_time']);
+    }
+
+    public function testRevokedTokenFailsAtTheEdge(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $this->tokens->revoke($pair->accessToken);
+
+        self::assertSame(FailureReason::Revoked, $this->tokens->accessTokenValidator()->validate(new BearerToken($pair->accessToken->value))->reason);
+
+        $this->tokens->revoke($pair->refreshToken);
+        self::assertSame(TokenRevokedException::REFRESH_REUSE, $this->tokens->refresh($pair->refreshToken->value)->failure?->getCode());
+    }
+
+    public function testRevokeAllInvalidatesEarlierAccessTokens(): void
+    {
+        $old = $this->tokens->issuePair(self::identity())->accessToken->value;
+        $this->clock->advance(1);
+        $this->tokens->revokeAll('u-42');
+
+        self::assertSame(FailureReason::Revoked, $this->tokens->accessTokenValidator()->validate(new BearerToken($old))->reason);
+    }
+
+    public function testTokenWithoutAJtiCannotBeRevoked(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('JwtTokens: only a token with a jti can be revoked');
+
+        $this->tokens->revoke(new AuthToken('kat_x', TokenType::Opaque, new \DateTimeImmutable('@' . self::NOW)));
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    private static function identity(): Identity
+    {
+        return new Identity(
+            subject: 'u-42',
+            scheme: AuthenticationScheme::Password,
+            roles: ['editor'],
+            scopes: ['read', 'write'],
+            claims: ['tid' => 't-1', 'email' => 'ana@example.com', 'auth_time' => self::NOW - 60, 'phone' => '555'],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function payload(AuthToken $token): array
+    {
+        $payload = json_decode((string) base64_decode(strtr(explode('.', $token->value)[1], '-_', '+/')), true);
+        \assert(is_array($payload));
+
+        /** @var array<string, mixed> */
+        return $payload;
+    }
+
+    private static function reason(mixed $failure): ?FailureReason
+    {
+        return $failure instanceof AuthenticationException ? $failure->reason : null;
+    }
+}

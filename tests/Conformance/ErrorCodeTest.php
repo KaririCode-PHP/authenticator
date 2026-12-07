@@ -49,6 +49,7 @@ final class ErrorCodeTest extends TestCase
             ConfigurationException::PROVIDER_NOT_REGISTERED => ConfigurationException::providerNotRegistered('ldap'),
             ConfigurationException::INVALID_POLICY => ConfigurationException::invalidPolicy('PasswordPolicy', 'bad'),
             ConfigurationException::INVALID_VALUE => ConfigurationException::invalidValue('UserAccount', 'bad'),
+            ConfigurationException::UNUSABLE_SIGNING_KEY => ConfigurationException::unusableSigningKey('HS256', 'bad'),
         ];
 
         foreach ($cases as $code => $exception) {

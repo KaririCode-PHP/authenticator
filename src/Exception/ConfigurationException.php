@@ -47,6 +47,7 @@ final class ConfigurationException extends AuthenticatorException implements Con
     public const int PROVIDER_NOT_REGISTERED = 8880;
     public const int INVALID_POLICY = 8881;
     public const int INVALID_VALUE = 8882;
+    public const int UNUSABLE_SIGNING_KEY = 8883;
 
     private function __construct(string $message, int $code)
     {
@@ -124,5 +125,10 @@ final class ConfigurationException extends AuthenticatorException implements Con
     public static function invalidValue(string $type, string $problem): self
     {
         return new self(sprintf('%s: %s', $type, $problem), self::INVALID_VALUE);
+    }
+
+    public static function unusableSigningKey(string $algorithm, string $problem): self
+    {
+        return new self(sprintf('%s signing key: %s', $algorithm, $problem), self::UNUSABLE_SIGNING_KEY);
     }
 }
