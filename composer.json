@@ -44,7 +44,8 @@
         "kariricode/websocket": "Handshake headers for Extractor\\HandshakeCredentialExtractor",
         "psr/http-client": "PSR-18 client for Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
         "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Security\\HibpBreachedPasswordChecker",
-        "ext-redis": "Required by Bridge\\RedisCounterStore"
+        "ext-redis": "Required by Bridge\\RedisCounterStore and Bridge\\RedisOpaqueTokenStorage",
+        "ext-pdo": "Required by Bridge\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)"
     },
     "autoload": {
         "psr-4": {

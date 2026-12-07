@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Session;
+
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Session\Sessions;
+use KaririCode\Authenticator\Tests\Fixtures\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\ValueObject\SessionPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class SessionsTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    private SteppingClock $clock;
+
+    private InMemoryOpaqueTokenStorage $storage;
+
+    private Sessions $sessions;
+
+    protected function setUp(): void
+    {
+        $this->clock = new SteppingClock(self::NOW);
+        $this->storage = new InMemoryOpaqueTokenStorage();
+        $this->sessions = new Sessions($this->storage, new SessionPolicy(idleSeconds: 600, absoluteSeconds: 1000), $this->clock);
+    }
+
+    public function testStartStoresTheIdentityByHashWithItsStartTime(): void
+    {
+        $token = $this->sessions->start(self::identity([Sessions::STARTED_CLAIM => 5]));
+
+        self::assertMatchesRegularExpression('/\Akss_[0-9a-f]{64}\z/', $token->value);
+        self::assertSame(TokenType::Opaque, $token->type);
+        self::assertEquals(self::at(600), $token->expiresAt);
+        self::assertSame([hash('sha256', $token->value)], array_keys($this->storage->tokens));
+        [$stored, $expiresAt] = $this->storage->tokens[hash('sha256', $token->value)];
+        self::assertEquals(new Identity('u-1', AuthenticationScheme::Password, ['admin'], ['read'], ['tid' => 't-1', Sessions::STARTED_CLAIM => self::NOW]), $stored);
+        self::assertEquals(self::at(600), $expiresAt);
+        self::assertNotSame($token->value, $this->sessions->start(self::identity())->value);
+    }
+
+    public function testResumeRenewsTheIdleTimeoutUpToTheAbsoluteOne(): void
+    {
+        $token = $this->sessions->start(self::identity())->value;
+        $hash = hash('sha256', $token);
+
+        $this->clock->advance(300);
+        self::assertSame('u-1', $this->sessions->resume($token)?->subject);
+        self::assertEquals(self::at(900), $this->storage->tokens[$hash][1]);
+
+        $this->clock->advance(300);
+        self::assertSame('u-1', $this->sessions->resume($token)?->subject);
+        self::assertEquals(self::at(1000), $this->storage->tokens[$hash][1]);
+    }
+
+    public function testSessionEndsAtTheAbsoluteTimeout(): void
+    {
+        $token = $this->sessions->start(self::identity())->value;
+
+        $this->clock->advance(999);
+        self::assertNotNull($this->sessions->resume($token));
+
+        $this->clock->advance(1);
+        self::assertNull($this->sessions->resume($token));
+        self::assertSame([], $this->storage->tokens);
+    }
+
+    public function testResumeAcceptsSessionTokensOnly(): void
+    {
+        $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));
+
+        self::assertNull($this->sessions->resume('krm_other'));
+        self::assertNull($this->sessions->resume('kss_unknown'));
+        self::assertEquals(self::at(600), $this->storage->tokens[hash('sha256', 'krm_other')][1]);
+    }
+
+    public function testRegenerateMovesTheSessionToANewToken(): void
+    {
+        $old = $this->sessions->start(self::identity())->value;
+        $this->clock->advance(500);
+
+        $new = $this->sessions->regenerate($old);
+
+        self::assertNotNull($new);
+        self::assertNotSame($old, $new->value);
+        self::assertMatchesRegularExpression('/\Akss_[0-9a-f]{64}\z/', $new->value);
+        self::assertEquals(self::at(1000), $new->expiresAt);
+        self::assertNull($this->sessions->resume($old));
+        self::assertSame(self::NOW, $this->sessions->resume($new->value)?->claim(Sessions::STARTED_CLAIM));
+        self::assertNull($this->sessions->regenerate($old));
+    }
+
+    public function testRegenerateAcceptsSessionTokensOnly(): void
+    {
+        $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));
+
+        self::assertNull($this->sessions->regenerate('krm_other'));
+        self::assertArrayHasKey(hash('sha256', 'krm_other'), $this->storage->tokens);
+    }
+
+    public function testEndAndEndAll(): void
+    {
+        $first = $this->sessions->start(self::identity())->value;
+        $second = $this->sessions->start(self::identity())->value;
+        $other = $this->sessions->start(new Identity('u-2', AuthenticationScheme::Password))->value;
+
+        $this->sessions->end($first);
+        self::assertNull($this->sessions->resume($first));
+        self::assertNotNull($this->sessions->resume($second));
+
+        $this->sessions->endAll('u-1');
+        self::assertNull($this->sessions->resume($second));
+        self::assertSame('u-2', $this->sessions->resume($other)?->subject);
+    }
+
+    public function testDefaultsUseThePolicyDefaultsAndTheSystemClock(): void
+    {
+        $storage = new InMemoryOpaqueTokenStorage();
+        $before = time();
+        $token = (new Sessions($storage))->start(self::identity());
+
+        $started = $storage->tokens[hash('sha256', $token->value)][0]->claim(Sessions::STARTED_CLAIM);
+        self::assertIsInt($started);
+        self::assertGreaterThanOrEqual($before, $started);
+        self::assertSame($started + 1800, $token->expiresAt->getTimestamp());
+        self::assertSame([1800, 86400], [(new SessionPolicy())->idleSeconds, (new SessionPolicy())->absoluteSeconds]);
+    }
+
+    #[DataProvider('validPolicies')]
+    public function testPolicyAcceptsItsBounds(int $idle, int $absolute): void
+    {
+        $policy = new SessionPolicy($idle, $absolute);
+
+        self::assertSame([$idle, $absolute], [$policy->idleSeconds, $policy->absoluteSeconds]);
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function validPolicies(): iterable
+    {
+        yield 'shortest' => [60, 60];
+        yield 'longest' => [2_592_000, 2_592_000];
+    }
+
+    #[DataProvider('invalidPolicies')]
+    public function testPolicyRefusesTimeoutsOutOfBounds(int $idle, int $absolute): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+        $this->expectExceptionMessage(sprintf('SessionPolicy: timeouts need 60 <= idle <= absolute <= 2592000 seconds, %d and %d given', $idle, $absolute));
+
+        new SessionPolicy($idle, $absolute);
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function invalidPolicies(): iterable
+    {
+        yield 'idle too short' => [59, 86400];
+        yield 'idle past the absolute timeout' => [3601, 3600];
+        yield 'absolute too long' => [1800, 2_592_001];
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private static function identity(array $extra = []): Identity
+    {
+        return new Identity('u-1', AuthenticationScheme::Password, ['admin'], ['read'], ['tid' => 't-1', ...$extra]);
+    }
+
+    private static function at(int $seconds): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('@' . (self::NOW + $seconds));
+    }
+}

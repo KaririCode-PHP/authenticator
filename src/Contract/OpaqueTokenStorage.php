@@ -17,8 +17,9 @@ use KaririCode\Authenticator\Identity\Identity;
  * never the token, so a leaked store holds no usable credential.
  *
  * Preconditions: consume() is atomic (Redis GETDEL, DELETE … RETURNING):
- * exactly one concurrent caller receives the identity (CWE-362);
- * deleteAll() needs an index of the subject's tokens.
+ * exactly one concurrent caller receives the identity (CWE-362); extend()
+ * moves the expiry of a live token and never revives a removed or expired
+ * one; deleteAll() needs an index of the subject's tokens.
  *
  * Thread-safety: implementations must allow concurrent calls.
  *
@@ -42,6 +43,9 @@ interface OpaqueTokenStorage
 
     /** Removes a live token and returns its identity, for one caller only. */
     public function consume(string $tokenHash): ?Identity;
+
+    /** Moves the expiry of a live token; nothing happens to an unknown or expired one. */
+    public function extend(string $tokenHash, \DateTimeImmutable $expiresAt): void;
 
     public function delete(string $tokenHash): void;
 

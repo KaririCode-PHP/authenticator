@@ -35,6 +35,14 @@ final class InMemoryOpaqueTokenStorage implements OpaqueTokenStorage
     }
 
     #[\Override]
+    public function extend(string $tokenHash, \DateTimeImmutable $expiresAt): void
+    {
+        if (isset($this->tokens[$tokenHash])) {
+            $this->tokens[$tokenHash][1] = $expiresAt;
+        }
+    }
+
+    #[\Override]
     public function delete(string $tokenHash): void
     {
         unset($this->tokens[$tokenHash]);

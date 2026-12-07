@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Bridge;
+
+use KaririCode\Authenticator\Bridge\IdentityCodec;
+use KaririCode\Authenticator\Bridge\RedisOpaqueTokenStorage;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Tests\Fixtures\FrozenClock;
+use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\TestCase;
+
+#[RequiresPhpExtension('redis')]
+final class RedisOpaqueTokenStorageTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    #[DataProvider('lifetimes')]
+    public function testStoreWritesTheTokenAndIndexesItInOneTransaction(int $seconds, int $ttl): void
+    {
+        $index = 'app:subject:' . hash('sha256', 'u-1');
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('multi')->willReturnSelf();
+        $redis->expects(self::once())->method('set')->with('app:h1', IdentityCodec::encode(self::identity()), ['ex' => $ttl])->willReturnSelf();
+        $redis->expects(self::once())->method('zAdd')->with($index, self::NOW + $ttl, 'h1')->willReturnSelf();
+        $redis->expects(self::once())->method('zRemRangeByScore')->with($index, '-inf', (string) self::NOW)->willReturnSelf();
+        $redis->expects(self::once())->method('expire')->with($index, TokenPolicy::MAX_LIFETIME_SECONDS)->willReturnSelf();
+        $redis->expects(self::once())->method('exec')->willReturn([true, 1, 0, true]);
+
+        self::storage($redis)->store('h1', self::identity(), new \DateTimeImmutable('@' . (self::NOW + $seconds)));
+    }
+
+    /**
+     * @return iterable<string, array{int, int}>
+     */
+    public static function lifetimes(): iterable
+    {
+        yield 'a session' => [1800, 1800];
+        yield 'past its expiry' => [-5, 1];
+        yield 'longer than any token' => [TokenPolicy::MAX_LIFETIME_SECONDS + 1, TokenPolicy::MAX_LIFETIME_SECONDS];
+    }
+
+    public function testFindDecodesTheStoredIdentity(): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->method('get')->willReturnMap([['app:h1', IdentityCodec::encode(self::identity())], ['app:h2', false]]);
+
+        self::assertEquals(self::identity(), self::storage($redis)->find('h1'));
+        self::assertNull(self::storage($redis)->find('h2'));
+    }
+
+    #[DataProvider('consumeReplies')]
+    public function testConsumeReturnsTheIdentityOnlyWhenItsDeleteWon(mixed $replies, bool $won): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('multi')->willReturnSelf();
+        $redis->expects(self::once())->method('get')->with('app:h1')->willReturnSelf();
+        $redis->expects(self::once())->method('del')->with('app:h1')->willReturnSelf();
+        $redis->expects(self::once())->method('exec')->willReturn($replies);
+
+        self::assertSame($won ? 'u-1' : null, self::storage($redis)->consume('h1')?->subject);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, bool}>
+     */
+    public static function consumeReplies(): iterable
+    {
+        $json = IdentityCodec::encode(self::identity());
+
+        yield 'deleted by this call' => [[$json, 1], true];
+        yield 'deleted by another caller' => [[$json, 0], false];
+        yield 'unknown token' => [[false, 0], false];
+        yield 'failed transaction' => [false, false];
+        yield 'short reply' => [[$json], false];
+    }
+
+    public function testExtendMovesTheTtlAndTheIndexScore(): void
+    {
+        $index = 'app:subject:' . hash('sha256', 'u-1');
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('get')->with('app:h1')->willReturn(IdentityCodec::encode(self::identity()));
+        $redis->expects(self::once())->method('multi')->willReturnSelf();
+        $redis->expects(self::exactly(2))->method('expire')
+            ->willReturnCallback(static function (string $key, int $ttl) use ($index, $redis): \Redis {
+                self::assertContains([$key, $ttl], [['app:h1', 600], [$index, TokenPolicy::MAX_LIFETIME_SECONDS]]);
+
+                return $redis;
+            });
+        $redis->expects(self::once())->method('zAdd')->with($index, self::NOW + 600, 'h1')->willReturnSelf();
+        $redis->expects(self::once())->method('exec')->willReturn([true, 0, true]);
+
+        self::storage($redis)->extend('h1', new \DateTimeImmutable('@' . (self::NOW + 600)));
+    }
+
+    public function testExtendLeavesAnUnknownTokenAlone(): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('get')->with('app:h1')->willReturn(false);
+        $redis->expects(self::never())->method('multi');
+        $redis->expects(self::never())->method('expire');
+
+        self::storage($redis)->extend('h1', new \DateTimeImmutable('@' . (self::NOW + 600)));
+    }
+
+    public function testDeleteRemovesTheKey(): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('del')->with('app:h1')->willReturn(1);
+
+        self::storage($redis)->delete('h1');
+    }
+
+    #[DataProvider('indexes')]
+    public function testDeleteAllRemovesEveryIndexedTokenAndTheIndex(mixed $members, array $keys): void
+    {
+        $index = 'app:subject:' . hash('sha256', 'u-1');
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::once())->method('zRange')->with($index, 0, -1)->willReturn($members);
+        $redis->expects(self::once())->method('del')->with([...$keys, $index])->willReturn(3);
+
+        self::storage($redis)->deleteAll('u-1');
+    }
+
+    /**
+     * @return iterable<string, array{mixed, list<string>}>
+     */
+    public static function indexes(): iterable
+    {
+        yield 'two tokens' => [['h1', 'h2'], ['app:h1', 'app:h2']];
+        yield 'no index' => [[], []];
+        yield 'failed read' => [false, []];
+        yield 'odd member' => [['h1', 7], ['app:h1']];
+    }
+
+    public function testDefaultsUseTheAuthPrefixAndTheSystemClock(): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->method('multi')->willReturnSelf();
+        $redis->expects(self::once())->method('set')
+            ->with('auth:token:h1', self::anything(), self::callback(static fn(array $options): bool => in_array($options['ex'] ?? 0, [59, 60], true)))
+            ->willReturnSelf();
+        $redis->method('zAdd')->willReturnSelf();
+        $redis->method('zRemRangeByScore')->willReturnSelf();
+        $redis->method('expire')->willReturnSelf();
+        $redis->method('exec')->willReturn([]);
+
+        (new RedisOpaqueTokenStorage($redis))->store('h1', self::identity(), new \DateTimeImmutable('+60 seconds'));
+    }
+
+    private static function storage(\Redis $redis): RedisOpaqueTokenStorage
+    {
+        return new RedisOpaqueTokenStorage($redis, 'app:', new FrozenClock(self::NOW));
+    }
+
+    private static function identity(): Identity
+    {
+        return new Identity('u-1', AuthenticationScheme::Password, ['admin'], [], ['tid' => 't-1']);
+    }
+}
