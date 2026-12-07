@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Security;
+
+use KaririCode\Authenticator\Enum\HashAlgorithm;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Security\Argon2idHasher;
+use KaririCode\Authenticator\Security\BcryptHasher;
+use KaririCode\Authenticator\ValueObject\HashedPassword;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class HasherTest extends TestCase
+{
+    // ── Argon2idHasher ───────────────────────────────────────────────────
+
+    public function testArgon2idHashesAndVerifies(): void
+    {
+        $hasher = new Argon2idHasher(memoryCost: 15360, timeCost: 2, threads: 1);
+        $hash = $hasher->hash('correct horse battery staple');
+
+        self::assertSame(HashAlgorithm::Argon2id, $hash->algorithm());
+        self::assertStringContainsString('m=15360,t=2,p=1', $hash->hash);
+        self::assertTrue($hasher->verify('correct horse battery staple', $hash));
+        self::assertFalse($hasher->verify('correct horse battery stapler', $hash));
+        self::assertFalse($hasher->needsRehash($hash));
+        self::assertTrue((new Argon2idHasher(memoryCost: 16384, timeCost: 2, threads: 1))->needsRehash($hash));
+    }
+
+    public function testArgon2idDefaultsAreOwaspsFirstOption(): void
+    {
+        $hash = new HashedPassword(password_hash('secret', PASSWORD_ARGON2ID, ['memory_cost' => 19456, 'time_cost' => 2, 'threads' => 1]));
+
+        self::assertFalse((new Argon2idHasher())->needsRehash($hash));
+    }
+
+    /**
+     * @return iterable<string, array{int, int, int, string}>
+     */
+    public static function argon2idOutOfBounds(): iterable
+    {
+        yield 'memory too low' => [15359, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288, 15359 given'];
+        yield 'memory too high' => [524289, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288, 524289 given'];
+        yield 'time too low' => [15360, 1, 1, 'the time cost must be between 2 and 20, 1 given'];
+        yield 'time too high' => [15360, 21, 1, 'the time cost must be between 2 and 20, 21 given'];
+        yield 'threads too low' => [15360, 2, 0, 'the threads must be between 1 and 64, 0 given'];
+        yield 'threads too high' => [15360, 2, 65, 'the threads must be between 1 and 64, 65 given'];
+    }
+
+    #[DataProvider('argon2idOutOfBounds')]
+    public function testArgon2idRefusesParametersOutOfBounds(int $memory, int $time, int $threads, string $problem): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+        $this->expectExceptionMessage('Argon2idHasher: ' . $problem);
+
+        new Argon2idHasher($memory, $time, $threads);
+    }
+
+    public function testArgon2idAcceptsTheBoundsThemselves(): void
+    {
+        $hash = new HashedPassword(password_hash('secret', PASSWORD_ARGON2ID, ['memory_cost' => 524288, 'time_cost' => 20, 'threads' => 64]));
+
+        self::assertFalse((new Argon2idHasher(524288, 20, 64))->needsRehash($hash));
+        self::assertTrue((new Argon2idHasher(15360, 2, 1))->needsRehash($hash));
+    }
+
+    // ── BcryptHasher ─────────────────────────────────────────────────────
+
+    public function testBcryptHashesAndVerifiesWithoutPrehash(): void
+    {
+        $hasher = new BcryptHasher(cost: 10);
+        $hash = $hasher->hash('correct horse battery staple');
+
+        self::assertSame(HashAlgorithm::Bcrypt, $hash->algorithm());
+        self::assertStringStartsWith('$2y$10$', $hash->hash);
+        self::assertTrue(password_verify('correct horse battery staple', $hash->hash), 'a plain password_verify() reads it');
+        self::assertTrue($hasher->verify('correct horse battery staple', $hash));
+        self::assertFalse($hasher->verify('wrong', $hash));
+        self::assertFalse($hasher->needsRehash($hash));
+        self::assertTrue((new BcryptHasher(cost: 11))->needsRehash($hash));
+    }
+
+    public function testBcryptDefaultCostIsTwelve(): void
+    {
+        $hash = new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 12]));
+
+        self::assertFalse((new BcryptHasher())->needsRehash($hash));
+    }
+
+    /**
+     * @return iterable<string, array{int, bool}>
+     */
+    public static function bcryptCosts(): iterable
+    {
+        yield 'below' => [9, false];
+        yield 'lowest' => [10, true];
+        yield 'highest' => [16, true];
+        yield 'above' => [17, false];
+    }
+
+    #[DataProvider('bcryptCosts')]
+    public function testBcryptCostIsBounded(int $cost, bool $accepted): void
+    {
+        if (!$accepted) {
+            $this->expectException(ConfigurationException::class);
+            $this->expectExceptionMessage(sprintf('BcryptHasher: the cost must be between 10 and 16, %d given', $cost));
+        }
+
+        $hasher = new BcryptHasher($cost);
+
+        self::assertTrue($hasher->needsRehash(new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]))));
+    }
+
+    // ── Moving between hashers ───────────────────────────────────────────
+
+    public function testEachHasherVerifiesTheOthersHashesAndAsksForARehash(): void
+    {
+        $argon2id = new Argon2idHasher(memoryCost: 15360, timeCost: 2, threads: 1);
+        $bcrypt = new BcryptHasher(cost: 10);
+        $fromBcrypt = $bcrypt->hash('passphrase');
+        $fromArgon2id = $argon2id->hash('passphrase');
+
+        self::assertTrue($argon2id->verify('passphrase', $fromBcrypt));
+        self::assertTrue($argon2id->needsRehash($fromBcrypt));
+        self::assertTrue($bcrypt->verify('passphrase', $fromArgon2id));
+        self::assertTrue($bcrypt->needsRehash($fromArgon2id));
+    }
+}

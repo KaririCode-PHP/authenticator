@@ -30,6 +30,7 @@ final class ArfaConformanceTest extends TestCase
         'KaririCode\Authenticator\AuthenticationPipeline::authenticate' => 2,          // → InternalError result (fail closed)
         'KaririCode\Authenticator\Validator\JwtValidator::decodeSegment' => 1,         // → null → MalformedCredential
         'KaririCode\Authenticator\Observability\ObservedAuthenticator::authenticate' => 1, // telemetry isolation, result unchanged
+        'KaririCode\Authenticator\Security\HibpBreachedPasswordChecker::fetch' => 1,  // transport failure → 8892, the password is refused (fail closed)
     ];
 
     /** @var array<string, array<Node\Stmt>>|null */

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Contract;
+
+/**
+ * Integer counters with an expiry, shared by every process that serves the
+ * application: failed logins, consumed token identifiers, used one-time
+ * codes, revocation generations.
+ *
+ * ARFA 1.3 P4 (Protocol Agnosticism): a port; Redis, a database or the
+ * in-memory store of a single process implements it.
+ *
+ * Spec v4.3.3: contract. Values are integers only, so nothing is
+ * serialized and nothing can come back unreadable.
+ *
+ * Preconditions: increment() is atomic across processes (Redis INCRBY, an
+ * UPDATE … SET n = n + ?), never a read followed by a write (CWE-367); a key
+ * expires $ttlSeconds after the last increment() or put().
+ *
+ * Thread-safety: implementations must allow concurrent calls.
+ *
+ * Side effects: writes to the backing store.
+ *
+ * Example:
+ *
+ *     $counters->increment('auth.otp.claimed.42', 1, 90) === 1; // first use of the code
+ *     $counters->get('auth.otp.claimed.42');                   // 1
+ *
+ * References: ADR-012; CWE-367 (time-of-check time-of-use).
+ *
+ * @see https://cwe.mitre.org/data/definitions/367.html
+ */
+interface CounterStore
+{
+    /** Adds $by and returns the new value; the key then expires $ttlSeconds later. */
+    public function increment(string $key, int $by, int $ttlSeconds): int;
+
+    /** The value, or 0 when the key is missing or expired. */
+    public function get(string $key): int;
+
+    /** Replaces the value; the key then expires $ttlSeconds later. */
+    public function put(string $key, int $value, int $ttlSeconds): void;
+
+    public function delete(string $key): void;
+}

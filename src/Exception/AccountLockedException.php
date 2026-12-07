@@ -28,7 +28,7 @@ namespace KaririCode\Authenticator\Exception;
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting).
  *
- * @see https://pages.nist.gov/800-63-4/sp800-63b.html
+ * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
  */
 final class AccountLockedException extends AuthenticatorException
 {

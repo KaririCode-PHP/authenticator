@@ -31,7 +31,7 @@ use KaririCode\Contract\Exception\Validation;
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2.
  *
- * @see https://pages.nist.gov/800-63-4/sp800-63b.html
+ * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
  */
 final class PasswordPolicyViolationException extends AuthenticatorException implements Validation
 {
@@ -64,7 +64,7 @@ final class PasswordPolicyViolationException extends AuthenticatorException impl
         );
     }
 
-    public static function breachCheckUnavailable(\Throwable $previous): self
+    public static function breachCheckUnavailable(?\Throwable $previous = null): self
     {
         return new self(
             'The breach check is unavailable; the password cannot be accepted now',

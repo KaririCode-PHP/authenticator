@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Security;
+
+use KaririCode\Authenticator\Contract\PasswordHasher;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\ValueObject\HashedPassword;
+
+/**
+ * Hashes passwords with bcrypt, for a PHP build without Argon2 or for hashes
+ * an existing system wrote.
+ *
+ * ARFA 1.3 P1 (Immutable State Transformation): the cost is fixed at
+ * construction; raising it makes needsRehash() true for older hashes.
+ *
+ * Spec v4.3.3: final service. The password goes to bcrypt as it is: a
+ * pre-hash would make the stored hashes unreadable to password_verify() and
+ * to {@see Argon2idHasher}, and an unpeppered one invites password shucking.
+ * Bcrypt reads at most 72 bytes; Argon2idHasher has no such limit.
+ *
+ * Preconditions: cost 10–16.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $hasher = new BcryptHasher(cost: 12);
+ *     $hasher->verify($password, new HashedPassword($legacyHash)); // any $2y$ hash
+ *
+ * References: ADR-012; OWASP Password Storage Cheat Sheet (bcrypt,
+ * pre-hashing).
+ *
+ * @see https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#bcrypt
+ */
+final readonly class BcryptHasher implements PasswordHasher
+{
+    public function __construct(private int $cost = 12)
+    {
+        if ($cost < 10 || $cost > 16) {
+            throw ConfigurationException::invalidPolicy('BcryptHasher', sprintf('the cost must be between 10 and 16, %d given', $cost));
+        }
+    }
+
+    #[\Override]
+    public function hash(#[\SensitiveParameter] string $plaintext): HashedPassword
+    {
+        return new HashedPassword(password_hash($plaintext, PASSWORD_BCRYPT, ['cost' => $this->cost]));
+    }
+
+    #[\Override]
+    public function verify(#[\SensitiveParameter] string $plaintext, HashedPassword $hashed): bool
+    {
+        return password_verify($plaintext, $hashed->hash);
+    }
+
+    #[\Override]
+    public function needsRehash(HashedPassword $hashed): bool
+    {
+        return password_needs_rehash($hashed->hash, PASSWORD_BCRYPT, ['cost' => $this->cost]);
+    }
+}

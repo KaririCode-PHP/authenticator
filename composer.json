@@ -29,17 +29,22 @@
     },
     "require-dev": {
         "nyholm/psr7": "^1.8.2",
+        "psr/http-client": "^1.0",
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
-        "psr/http-server-middleware": "^1.0"
+        "psr/http-server-middleware": "^1.0",
+        "psr/simple-cache": "^3.0"
     },
     "suggest": {
         "psr/http-server-middleware": "Required by Integration\\HttpAuthenticationMiddleware (PSR-15)",
         "psr/http-factory": "Required by Integration\\HttpAuthenticationMiddleware (PSR-17 response factory)",
         "kariricode/http": "PSR-7/17 implementation and ClientCertificateMiddleware (mTLS request attribute)",
         "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor",
-        "kariricode/websocket": "Handshake headers for Extractor\\HandshakeCredentialExtractor"
+        "kariricode/websocket": "Handshake headers for Extractor\\HandshakeCredentialExtractor",
+        "psr/http-client": "PSR-18 client for Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
+        "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Security\\HibpBreachedPasswordChecker",
+        "ext-redis": "Required by Bridge\\RedisCounterStore"
     },
     "autoload": {
         "psr-4": {

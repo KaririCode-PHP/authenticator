@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\ValueObject;
+
+use KaririCode\Authenticator\Exception\ConfigurationException;
+
+/**
+ * How many failed logins lock an account and for how long.
+ *
+ * ARFA 1.3 P1 (Immutable State Transformation): validated at construction;
+ * the lock length is a pure function of the failure count.
+ *
+ * Spec v4.3.3: Value Object (`final readonly`). From the threshold on, each
+ * failure locks for base^(failures − threshold) seconds, capped; failures
+ * are forgotten after a window without new ones.
+ *
+ * Preconditions: threshold >= 1, base >= 2, cap >= 60 s, window >= 60 s.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $policy = new LockoutPolicy(threshold: 5);
+ *     $policy->lockSeconds(4); // 0
+ *     $policy->lockSeconds(7); // 4
+ *
+ * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting).
+ *
+ * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
+ */
+final readonly class LockoutPolicy
+{
+    public function __construct(
+        public int $threshold = 5,
+        public int $base = 2,
+        public int $maxLockSeconds = 3600,
+        public int $windowSeconds = 86400,
+    ) {
+        self::atLeast('threshold', $threshold, 1);
+        self::atLeast('base', $base, 2);
+        self::atLeast('maximum lock (s)', $maxLockSeconds, 60);
+        self::atLeast('window (s)', $windowSeconds, 60);
+    }
+
+    /** Seconds of lock after $failures consecutive failures; 0 below the threshold. */
+    public function lockSeconds(int $failures): int
+    {
+        if ($failures < $this->threshold) {
+            return 0;
+        }
+
+        $seconds = 1;
+        for ($step = $this->threshold; $step < $failures && $seconds < $this->maxLockSeconds; ++$step) {
+            $seconds *= $this->base;
+        }
+
+        return min($seconds, $this->maxLockSeconds);
+    }
+
+    private static function atLeast(string $parameter, int $value, int $minimum): void
+    {
+        if ($value < $minimum) {
+            throw ConfigurationException::invalidPolicy(
+                'LockoutPolicy',
+                sprintf('the %s must be at least %d, %d given', $parameter, $minimum, $value),
+            );
+        }
+    }
+}

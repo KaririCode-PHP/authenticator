@@ -23,9 +23,9 @@ namespace KaririCode\Authenticator\Enum;
  *
  *     MfaMethod::Sms->isOutOfBand(); // true: the code travels through another channel
  *
- * References: ADR-012; NIST SP 800-63B-4 §3.1.3 (out-of-band devices).
+ * References: ADR-012; NIST SP 800-63B-4 §3 (authenticator types).
  *
- * @see https://pages.nist.gov/800-63-4/sp800-63b.html
+ * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
  */
 enum MfaMethod
 {
