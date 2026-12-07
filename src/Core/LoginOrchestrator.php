@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Core;
+
+use KaririCode\Authenticator\Contract\Login;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\Event\EventSink;
+use KaririCode\Authenticator\Event\LoginFailed;
+use KaririCode\Authenticator\Event\LoginSucceeded;
+use KaririCode\Authenticator\Event\SecondFactorRequested;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Result\LoginResult;
+use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+use KaririCode\Authenticator\ValueObject\Credentials;
+
+/**
+ * The login flow: throttling, the provider for the credentials, the second
+ * factor and the audit events.
+ *
+ * ARFA 1.3 P2 (Explicit Dependency): the providers, the guard, the second
+ * step and the event sink are injected; without a second step every login
+ * ends at the first factor, and without a sink nothing is emitted.
+ *
+ * Spec v4.3.3: final service implementing {@see Login}. The principal is
+ * trimmed and lower-cased before any limiter key, lockout or lookup, so
+ * `Ana@Example.com ` and `ana@example.com` share one account and one
+ * budget. Only LoginStatus::Failed charges the guard: a refusal or an
+ * unavailable provider is not the guesser's attempt. A provider that throws
+ * yields LoginStatus::ProviderUnavailable with the cause attached, and an
+ * unknown provider key yields the same with ConfigurationException 8880.
+ * Every answer emits one event: LoginSucceeded, SecondFactorRequested or
+ * LoginFailed.
+ *
+ * Preconditions: providers compare principals in lower case.
+ *
+ * Thread-safety: immutable; the collaborators carry the concurrency.
+ *
+ * Side effects: limiter and lockout writes, challenges, events.
+ *
+ * Example:
+ *
+ *     $login = new LoginOrchestrator(
+ *         new ProviderRegistry(new PasswordProvider($users, $hasher)),
+ *         new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters)),
+ *         new SecondFactor(new MfaProviders($totp, $backupCodes), new MfaChallenges($challengeStorage), new AccountLockout($counters)),
+ *         new EventSink((new PsrAuditLogger($logger))(...)),
+ *     );
+ *
+ * References: ADR-012; OWASP Authentication Cheat Sheet; NIST SP 800-63B-4
+ * §3.2.2 (rate limiting).
+ *
+ * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ */
+final readonly class LoginOrchestrator implements Login
+{
+    public function __construct(
+        private ProviderRegistry $providers,
+        private LoginGuard $guard,
+        private ?SecondFactor $secondFactor = null,
+        private ?EventSink $events = null,
+    ) {}
+
+    #[\Override]
+    public function login(Credentials $credentials, AuthenticationContext $context, #[\SensitiveParameter] ?string $deviceToken = null): LoginResult
+    {
+        $principal = mb_strtolower(trim($credentials->principal));
+        $refusal = $principal === ''
+            ? LoginResult::failed(LoginFailedException::invalidCredentials())
+            : $this->guard->refusal($principal, $context->ipAddress);
+        if ($refusal !== null) {
+            return $this->report($refusal, $principal, $credentials->provider, $context);
+        }
+
+        $result = $this->verify(new Credentials($principal, $credentials->secret, $credentials->provider, $credentials->metadata));
+        if ($result->identity === null) {
+            $answer = $result->status === LoginStatus::Failed ? $this->guard->failed($principal, $context->ipAddress, $result) : $result;
+
+            return $this->report($answer, $principal, $credentials->provider, $context);
+        }
+
+        $this->guard->succeeded($principal);
+
+        return $this->afterFirstFactor($result, $credentials->provider, $context, $deviceToken);
+    }
+
+    #[\Override]
+    public function completeMfa(#[\SensitiveParameter] string $challengeToken, MfaMethod $method, #[\SensitiveParameter] string $code, AuthenticationContext $context): LoginResult
+    {
+        $provider = 'mfa:' . strtolower($method->name);
+        if ($this->secondFactor === null) {
+            return $this->report(LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($provider)), '', $provider, $context);
+        }
+
+        $subject = $this->secondFactor->subject($challengeToken) ?? '';
+
+        return $this->report($this->secondFactor->complete($challengeToken, $method, $code), $subject, $provider, $context);
+    }
+
+    #[\Override]
+    public function afterFirstFactor(LoginResult $firstFactor, string $provider, AuthenticationContext $context, #[\SensitiveParameter] ?string $deviceToken = null): LoginResult
+    {
+        $identity = $firstFactor->identity;
+        if ($identity === null) {
+            return $this->report($firstFactor, '', $provider, $context);
+        }
+
+        return $this->report($this->secondFactor?->begin($identity, $deviceToken) ?? $firstFactor, $identity->subject, $provider, $context);
+    }
+
+    private function verify(Credentials $credentials): LoginResult
+    {
+        $provider = $this->providers->find($credentials->provider);
+        if ($provider === null) {
+            return LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($credentials->provider));
+        }
+
+        try {
+            return $provider->login($credentials);
+        } catch (\Throwable $failure) {
+            return LoginResult::providerUnavailable(LoginFailedException::providerFailed($credentials->provider, $failure));
+        }
+    }
+
+    private function report(LoginResult $result, string $account, string $provider, AuthenticationContext $context): LoginResult
+    {
+        $identity = $result->identity;
+        $this->events?->emit(match (true) {
+            $identity !== null => new LoginSucceeded($identity, $result->level, $provider, $context),
+            $result->status === LoginStatus::MfaRequired => new SecondFactorRequested($account, $provider, $context),
+            default => new LoginFailed($account, $provider, $result, $context),
+        });
+
+        return $result;
+    }
+}

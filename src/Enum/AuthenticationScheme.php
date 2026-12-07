@@ -52,7 +52,11 @@ enum AuthenticationScheme: string
     /** mTLS client certificate; the Subject DN becomes the identity. */
     case ClientCert = 'ClientCert';
 
+    /** A login with a password this application checks itself. */
     case Password = 'Password';
+
+    /** A login an external identity provider vouches for (OAuth 2.0, OpenID Connect). */
+    case Federated = 'Federated';
 
     /**
      * Authorization header prefix for the schemes carried in that header;
@@ -63,7 +67,7 @@ enum AuthenticationScheme: string
         return match ($this) {
             self::Bearer => 'Bearer ',
             self::Basic => 'Basic ',
-            self::ApiKey, self::ClientCert, self::Password => null,
+            self::ApiKey, self::ClientCert, self::Password, self::Federated => null,
         };
     }
 

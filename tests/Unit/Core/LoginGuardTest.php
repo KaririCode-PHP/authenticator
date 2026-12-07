@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Core;
+
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Core\LoginGuard;
+use KaririCode\Authenticator\Core\ProviderRegistry;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use KaririCode\Authenticator\Result\LoginResult;
+use KaririCode\Authenticator\Security\AccountLockout;
+use KaririCode\Authenticator\Security\CredentialStuffingDetector;
+use KaririCode\Authenticator\Tests\Fixtures\FixedLoginProvider;
+use KaririCode\Authenticator\Tests\Fixtures\InMemoryRateLimiter;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\TestCase;
+
+final class LoginGuardTest extends TestCase
+{
+    private const string IP = '203.0.113.7';
+
+    private InMemoryRateLimiter $addresses;
+
+    private InMemoryRateLimiter $principals;
+
+    private AccountLockout $lockout;
+
+    protected function setUp(): void
+    {
+        $clock = new SteppingClock(1_800_000_000);
+        $this->addresses = new InMemoryRateLimiter(10);
+        $this->principals = new InMemoryRateLimiter(10);
+        $this->lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 3), $clock);
+    }
+
+    public function testFreshAttemptGoesThrough(): void
+    {
+        self::assertNull($this->guard()->refusal('ana@example.com', self::IP));
+    }
+
+    public function testExhaustedAddressRefusesFirst(): void
+    {
+        $guard = new LoginGuard(new InMemoryRateLimiter(0), $this->principals, $this->lockout);
+
+        self::assertRateLimited($guard->refusal('ana@example.com', self::IP));
+        self::assertNull($guard->refusal('ana@example.com', ''), 'no address, no address check');
+    }
+
+    public function testExhaustedPrincipalRefuses(): void
+    {
+        self::assertRateLimited((new LoginGuard($this->addresses, new InMemoryRateLimiter(0), $this->lockout))->refusal('ana@example.com', self::IP));
+    }
+
+    public function testSuspectedStuffingRefuses(): void
+    {
+        $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));
+        $guard = new LoginGuard($this->addresses, $this->principals, $this->lockout, $detector);
+
+        $guard->failed('ana@example.com', self::IP, self::failure());
+
+        self::assertRateLimited($guard->refusal('bob@example.com', self::IP));
+        self::assertNull($guard->refusal('bob@example.com', '198.51.100.1'));
+    }
+
+    public function testLockedAccountIsRefusedUntilTheLockEnds(): void
+    {
+        $guard = $this->guard();
+        $guard->failed('ana@example.com', self::IP, self::failure());
+        $guard->failed('ana@example.com', self::IP, self::failure());
+        $locked = $guard->failed('ana@example.com', self::IP, self::failure());
+
+        self::assertSame(LoginStatus::AccountLocked, $locked->status);
+        $refusal = $guard->refusal('ana@example.com', self::IP);
+        self::assertNotNull($refusal);
+        self::assertSame(LoginStatus::AccountLocked, $refusal->status);
+        self::assertInstanceOf(AccountLockedException::class, $refusal->failure);
+        self::assertSame(AccountLockedException::TEMPORARILY, $refusal->failure->getCode());
+        self::assertEquals($this->lockout->lockedUntil('ana@example.com'), $refusal->failure->lockedUntil);
+    }
+
+    public function testFailureChargesTheAddressAndThePrincipalByDigest(): void
+    {
+        $failure = self::failure();
+
+        self::assertSame($failure, $this->guard()->failed('ana@example.com', self::IP, $failure));
+        self::assertSame(['auth.login.address.' . hash('sha256', self::IP) => 1], $this->addresses->used);
+        self::assertSame(['auth.login.principal.' . hash('sha256', 'ana@example.com') => 1], $this->principals->used);
+    }
+
+    public function testFailureWithoutAnAddressChargesThePrincipalOnly(): void
+    {
+        $pairs = new InMemoryRateLimiter(5);
+        $guard = new LoginGuard($this->addresses, $this->principals, $this->lockout, new CredentialStuffingDetector($pairs, new InMemoryRateLimiter(5)));
+
+        $guard->failed('ana@example.com', '', self::failure());
+
+        self::assertSame([], $this->addresses->used);
+        self::assertSame([], $pairs->used);
+        self::assertCount(1, $this->principals->used);
+    }
+
+    public function testSuccessClearsThePrincipalButNotTheAddress(): void
+    {
+        $guard = $this->guard();
+        $guard->failed('ana@example.com', self::IP, self::failure());
+        $guard->failed('ana@example.com', self::IP, self::failure());
+
+        $guard->succeeded('ana@example.com');
+        $guard->failed('ana@example.com', self::IP, self::failure());
+
+        self::assertSame(1, $this->principals->used['auth.login.principal.' . hash('sha256', 'ana@example.com')]);
+        self::assertSame(3, $this->addresses->used['auth.login.address.' . hash('sha256', self::IP)]);
+        self::assertNull($this->lockout->lockedUntil('ana@example.com'), 'the success reset the lockout count');
+    }
+
+    public function testRegistryFindsProvidersByKeyAndRefusesDuplicates(): void
+    {
+        $password = new FixedLoginProvider('password', self::failure());
+        $registry = new ProviderRegistry($password, new FixedLoginProvider('ldap', self::failure()));
+
+        self::assertSame($password, $registry->find('password'));
+        self::assertNull($registry->find('radius'));
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
+        $this->expectExceptionMessage('ProviderRegistry: two providers serve the key "password"');
+
+        new ProviderRegistry($password, new FixedLoginProvider('password', self::failure()));
+    }
+
+    private function guard(): LoginGuard
+    {
+        return new LoginGuard($this->addresses, $this->principals, $this->lockout);
+    }
+
+    private static function assertRateLimited(?LoginResult $result): void
+    {
+        self::assertNotNull($result);
+        self::assertSame(LoginStatus::RateLimited, $result->status);
+        self::assertInstanceOf(RateLimitExceededException::class, $result->failure);
+        self::assertSame(RateLimitExceededException::LOGIN, $result->failure->getCode());
+        self::assertSame(60, $result->failure->retryAfterSeconds);
+    }
+
+    private static function failure(): LoginResult
+    {
+        return LoginResult::failed(LoginFailedException::invalidCredentials());
+    }
+}

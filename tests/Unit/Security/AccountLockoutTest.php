@@ -198,6 +198,20 @@ final class AccountLockoutTest extends TestCase
         self::assertFalse($detector->isSuspicious(''));
     }
 
+    public function testVerdictIsARateLimitDecision(): void
+    {
+        $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));
+
+        self::assertNull($detector->decision(''));
+        self::assertTrue($detector->decision('203.0.113.9')?->allowed);
+
+        $detector->recordAttempt('203.0.113.9', 'ana');
+        $verdict = $detector->decision('203.0.113.9');
+        self::assertNotNull($verdict);
+        self::assertFalse($verdict->allowed);
+        self::assertSame(60, $verdict->retryAfter);
+    }
+
     public function testRateLimiterKeysHoldNoAddressOrPrincipal(): void
     {
         $pairs = new InMemoryRateLimiter(1);

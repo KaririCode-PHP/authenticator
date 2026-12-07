@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Core;
+
+use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
+use KaririCode\Authenticator\Bridge\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Core\SecondFactor;
+use KaririCode\Authenticator\Enum\AuthenticationLevel;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\MfaFailedException;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Mfa\MfaChallenges;
+use KaririCode\Authenticator\Mfa\MfaProviders;
+use KaririCode\Authenticator\Result\LoginResult;
+use KaririCode\Authenticator\Security\AccountLockout;
+use KaririCode\Authenticator\Session\TrustedDevices;
+use KaririCode\Authenticator\Tests\Fixtures\FakeMfaProvider;
+use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\TestCase;
+
+final class SecondFactorTest extends TestCase
+{
+    private SteppingClock $clock;
+
+    private FakeMfaProvider $totp;
+
+    private MfaChallenges $challenges;
+
+    private AccountLockout $failures;
+
+    private TrustedDevices $devices;
+
+    private SecondFactor $secondFactor;
+
+    protected function setUp(): void
+    {
+        $this->clock = new SteppingClock(1_800_000_000);
+        $this->totp = new FakeMfaProvider(MfaMethod::Totp, ['u-1']);
+        $this->challenges = new MfaChallenges(new InMemoryOpaqueTokenStorage($this->clock), clock: $this->clock);
+        $this->failures = new AccountLockout(new InMemoryCounterStore($this->clock), new LockoutPolicy(threshold: 3), $this->clock);
+        $this->devices = new TrustedDevices(new InMemoryOpaqueTokenStorage($this->clock), clock: $this->clock);
+        $this->secondFactor = new SecondFactor(new MfaProviders($this->totp, new FakeMfaProvider(MfaMethod::Sms)), $this->challenges, $this->failures, $this->devices);
+    }
+
+    public function testSubjectWithoutASecondFactorPassesAtPasswordLevel(): void
+    {
+        $result = $this->secondFactor->begin(self::identity('u-2'));
+
+        self::assertSame(LoginStatus::Succeeded, $result->status);
+        self::assertSame(AuthenticationLevel::Password, $result->level);
+        self::assertEquals(self::identity('u-2'), $result->identity);
+    }
+
+    public function testEnrolledSubjectGetsAChallenge(): void
+    {
+        $result = $this->secondFactor->begin(self::identity('u-1'));
+
+        self::assertSame(LoginStatus::MfaRequired, $result->status);
+        self::assertNull($result->identity);
+        self::assertSame('u-1', $this->secondFactor->subject($result->challengeToken ?? ''));
+        self::assertSame([MfaMethod::Totp], $this->secondFactor->methods($result->challengeToken ?? ''));
+    }
+
+    public function testTrustedDeviceSkipsThePromptButNotTheLevel(): void
+    {
+        $device = $this->devices->trust(self::identity('u-1'))->value;
+        $theirs = $this->devices->trust(self::identity('u-9'))->value;
+
+        $trusted = $this->secondFactor->begin(self::identity('u-1'), $device);
+
+        self::assertSame(LoginStatus::Succeeded, $trusted->status);
+        self::assertSame(AuthenticationLevel::Password, $trusted->level);
+        self::assertSame(LoginStatus::MfaRequired, $this->secondFactor->begin(self::identity('u-1'), $theirs)->status);
+        self::assertSame(LoginStatus::MfaRequired, $this->secondFactor->begin(self::identity('u-1'))->status);
+        $withoutDevices = new SecondFactor(new MfaProviders($this->totp), $this->challenges, $this->failures);
+        self::assertSame(LoginStatus::MfaRequired, $withoutDevices->begin(self::identity('u-1'), $device)->status);
+    }
+
+    public function testRightCodeFinishesTheLoginAtMfaLevelOnce(): void
+    {
+        $token = $this->challenge();
+
+        $result = $this->secondFactor->complete($token, MfaMethod::Totp, '123456');
+
+        self::assertSame(LoginStatus::Succeeded, $result->status);
+        self::assertSame(AuthenticationLevel::Mfa, $result->level);
+        self::assertEquals(self::identity('u-1'), $result->identity);
+        self::assertSame([['u-1', '123456']], $this->totp->verified);
+        self::assertContextExpired($this->secondFactor->complete($token, MfaMethod::Totp, '123456'));
+        self::assertNull($this->secondFactor->subject($token));
+    }
+
+    public function testUnknownChallengeIsRefused(): void
+    {
+        self::assertContextExpired($this->secondFactor->complete('kmc_' . str_repeat('0', 64), MfaMethod::Totp, '123456'));
+        self::assertSame([], $this->secondFactor->methods('kmc_unknown'));
+        self::assertNull($this->secondFactor->subject('kmc_unknown'));
+        self::assertSame([], $this->totp->verified);
+    }
+
+    public function testMethodMustBeOfferedAndEnrolled(): void
+    {
+        $token = $this->challenge();
+
+        self::assertNotEnrolled($this->secondFactor->complete($token, MfaMethod::Email, '123456'));
+        self::assertNotEnrolled($this->secondFactor->complete($token, MfaMethod::Sms, '123456'));
+        self::assertNotNull($this->secondFactor->subject($token), 'the challenge stays open');
+    }
+
+    public function testWrongCodesLockTheSecondFactor(): void
+    {
+        $token = $this->challenge();
+
+        self::assertWrongCode($this->secondFactor->complete($token, MfaMethod::Totp, '000000'));
+        self::assertWrongCode($this->secondFactor->complete($token, MfaMethod::Totp, '000000'));
+        $locked = $this->secondFactor->complete($token, MfaMethod::Totp, '000000');
+
+        self::assertLocked($locked);
+        self::assertLocked($this->secondFactor->complete($token, MfaMethod::Totp, '123456'));
+        self::assertLocked($this->secondFactor->begin(self::identity('u-1')));
+        self::assertNotNull($this->failures->lockedUntil('mfa:u-1'));
+        self::assertNull($this->failures->lockedUntil('u-1'), 'apart from the password lockout');
+    }
+
+    public function testRightCodeClearsEarlierWrongOnes(): void
+    {
+        $first = $this->challenge();
+        $this->secondFactor->complete($first, MfaMethod::Totp, '000000');
+        $this->secondFactor->complete($first, MfaMethod::Totp, '000000');
+        $this->secondFactor->complete($first, MfaMethod::Totp, '123456');
+
+        $second = $this->challenge();
+        self::assertWrongCode($this->secondFactor->complete($second, MfaMethod::Totp, '000000'));
+        self::assertWrongCode($this->secondFactor->complete($second, MfaMethod::Totp, '000000'));
+    }
+
+    public function testChallengeFinishedConcurrentlyIsRefused(): void
+    {
+        $token = '';
+        $racing = new FakeMfaProvider(MfaMethod::Totp, ['u-1'], onVerify: function () use (&$token): void {
+            $this->challenges->redeem($token);
+        });
+        $secondFactor = new SecondFactor(new MfaProviders($racing), $this->challenges, $this->failures);
+        $token = $secondFactor->begin(self::identity('u-1'))->challengeToken ?? '';
+
+        self::assertContextExpired($secondFactor->complete($token, MfaMethod::Totp, '123456'));
+    }
+
+    public function testChallengeAsksAnEnrolledMethodToDeliverACode(): void
+    {
+        $token = $this->challenge();
+
+        self::assertTrue($this->secondFactor->challenge($token, MfaMethod::Totp));
+        self::assertSame(['u-1'], $this->totp->challenged);
+        self::assertFalse($this->secondFactor->challenge($token, MfaMethod::Sms));
+        self::assertFalse($this->secondFactor->challenge($token, MfaMethod::Email));
+        self::assertFalse($this->secondFactor->challenge('kmc_unknown', MfaMethod::Totp));
+        self::assertSame(['u-1'], $this->totp->challenged);
+    }
+
+    private function challenge(): string
+    {
+        $token = $this->secondFactor->begin(self::identity('u-1'))->challengeToken;
+        self::assertNotNull($token);
+
+        return $token;
+    }
+
+    private static function identity(string $subject): Identity
+    {
+        return new Identity($subject, AuthenticationScheme::Password, ['admin'], [], ['auth_time' => 1_800_000_000]);
+    }
+
+    private static function assertContextExpired(LoginResult $result): void
+    {
+        self::assertSame(LoginStatus::Failed, $result->status);
+        self::assertInstanceOf(LoginFailedException::class, $result->failure);
+        self::assertSame(LoginFailedException::CONTEXT_EXPIRED, $result->failure->getCode());
+    }
+
+    private static function assertNotEnrolled(LoginResult $result): void
+    {
+        self::assertSame(LoginStatus::Failed, $result->status);
+        self::assertSame(MfaFailedException::NOT_ENROLLED, $result->failure?->getCode());
+    }
+
+    private static function assertWrongCode(LoginResult $result): void
+    {
+        self::assertSame(LoginStatus::Failed, $result->status);
+        self::assertInstanceOf(MfaFailedException::class, $result->failure);
+        self::assertSame(MfaFailedException::INVALID_CODE, $result->failure->getCode());
+    }
+
+    private static function assertLocked(LoginResult $result): void
+    {
+        self::assertSame(LoginStatus::AccountLocked, $result->status);
+        self::assertInstanceOf(AccountLockedException::class, $result->failure);
+        self::assertNotNull($result->failure->lockedUntil);
+    }
+}

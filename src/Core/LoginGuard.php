@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Core;
+
+use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use KaririCode\Authenticator\Result\LoginResult;
+use KaririCode\Authenticator\Security\CredentialStuffingDetector;
+use KaririCode\Contract\Resilience\RateLimitDecision;
+use KaririCode\Contract\Resilience\RateLimiter;
+
+/**
+ * Throttles password guessing before any credential is checked: per
+ * address, per principal, against credential stuffing, and with account
+ * lockout.
+ *
+ * ARFA 1.3 P2 (Explicit Dependency): the limiters, the lockout policy and the
+ * stuffing detector are injected; their limits are the application's.
+ *
+ * Spec v4.3.3: final service. refusal() only reads the limiters; failed()
+ * charges them and answers with the lock a failure starts. A success resets
+ * the principal's limiter and lockout but never the address limiter: one
+ * known password would otherwise clear the way for guessing every other
+ * account from the same address. Limiter keys carry SHA-256 digests, so no
+ * principal appears in the counter store.
+ *
+ * Preconditions: principals arrive normalized; an empty address skips the
+ * address checks.
+ *
+ * Thread-safety: immutable; the limiters and the policy carry the
+ * concurrency.
+ *
+ * Side effects: limiter, lockout and detector writes.
+ *
+ * Example:
+ *
+ *     $guard = new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters));
+ *     $guard->refusal('ana@example.com', '203.0.113.7'); // null, or a RateLimited/AccountLocked result
+ *
+ * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting); OWASP
+ * Authentication Cheat Sheet (protect against automated attacks).
+ *
+ * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
+ */
+final readonly class LoginGuard
+{
+    public function __construct(
+        private RateLimiter $addresses,
+        private RateLimiter $principals,
+        private AccountLockoutPolicy $lockout,
+        private ?CredentialStuffingDetector $stuffing = null,
+    ) {}
+
+    /** The answer that refuses an attempt before any credential is checked; null lets it through. */
+    public function refusal(string $principal, string $ipAddress): ?LoginResult
+    {
+        foreach ($this->decisions($principal, $ipAddress) as $decision) {
+            if (!$decision->allowed) {
+                return LoginResult::rateLimited(RateLimitExceededException::login($decision->retryAfter));
+            }
+        }
+
+        $lockedUntil = $this->lockout->lockedUntil($principal);
+
+        return $lockedUntil === null ? null : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+    }
+
+    /** Charges a failed attempt; the answer is the lock it started, or the failure as given. */
+    public function failed(string $principal, string $ipAddress, LoginResult $failure): LoginResult
+    {
+        if ($ipAddress !== '') {
+            $this->addresses->attempt(self::key('address', $ipAddress));
+            $this->stuffing?->recordAttempt($ipAddress, $principal);
+        }
+
+        $this->principals->attempt(self::key('principal', $principal));
+        $lockedUntil = $this->lockout->recordFailure($principal);
+
+        return $lockedUntil === null ? $failure : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+    }
+
+    public function succeeded(string $principal): void
+    {
+        $this->principals->reset(self::key('principal', $principal));
+        $this->lockout->reset($principal);
+    }
+
+    /**
+     * @return \Generator<int, RateLimitDecision>
+     */
+    private function decisions(string $principal, string $ipAddress): \Generator
+    {
+        if ($ipAddress !== '') {
+            yield $this->addresses->peek(self::key('address', $ipAddress));
+        }
+
+        yield $this->principals->peek(self::key('principal', $principal));
+
+        $stuffing = $this->stuffing?->decision($ipAddress);
+        if ($stuffing !== null) {
+            yield $stuffing;
+        }
+    }
+
+    private static function key(string $kind, string $value): string
+    {
+        return 'auth.login.' . $kind . '.' . hash('sha256', $value);
+    }
+}

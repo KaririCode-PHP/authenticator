@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Security;
 
+use KaririCode\Contract\Resilience\RateLimitDecision;
 use KaririCode\Contract\Resilience\RateLimiter;
 
 /**
@@ -51,7 +52,13 @@ final readonly class CredentialStuffingDetector
 
     public function isSuspicious(string $ipAddress): bool
     {
-        return $ipAddress !== '' && !$this->distinctPrincipals->peek(self::addressKey($ipAddress))->allowed;
+        return $this->decision($ipAddress)?->allowed === false;
+    }
+
+    /** The verdict on the address as a rate limit, refused once it reached too many principals; null without an address. */
+    public function decision(string $ipAddress): ?RateLimitDecision
+    {
+        return $ipAddress === '' ? null : $this->distinctPrincipals->peek(self::addressKey($ipAddress));
     }
 
     public function reset(string $ipAddress): void

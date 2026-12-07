@@ -92,4 +92,11 @@ final class LoginEnumTest extends TestCase
         self::assertNull(AuthenticationScheme::Password->credentialsFrom('Password secret'));
         self::assertSame('Password', AuthenticationScheme::Password->value);
     }
+
+    public function testFederatedSchemeHasNoAuthorizationPrefix(): void
+    {
+        self::assertNull(AuthenticationScheme::Federated->authorizationPrefix());
+        self::assertNull(AuthenticationScheme::Federated->credentialsFrom('Federated token'));
+        self::assertSame('Federated', AuthenticationScheme::Federated->value);
+    }
 }

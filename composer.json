@@ -34,6 +34,7 @@
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
         "psr/http-server-middleware": "^1.0",
+        "psr/log": "^3.0",
         "psr/simple-cache": "^3.0"
     },
     "suggest": {
@@ -45,7 +46,8 @@
         "psr/http-client": "PSR-18 client for Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
         "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Security\\HibpBreachedPasswordChecker",
         "ext-redis": "Required by Bridge\\RedisCounterStore and Bridge\\RedisOpaqueTokenStorage",
-        "ext-pdo": "Required by Bridge\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)"
+        "ext-pdo": "Required by Bridge\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
+        "psr/log": "PSR-3 logger for Bridge\\PsrAuditLogger, the audit trail of logins"
     },
     "autoload": {
         "psr-4": {
