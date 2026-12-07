@@ -2,8 +2,10 @@
 
 ## Version
 
-5.0.0 — 2026-12-07 (supersedes 4.2.0 of 2026-10-01, never tagged, and the
-4.1 login code base; ADR-012)
+5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
+and the TOTP drift option (ADR-012, amendment). 5.0.0, of the same day,
+superseded 4.2.0 of 2026-10-01, never tagged, and the 4.1 login code base
+(ADR-012).
 
 ## Abstract
 
@@ -307,8 +309,9 @@ failures travel inside `LoginResult` and are not thrown.
 
 ## 10. Quality Gates
 
-Measured for 5.0.0; see `docs/quality/QD-V433-COMPLIANCE.md` for the run,
-the commands and the numbers.
+Measured for 5.0.0 and again for 5.1.0; see
+`docs/quality/QD-V433-COMPLIANCE.md` for the runs, the commands and the
+numbers.
 
 ## 11. Known Limitations
 

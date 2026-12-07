@@ -1,4 +1,4 @@
-# QD-V433 Compliance — kariricode/authenticator 5.0.0
+# QD-V433 Compliance — kariricode/authenticator 5.0.0 and 5.1.0
 
 - **Status: PASS**
 - **Date:** 2026-12-07
@@ -63,7 +63,7 @@ Nothing blocks PASS. Open, not blocking:
 | 5 | Redis bridges | `RedisCounterStore` and `RedisOpaqueTokenStorage` are tested against a mocked `\Redis`; no live Redis ran in this measurement |
 | 6 | PER-CS 3.1 | php-cs-fixer ships rule sets up to PER-CS 3.0 |
 
-## 4. After 5.0.0 (unreleased)
+## 4. 5.1.0
 
 Writing the requirement-level ASVS 5.0 map ([SECURITY.md](../../SECURITY.md))
 found three gaps, closed in `dfa88bc` (ADR-012, amendment): the mix-up check
@@ -84,6 +84,7 @@ dependencies, at `dfa88bc`.
 | Coverage | lines 99.24 % (1,566/1,578), methods 97.69 % (465/476) |
 | Security | secret scan clean |
 
-The behaviour change for applications with two or more social providers
-(`complete()` needs the callback's provider) is a security fix; the version
-of the next tag is the maintainer's call (CHANGELOG, Unreleased).
+5.1.0 is a minor version: `complete()` and `TotpVerifier` take new optional
+arguments. The one behaviour change, `complete()` needing the callback's
+provider when two or more social providers are registered, closes a
+security gap (CHANGELOG).

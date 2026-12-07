@@ -5,8 +5,12 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-07
+
 Writing the requirement-level ASVS 5.0 map in `SECURITY.md` found three gaps
-in 5.0.0 (ADR-012, amendment).
+in 5.0.0 (ADR-012, amendment). A minor version: `complete()` and
+`TotpVerifier` take new optional arguments; the one behaviour change, for
+applications with two or more social providers, closes a security gap.
 
 ### Security
 

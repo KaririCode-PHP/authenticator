@@ -599,7 +599,7 @@ composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
-with the configs committed at the root (ADR-011). Results for 5.0.0 are in
+with the configs committed at the root (ADR-011). Results for 5.0.0 and 5.1.0 are in
 [docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## 10. Contributing
