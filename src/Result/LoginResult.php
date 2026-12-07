@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Result;
+
+use KaririCode\Authenticator\Enum\AuthenticationLevel;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\AuthenticatorException;
+use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use KaririCode\Authenticator\Identity\Identity;
+
+/**
+ * What a login attempt produced: an identity, a pending second factor or a
+ * typed failure.
+ *
+ * ARFA 1.3 P1 (Immutable State Transformation): built through its named
+ * constructors only, so a success always has an identity and a failure
+ * always has a reason.
+ *
+ * Spec v4.3.3: Value Object (`final readonly`); the login layer's result,
+ * beside the per-request {@see AuthenticationResult} (ADR-010 rule 2
+ * renamed it from the login layer's AuthenticationResult). Expected
+ * outcomes are results, not exceptions (Spec v4.3.3 §8).
+ *
+ * Preconditions: identity is set exactly when the status is Succeeded;
+ * failure is set for Failed, AccountLocked, RateLimited and
+ * ProviderUnavailable; the challenge token only for MfaRequired.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $result = $login->authenticate($credentials, $context);
+ *     if ($result->satisfies(AuthenticationLevel::Password)) {
+ *         $sessions->start($result->identity);
+ *     }
+ *
+ * References: ADR-010 rule 2, ADR-012; Spec v4.3.3 §8.
+ *
+ * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ */
+final readonly class LoginResult
+{
+    private function __construct(
+        public LoginStatus $status,
+        public ?Identity $identity,
+        public ?AuthenticatorException $failure,
+        public AuthenticationLevel $level,
+        #[\SensitiveParameter]
+        public ?string $challengeToken,
+    ) {}
+
+    public static function succeeded(Identity $identity, AuthenticationLevel $level = AuthenticationLevel::Password): self
+    {
+        return new self(LoginStatus::Succeeded, $identity, null, $level, null);
+    }
+
+    public static function mfaRequired(#[\SensitiveParameter] string $challengeToken): self
+    {
+        return new self(LoginStatus::MfaRequired, null, null, AuthenticationLevel::Anonymous, $challengeToken);
+    }
+
+    public static function failed(AuthenticatorException $failure): self
+    {
+        return new self(LoginStatus::Failed, null, $failure, AuthenticationLevel::Anonymous, null);
+    }
+
+    public static function accountLocked(AccountLockedException $failure): self
+    {
+        return new self(LoginStatus::AccountLocked, null, $failure, AuthenticationLevel::Anonymous, null);
+    }
+
+    public static function rateLimited(RateLimitExceededException $failure): self
+    {
+        return new self(LoginStatus::RateLimited, null, $failure, AuthenticationLevel::Anonymous, null);
+    }
+
+    public static function providerUnavailable(AuthenticatorException $failure): self
+    {
+        return new self(LoginStatus::ProviderUnavailable, null, $failure, AuthenticationLevel::Anonymous, null);
+    }
+
+    public function isSuccess(): bool
+    {
+        return $this->status->isSuccess();
+    }
+
+    /** Whether the login succeeded at $required or a stronger level. */
+    public function satisfies(AuthenticationLevel $required): bool
+    {
+        return $this->isSuccess() && $this->level->satisfies($required);
+    }
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'status' => $this->status->name,
+            'identity' => $this->identity,
+            'failure' => $this->failure,
+            'level' => $this->level->name,
+            'challengeToken' => $this->challengeToken === null ? null : '[REDACTED]',
+        ];
+    }
+}

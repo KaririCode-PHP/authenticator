@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Authenticator\Tests\Unit\Result;
+
+use KaririCode\Authenticator\Enum\AuthenticationLevel;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Result\LoginResult;
+use PHPUnit\Framework\TestCase;
+
+final class LoginResultTest extends TestCase
+{
+    public function testSuccessCarriesTheIdentityAndItsLevel(): void
+    {
+        $identity = new Identity('u-42', AuthenticationScheme::Password);
+        $result = LoginResult::succeeded($identity);
+
+        self::assertSame(LoginStatus::Succeeded, $result->status);
+        self::assertSame($identity, $result->identity);
+        self::assertNull($result->failure);
+        self::assertNull($result->challengeToken);
+        self::assertSame(AuthenticationLevel::Password, $result->level);
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->satisfies(AuthenticationLevel::Password));
+        self::assertFalse($result->satisfies(AuthenticationLevel::Mfa));
+        self::assertTrue(LoginResult::succeeded($identity, AuthenticationLevel::Mfa)->satisfies(AuthenticationLevel::Mfa));
+    }
+
+    public function testPendingSecondFactorCarriesOnlyTheChallenge(): void
+    {
+        $result = LoginResult::mfaRequired('challenge');
+
+        self::assertSame(LoginStatus::MfaRequired, $result->status);
+        self::assertSame('challenge', $result->challengeToken);
+        self::assertNull($result->identity);
+        self::assertNull($result->failure);
+        self::assertSame(AuthenticationLevel::Anonymous, $result->level);
+        self::assertFalse($result->isSuccess());
+        self::assertFalse($result->satisfies(AuthenticationLevel::Anonymous));
+        self::assertSame('[REDACTED]', $result->__debugInfo()['challengeToken']);
+    }
+
+    public function testFailuresCarryTheirReasonAndNoIdentity(): void
+    {
+        $lock = AccountLockedException::permanently();
+        $limit = RateLimitExceededException::login(10);
+        $failure = LoginFailedException::invalidCredentials();
+        $outage = LoginFailedException::providerFailed('password', new \LogicException('down'));
+
+        $results = [
+            [LoginResult::failed($failure), LoginStatus::Failed, $failure],
+            [LoginResult::accountLocked($lock), LoginStatus::AccountLocked, $lock],
+            [LoginResult::rateLimited($limit), LoginStatus::RateLimited, $limit],
+            [LoginResult::providerUnavailable($outage), LoginStatus::ProviderUnavailable, $outage],
+        ];
+
+        foreach ($results as [$result, $status, $reason]) {
+            self::assertSame($status, $result->status);
+            self::assertSame($reason, $result->failure);
+            self::assertNull($result->identity);
+            self::assertNull($result->challengeToken);
+            self::assertSame(AuthenticationLevel::Anonymous, $result->level);
+            self::assertFalse($result->isSuccess());
+        }
+    }
+
+    public function testDumpNamesTheStatusAndLevel(): void
+    {
+        $failure = LoginFailedException::invalidCredentials();
+        $dump = LoginResult::failed($failure)->__debugInfo();
+
+        self::assertSame('Failed', $dump['status']);
+        self::assertSame('Anonymous', $dump['level']);
+        self::assertNull($dump['challengeToken']);
+        self::assertNull($dump['identity']);
+        self::assertSame($failure, $dump['failure']);
+    }
+}

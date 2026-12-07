@@ -13,7 +13,10 @@ use KaririCode\Contract\Exception\Configuration;
  * are immutable after construction, so every configuration error surfaces
  * once, at boot, instead of as a failed login in production.
  *
- * Spec v4.3.3: final exception with semantic factories; codes 8400–8409.
+ * Spec v4.3.3: final exception with semantic factories; codes 8400–8409
+ * for the verification layer and 8880–8889 for the login layer (ADR-012):
+ * a value rejected at construction, or a login provider asked for and not
+ * registered.
  *
  * Preconditions: raised at construction only; messages never contain secret
  * material.
@@ -41,6 +44,9 @@ final class ConfigurationException extends AuthenticatorException implements Con
     public const int INVALID_API_KEY_ENTRY = 8405;
     public const int INVALID_USER_ENTRY = 8406;
     public const int INVALID_REALM = 8407;
+    public const int PROVIDER_NOT_REGISTERED = 8880;
+    public const int INVALID_POLICY = 8881;
+    public const int INVALID_VALUE = 8882;
 
     private function __construct(string $message, int $code)
     {
@@ -103,5 +109,20 @@ final class ConfigurationException extends AuthenticatorException implements Con
             sprintf('Realm "%s" must be non-empty printable text without quotes or backslashes', $realm),
             self::INVALID_REALM,
         );
+    }
+
+    public static function providerNotRegistered(string $provider): self
+    {
+        return new self(sprintf('Login provider "%s" is not registered', $provider), self::PROVIDER_NOT_REGISTERED);
+    }
+
+    public static function invalidPolicy(string $policy, string $problem): self
+    {
+        return new self(sprintf('%s: %s', $policy, $problem), self::INVALID_POLICY);
+    }
+
+    public static function invalidValue(string $type, string $problem): self
+    {
+        return new self(sprintf('%s: %s', $type, $problem), self::INVALID_VALUE);
     }
 }

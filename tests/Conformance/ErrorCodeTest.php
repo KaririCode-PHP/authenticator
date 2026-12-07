@@ -17,9 +17,10 @@ use KaririCode\Contract\Exception\Validation;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The package owns 8400–8599 (ADR-010); the verification layer uses
- * 8400–8499 (8400–8409 configuration, 8410–8429
- * authentication failures); codes are unique and never reused.
+ * The package owns AU 8400–8499 and 8800–8899 (ADR-012): the verification
+ * layer uses 8400–8409 for configuration and 8410–8429 for authentication
+ * failures, the login layer 8800–8899 (LoginErrorCodeTest), with its
+ * configuration codes in 8880–8889; codes are unique and never reused.
  */
 final class ErrorCodeTest extends TestCase
 {
@@ -30,8 +31,7 @@ final class ErrorCodeTest extends TestCase
         self::assertSame(array_values($codes), array_values(array_unique($codes)));
         foreach ($codes as $name => $code) {
             self::assertIsInt($code, $name);
-            self::assertGreaterThanOrEqual(8400, $code, $name);
-            self::assertLessThanOrEqual(8409, $code, $name);
+            self::assertTrue(($code >= 8400 && $code <= 8409) || ($code >= 8880 && $code <= 8889), "{$name}: {$code}");
         }
     }
 
@@ -46,6 +46,9 @@ final class ErrorCodeTest extends TestCase
             ConfigurationException::INVALID_API_KEY_ENTRY => ConfigurationException::invalidApiKeyEntry('k', 'bad'),
             ConfigurationException::INVALID_USER_ENTRY => ConfigurationException::invalidUserEntry('alice'),
             ConfigurationException::INVALID_REALM => ConfigurationException::invalidRealm('"'),
+            ConfigurationException::PROVIDER_NOT_REGISTERED => ConfigurationException::providerNotRegistered('ldap'),
+            ConfigurationException::INVALID_POLICY => ConfigurationException::invalidPolicy('PasswordPolicy', 'bad'),
+            ConfigurationException::INVALID_VALUE => ConfigurationException::invalidValue('UserAccount', 'bad'),
         ];
 
         foreach ($cases as $code => $exception) {

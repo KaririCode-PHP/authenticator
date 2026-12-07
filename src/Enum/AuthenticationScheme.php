@@ -9,7 +9,9 @@ namespace KaririCode\Authenticator\Enum;
  * carried it.
  *
  * ARFA 1.3 P4 (Protocol Agnosticism): HTTP, gRPC and WebSocket
- * extractors all map their transport onto these four schemes.
+ * extractors all map their transport onto the first four schemes; the
+ * login layer adds Password for the identities it builds after checking a
+ * principal and a password (ADR-012).
  *
  * Spec v4.3.3 E-003: backed enum — the string values are an external
  * contract: they label metrics and logs, and "Bearer"/"Basic" are the
@@ -50,6 +52,8 @@ enum AuthenticationScheme: string
     /** mTLS client certificate; the Subject DN becomes the identity. */
     case ClientCert = 'ClientCert';
 
+    case Password = 'Password';
+
     /**
      * Authorization header prefix for the schemes carried in that header;
      * null for ApiKey and ClientCert, which do not use it.
@@ -59,7 +63,7 @@ enum AuthenticationScheme: string
         return match ($this) {
             self::Bearer => 'Bearer ',
             self::Basic => 'Basic ',
-            self::ApiKey, self::ClientCert => null,
+            self::ApiKey, self::ClientCert, self::Password => null,
         };
     }
 

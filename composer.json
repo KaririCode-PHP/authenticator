@@ -98,7 +98,7 @@
                 "level": 2
             },
             "spec": "4.3.3",
-            "error-code-range": "AU 8400–8499"
+            "error-code-range": "AU 8400–8499, 8800–8899"
         },
         "branch-alias": {
             "dev-main": "4.x-dev"
