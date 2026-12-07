@@ -57,7 +57,7 @@ Nothing blocks PASS. Open, not blocking:
 | # | Item | Note |
 |---|---|---|
 | 1 | Release tag `v5.0.0` | created on 2026-12-07 from the GitHub UI, at `7272fae`, unsigned; `git tag -s` signs the next one |
-| 2 | AU rows of CODE-BLOCKS.md (kariricode/exception) | released since `v5.0.0` (exception `8d8f2ad`, for its next release) |
+| 2 | AU rows of CODE-BLOCKS.md (kariricode/exception) | released since `v5.0.0` (exception `8cb984c`, for its next release) |
 | 3 | Exceptions are not on the kariricode/exception bases | they move when kariricode/contract decides on a 401 family (ADR-009, ADR-011) |
 | 4 | Independent review of the login layer (G3) | a reviewer who did not write it; the security tables of SPEC-001 §9 and ADR-012 are the checklist |
 | 5 | Redis bridges | `RedisCounterStore` and `RedisOpaqueTokenStorage` are tested against a mocked `\Redis`; no live Redis ran in this measurement |
