@@ -1,13 +1,16 @@
 # QD-V433 Compliance — kariricode/authenticator 5.0.0
 
-- **Status: PASS pending CI** (item 1)
+- **Status: PASS**
 - **Date:** 2026-12-07
 - **Specification:** KaririCode Spec v4.3.3 · ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
 5.0.0 merges the login layer into the verification layer (ADR-010,
-ADR-012). Every automated gate of §29.1 passes locally on the merged code;
-the project's CI runs once, when `main` moves to the release commit.
+ADR-012). Every automated gate of §29.1 passes locally and in the
+project's CI (E-006): run
+[47741729960](https://github.com/KaririCode-PHP/authenticator/actions/runs/47741729960)
+passed the gates on PHP 8.4 and the suites on PHP 8.5 with the lowest
+dependencies, at `22cfd0c`.
 
 ## 1. Gates (§29.1)
 
@@ -49,19 +52,13 @@ digest (ADR-012). Time is injectable everywhere (PSR-20).
 
 ## 3. Open Items
 
-This blocks PASS:
-
-| # | Item | Closes when |
-|---|---|---|
-| 1 | CI on the release commit | the run on `main` is green on PHP 8.4 (gates) and 8.5 (lowest dependencies) |
-
-These do not block PASS:
+Nothing blocks PASS. Open, not blocking:
 
 | # | Item | Note |
 |---|---|---|
-| 2 | Release tag `v5.0.0` | created from the GitHub UI it is not signed; `git tag -s v5.0.0` signs it |
-| 3 | AU rows of CODE-BLOCKS.md (kariricode/exception) | 8400–8499 and 8800–8899 claimed for 5.0.0; they move to released once `v5.0.0` is tagged |
-| 4 | Exceptions are not on the kariricode/exception bases | they move when kariricode/contract decides on a 401 family (ADR-009, ADR-011) |
-| 5 | Independent review of the login layer (G3) | a reviewer who did not write it; the security tables of SPEC-001 §9 and ADR-012 are the checklist |
-| 6 | Redis bridges | `RedisCounterStore` and `RedisOpaqueTokenStorage` are tested against a mocked `\Redis`; no live Redis ran in this measurement |
-| 7 | PER-CS 3.1 | php-cs-fixer ships rule sets up to PER-CS 3.0 |
+| 1 | Release tag `v5.0.0` | created from the GitHub UI it is not signed; `git tag -s v5.0.0` signs it |
+| 2 | AU rows of CODE-BLOCKS.md (kariricode/exception) | 8400–8499 and 8800–8899 go to claimed for 5.0.0, then to released once `v5.0.0` is tagged |
+| 3 | Exceptions are not on the kariricode/exception bases | they move when kariricode/contract decides on a 401 family (ADR-009, ADR-011) |
+| 4 | Independent review of the login layer (G3) | a reviewer who did not write it; the security tables of SPEC-001 §9 and ADR-012 are the checklist |
+| 5 | Redis bridges | `RedisCounterStore` and `RedisOpaqueTokenStorage` are tested against a mocked `\Redis`; no live Redis ran in this measurement |
+| 6 | PER-CS 3.1 | php-cs-fixer ships rule sets up to PER-CS 3.0 |
