@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: RFC 6750 §2.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750
+ *
+ * @api
  */
 final readonly class BearerToken implements Credential
 {

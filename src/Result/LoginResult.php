@@ -42,6 +42,8 @@ use KaririCode\Authenticator\Identity\Identity;
  * References: ADR-010 rule 2, ADR-012; Spec v4.3.3 §8.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class LoginResult
 {

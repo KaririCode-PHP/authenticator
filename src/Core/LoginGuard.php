@@ -44,6 +44,8 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * Authentication Cheat Sheet (protect against automated attacks).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
+ *
+ * @api
  */
 final readonly class LoginGuard
 {

@@ -50,6 +50,8 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * References: ADR-001; Spec v4.3.3 §8.3 (fail closed); RFC 9110 §11.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-11
+ *
+ * @api
  */
 final readonly class AuthenticationPipeline implements Authenticator
 {

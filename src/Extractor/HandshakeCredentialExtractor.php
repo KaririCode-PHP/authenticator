@@ -41,6 +41,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: ADR-002; RFC 6455 §4.1, §4.2.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-4.1
+ *
+ * @api
  */
 final readonly class HandshakeCredentialExtractor implements CredentialExtractor
 {

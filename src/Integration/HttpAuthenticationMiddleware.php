@@ -52,6 +52,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * @see https://www.php-fig.org/psr/psr-15/
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-3
+ *
+ * @api
  */
 final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
 {

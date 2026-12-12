@@ -28,6 +28,8 @@ namespace KaririCode\Authenticator\Token;
  * References: ADR-012; RFC 7519 §4.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7519#section-4.1
+ *
+ * @api
  */
 final class ClaimReader
 {

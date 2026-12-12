@@ -32,6 +32,8 @@ namespace KaririCode\Authenticator\Exception;
  * (authentication responses).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final class LoginFailedException extends AuthenticatorException
 {

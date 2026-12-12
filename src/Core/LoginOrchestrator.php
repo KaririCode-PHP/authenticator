@@ -54,6 +54,8 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  * §3.2.2 (rate limiting).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class LoginOrchestrator implements Login
 {

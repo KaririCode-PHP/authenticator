@@ -44,6 +44,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; RFC 6750 §5.2 (token entropy); RFC 9700 §4.14.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-5.2
+ *
+ * @api
  */
 final readonly class OpaqueTokens implements TokenIssuer
 {

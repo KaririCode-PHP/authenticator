@@ -28,6 +28,8 @@ namespace KaririCode\Authenticator\Exception;
  * ADR-012; RFC 9700 §4.14.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
+ *
+ * @api
  */
 final class TokenRevokedException extends AuthenticatorException
 {

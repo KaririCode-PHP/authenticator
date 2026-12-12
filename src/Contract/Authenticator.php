@@ -37,6 +37,8 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * References: ADR-001; RFC 9110 §11.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-11
+ *
+ * @api
  */
 interface Authenticator
 {

@@ -30,6 +30,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-012.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class ProviderRegistry
 {

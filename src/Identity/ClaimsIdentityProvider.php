@@ -33,6 +33,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: ADR-001; RFC 8693 §4.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8693#section-4.2
+ *
+ * @api
  */
 final readonly class ClaimsIdentityProvider implements IdentityProvider
 {

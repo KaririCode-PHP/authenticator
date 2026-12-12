@@ -28,6 +28,8 @@ namespace KaririCode\Authenticator\Contract;
  * References: ADR-012; CWE-362.
  *
  * @see https://cwe.mitre.org/data/definitions/362.html
+ *
+ * @api
  */
 interface BackupCodeStore
 {

@@ -40,6 +40,8 @@ use KaririCode\Authenticator\ValueObject\TotpEnrollment;
  * References: ADR-012; RFC 4226 §4 (R6); RFC 6238.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6238
+ *
+ * @api
  */
 final readonly class TotpEnroller
 {

@@ -33,6 +33,8 @@ use KaririCode\Contract\Security\Identity;
  * References: ADR-001; OpenID Connect Core 1.0 §5.1.
  *
  * @see https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims
+ *
+ * @api
  */
 interface IdentityProvider
 {

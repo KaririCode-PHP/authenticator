@@ -35,6 +35,8 @@ use KaririCode\Authenticator\ValueObject\TokenPair;
  * References: ADR-006, ADR-008, ADR-010 rule 3, ADR-012.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6749#section-6
+ *
+ * @api
  */
 interface TokenIssuer
 {

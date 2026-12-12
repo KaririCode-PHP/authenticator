@@ -35,6 +35,8 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  * (recovery codes); CWE-362.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class BackupCodeMfaProvider implements MfaProvider
 {

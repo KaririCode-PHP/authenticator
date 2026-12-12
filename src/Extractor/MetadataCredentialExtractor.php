@@ -45,6 +45,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: ADR-002; ADR-007.
  *
  * @see https://grpc.io/docs/guides/metadata/
+ *
+ * @api
  */
 final readonly class MetadataCredentialExtractor implements CredentialExtractor
 {

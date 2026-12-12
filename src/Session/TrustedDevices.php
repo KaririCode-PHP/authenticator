@@ -45,6 +45,8 @@ use Psr\Clock\ClockInterface;
  * (authenticator assurance levels).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/session/
+ *
+ * @api
  */
 final readonly class TrustedDevices
 {

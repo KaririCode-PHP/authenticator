@@ -42,6 +42,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: RFC 8705; Spec v4.3.3 §8.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8705
+ *
+ * @api
  */
 final readonly class ClientCertValidator implements TokenValidator
 {

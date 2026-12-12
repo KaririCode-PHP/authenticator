@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * §5.7 (claim stability).
  *
  * @see https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability
+ *
+ * @api
  */
 final readonly class ExternalIdentity
 {

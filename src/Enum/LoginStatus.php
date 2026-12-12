@@ -31,6 +31,8 @@ namespace KaririCode\Authenticator\Enum;
  * References: ADR-010 rule 2; ADR-012.
  *
  * @see https://www.php.net/manual/en/language.enumerations.basics.php
+ *
+ * @api
  */
 enum LoginStatus
 {

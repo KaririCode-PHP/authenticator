@@ -30,6 +30,8 @@ namespace KaririCode\Authenticator\Token;
  * References: ADR-010 rule 3, ADR-012; RFC 7515 §5.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7515#section-5.1
+ *
+ * @api
  */
 interface JwtSigner
 {

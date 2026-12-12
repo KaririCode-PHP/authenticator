@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Contract\CredentialExtractor;
  * References: ADR-002.
  *
  * @see https://en.wikipedia.org/wiki/Chain-of-responsibility_pattern
+ *
+ * @api
  */
 final readonly class ChainExtractor implements CredentialExtractor
 {

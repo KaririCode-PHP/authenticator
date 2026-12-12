@@ -30,6 +30,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-005 (redaction), ADR-012; RFC 7518 §3.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7518#section-3.2
+ *
+ * @api
  */
 final readonly class HmacJwtSigner implements JwtSigner
 {

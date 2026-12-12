@@ -40,6 +40,8 @@ use KaririCode\Authenticator\ValueObject\ExternalIdentity;
  * OpenID Connect Core 1.0 §3.1.3.7 (ID token validation).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-2.1.1
+ *
+ * @api
  */
 interface SocialProvider
 {

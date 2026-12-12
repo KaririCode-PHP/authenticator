@@ -32,6 +32,8 @@ use KaririCode\Authenticator\ValueObject\UserAccount;
  * References: ADR-010 rule 4, ADR-012.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 interface UserProvider
 {

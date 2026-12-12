@@ -41,6 +41,8 @@ use Psr\SimpleCache\CacheInterface;
  * (Pwned Passwords, padding).
  *
  * @see https://haveibeenpwned.com/API/v3#PwnedPasswords
+ *
+ * @api
  */
 final readonly class HibpBreachedPasswordChecker implements BreachedPasswordChecker
 {

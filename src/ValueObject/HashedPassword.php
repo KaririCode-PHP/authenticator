@@ -33,6 +33,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * Sheet.
  *
  * @see https://www.php.net/manual/en/function.password-get-info.php
+ *
+ * @api
  */
 final readonly class HashedPassword
 {

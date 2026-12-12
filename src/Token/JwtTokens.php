@@ -56,6 +56,8 @@ use KaririCode\Authenticator\ValueObject\TokenPolicy;
  * §4.14.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
+ *
+ * @api
  */
 final readonly class JwtTokens implements TokenIssuer
 {

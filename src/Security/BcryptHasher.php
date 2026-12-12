@@ -35,6 +35,8 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  * pre-hashing).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#bcrypt
+ *
+ * @api
  */
 final readonly class BcryptHasher implements PasswordHasher
 {

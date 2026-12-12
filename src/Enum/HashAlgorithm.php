@@ -26,6 +26,8 @@ namespace KaririCode\Authenticator\Enum;
  * References: ADR-012; OWASP Password Storage Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+ *
+ * @api
  */
 enum HashAlgorithm
 {

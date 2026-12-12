@@ -28,6 +28,8 @@ namespace KaririCode\Authenticator\Exception;
  * Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final class MfaFailedException extends AuthenticatorException
 {

@@ -39,6 +39,8 @@ use Psr\Log\LoggerInterface;
  * which data to exclude).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class PsrAuditLogger
 {

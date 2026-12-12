@@ -33,6 +33,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; NIST SP 800-63B-4 §3.2.2; CWE-307.
  *
  * @see https://cwe.mitre.org/data/definitions/307.html
+ *
+ * @api
  */
 final readonly class AccountLockout implements AccountLockoutPolicy
 {

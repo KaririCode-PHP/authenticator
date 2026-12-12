@@ -39,6 +39,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; NIST SP 800-63B-4 §5.1 (session secrets); CWE-294.
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/session/
+ *
+ * @api
  */
 final readonly class MfaChallenges
 {

@@ -33,6 +33,8 @@ use KaririCode\Contract\Exception\Configuration;
  * References: Spec v4.3.3 §8.4–§8.5; RFC 8725 §3.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.1
+ *
+ * @api
  */
 final class ConfigurationException extends AuthenticatorException implements Configuration
 {

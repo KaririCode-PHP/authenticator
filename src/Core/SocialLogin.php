@@ -58,6 +58,8 @@ use Psr\Clock\ClockInterface;
  * OWASP OAuth 2.0 Cheat Sheet.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.4.2
+ *
+ * @api
  */
 final readonly class SocialLogin
 {

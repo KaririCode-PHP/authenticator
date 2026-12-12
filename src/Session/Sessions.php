@@ -47,6 +47,8 @@ use Psr\Clock\ClockInterface;
  * CWE-384.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class Sessions
 {

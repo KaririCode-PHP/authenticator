@@ -43,6 +43,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: RFC 7617; OWASP ASVS 5.0 V6.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7617
+ *
+ * @api
  */
 final readonly class BasicValidator implements TokenValidator
 {

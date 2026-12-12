@@ -38,6 +38,8 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * References: ADR-006; OpenTelemetry error handling.
  *
  * @see https://opentelemetry.io/docs/specs/otel/error-handling/
+ *
+ * @api
  */
 final readonly class ObservedAuthenticator implements Authenticator
 {

@@ -44,6 +44,8 @@ use KaririCode\Grpc\Message\Status;
  * References: ADR-007; gRPC status codes.
  *
  * @see https://grpc.io/docs/guides/status-codes/
+ *
+ * @api
  */
 final readonly class GrpcAuthenticationInterceptor implements Interceptor
 {

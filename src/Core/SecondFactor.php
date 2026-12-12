@@ -48,6 +48,8 @@ use KaririCode\Authenticator\Session\TrustedDevices;
  * limiting); CWE-307.
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/aal/
+ *
+ * @api
  */
 final readonly class SecondFactor
 {

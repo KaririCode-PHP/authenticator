@@ -27,6 +27,8 @@ namespace KaririCode\Authenticator\Contract;
  * References: ADR-012; RFC 6238 §5.1 (secret protection).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6238#section-5.1
+ *
+ * @api
  */
 interface TotpSecretStore
 {

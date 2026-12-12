@@ -41,6 +41,8 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  * References: ADR-001; RFC 9110 §11.6.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-11.6.1
+ *
+ * @api
  */
 final readonly class AuthenticationResult
 {

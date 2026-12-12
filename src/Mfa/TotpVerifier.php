@@ -37,6 +37,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; RFC 4226 §4 (R6); RFC 6238 §5.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6238#section-5.2
+ *
+ * @api
  */
 final readonly class TotpVerifier
 {

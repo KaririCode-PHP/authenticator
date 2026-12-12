@@ -41,6 +41,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: ADR-002; OWASP REST Security Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#api-keys
+ *
+ * @api
  */
 final readonly class ApiKeyValidator implements TokenValidator
 {
