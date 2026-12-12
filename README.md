@@ -18,6 +18,7 @@ Request verification over HTTP, gRPC and WebSocket, and login with passwords, MF
 - [Request verification](#request-verification)
 - [Login](#login)
 - [Architecture](#architecture)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -575,6 +576,12 @@ Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginS
 Exception/      AuthenticatorException → AuthenticationException, ConfigurationException and the
                 login exceptions (see Errors); DiagnosticText
 ```
+
+## Limits
+
+- JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
+- The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
+- An `AuthenticationException` that reaches a generic error edge maps to 500 unless the edge maps it ([ADR-009](docs/adr/ADR-009-contract-2-11-alignment.md)).
 
 ## Errors
 
