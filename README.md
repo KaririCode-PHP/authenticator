@@ -607,6 +607,8 @@ maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance
 
+This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+
 | ARFA 1.3 principle | How |
 |---|---|
 | P1 Immutable State | value objects and services `final readonly`; state only in stores and metrics |
