@@ -114,6 +114,19 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 ## 5. Contracts
 
 ```php
+// illustrative — a fragment of a larger file
+use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+use KaririCode\Authenticator\Result\AuthenticationResult;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Contract\Credential;
+use KaririCode\Authenticator\ValueObject\Credentials;
+use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+use KaririCode\Authenticator\ValueObject\HashedPassword;
+use KaririCode\Authenticator\Result\LoginResult;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\ValueObject\UserAccount;
+use KaririCode\Authenticator\Result\ValidationResult;
+
 // Verification
 interface Authenticator       { public function authenticate(mixed $source): AuthenticationResult; }
 interface CredentialExtractor { public function extract(mixed $source): ?Credential; }
