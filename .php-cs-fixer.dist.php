@@ -14,7 +14,7 @@ return (new PhpCsFixer\Config())
     ->setRiskyAllowed(true)
     ->setUnsupportedPhpVersionAllowed(true)
     ->setRules([
-        '@PER-CS' => true,
+        '@PER-CS3x0' => true,
         'declare_strict_types' => true,
         'no_unused_imports' => true,
         'ordered_imports' => ['sort_algorithm' => 'alpha', 'imports_order' => ['class', 'function', 'const']],
