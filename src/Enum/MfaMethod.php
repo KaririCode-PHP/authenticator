@@ -26,6 +26,8 @@ namespace KaririCode\Authenticator\Enum;
  * References: ADR-012; NIST SP 800-63B-4 §3 (authenticator types).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
+ *
+ * @api
  */
 enum MfaMethod
 {

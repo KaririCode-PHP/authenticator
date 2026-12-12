@@ -44,6 +44,8 @@ use Psr\Clock\ClockInterface;
  * OWASP Authentication Cheat Sheet; CWE-204; CWE-208.
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
+ *
+ * @api
  */
 final class PasswordProvider implements LoginProvider
 {

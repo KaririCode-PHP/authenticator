@@ -40,6 +40,8 @@ use KaririCode\Authenticator\Identity\Identity;
  * References: ADR-010 rule 1, ADR-012; OpenID Connect Core 1.0 §2.
  *
  * @see https://openid.net/specs/openid-connect-core-1_0.html#IDToken
+ *
+ * @api
  */
 final readonly class UserAccount
 {

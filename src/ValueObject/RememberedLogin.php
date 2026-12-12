@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Identity\Identity;
  * References: ADR-012; OWASP Session Management Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class RememberedLogin
 {

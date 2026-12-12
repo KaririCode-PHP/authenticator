@@ -34,6 +34,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: ADR-002; RFC 8705.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8705
+ *
+ * @api
  */
 final readonly class ClientCertCredential implements Credential
 {

@@ -40,6 +40,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; Redis transactions, sorted sets and key expiry.
  *
  * @see https://redis.io/docs/latest/develop/interact/transactions/
+ *
+ * @api
  */
 final readonly class RedisOpaqueTokenStorage implements OpaqueTokenStorage
 {

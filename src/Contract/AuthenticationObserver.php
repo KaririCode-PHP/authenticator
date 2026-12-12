@@ -44,6 +44,8 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * References: ADR-006; ARFA 1.3 P5; OpenTelemetry error handling.
  *
  * @see https://opentelemetry.io/docs/specs/otel/error-handling/
+ *
+ * @api
  */
 interface AuthenticationObserver
 {

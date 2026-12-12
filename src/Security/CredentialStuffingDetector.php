@@ -35,6 +35,8 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * Stuffing Prevention Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class CredentialStuffingDetector
 {

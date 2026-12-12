@@ -36,6 +36,8 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  * responses); CWE-204; CWE-208.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 interface LoginProvider
 {

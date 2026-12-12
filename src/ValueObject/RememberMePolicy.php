@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * most 30 days); Okta refresh token rotation (30-second default grace).
  *
  * @see https://developer.okta.com/docs/guides/refresh-tokens/refresh-token-rotation/
+ *
+ * @api
  */
 final readonly class RememberMePolicy
 {

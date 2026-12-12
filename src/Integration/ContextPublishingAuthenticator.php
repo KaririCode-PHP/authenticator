@@ -38,6 +38,8 @@ use KaririCode\Contract\Security\Identity;
  * Spec v4.3.3 §12.
  *
  * @see https://opentelemetry.io/docs/specs/otel/context/
+ *
+ * @api
  */
 final readonly class ContextPublishingAuthenticator implements Authenticator
 {

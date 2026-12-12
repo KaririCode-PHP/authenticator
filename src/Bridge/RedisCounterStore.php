@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Contract\CounterStore;
  * References: ADR-012; Redis INCRBY, EXPIRE and MULTI.
  *
  * @see https://redis.io/docs/latest/commands/incrby/
+ *
+ * @api
  */
 final readonly class RedisCounterStore implements CounterStore
 {

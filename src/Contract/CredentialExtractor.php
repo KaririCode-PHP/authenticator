@@ -28,6 +28,8 @@ namespace KaririCode\Authenticator\Contract;
  * References: ADR-002; RFC 9110 §11.6.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2
+ *
+ * @api
  */
 interface CredentialExtractor
 {

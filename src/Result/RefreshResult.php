@@ -31,6 +31,8 @@ use KaririCode\Authenticator\ValueObject\TokenPair;
  * References: ADR-006, ADR-012; RFC 9700 §4.14.2 (refresh token rotation).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
+ *
+ * @api
  */
 final readonly class RefreshResult
 {

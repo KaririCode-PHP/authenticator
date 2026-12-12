@@ -26,6 +26,8 @@ namespace KaririCode\Authenticator\Exception;
  * References: ADR-012; RFC 6585 §4; RFC 9110 §10.2.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6585#section-4
+ *
+ * @api
  */
 final class RateLimitExceededException extends AuthenticatorException
 {

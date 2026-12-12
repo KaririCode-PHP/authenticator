@@ -29,6 +29,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * expiration).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration
+ *
+ * @api
  */
 final readonly class SessionPolicy
 {

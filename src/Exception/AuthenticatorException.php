@@ -53,6 +53,8 @@ use KaririCode\Contract\Exception\ExceptionInterface;
  * References: Spec v4.3.3 §8.4; kariricode/contract 2.11.0 ADR-005.
  *
  * @see https://www.php.net/manual/en/class.runtimeexception.php
+ *
+ * @api
  */
 abstract class AuthenticatorException extends \RuntimeException implements ExceptionInterface
 {

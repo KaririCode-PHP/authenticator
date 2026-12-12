@@ -52,6 +52,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-005; RFC 8725; OWASP ASVS 5.0 V9.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725
+ *
+ * @api
  */
 final readonly class JwtValidationPolicy
 {

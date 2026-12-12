@@ -37,6 +37,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: ADR-008; RFC 7009; RFC 7519 §4.1.2, §4.1.6, §4.1.7.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7009
+ *
+ * @api
  */
 final readonly class RevocationCheckingValidator implements TokenValidator
 {

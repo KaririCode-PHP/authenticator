@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: ADR-005; RFC 8725.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725
+ *
+ * @api
  */
 interface TokenValidator
 {

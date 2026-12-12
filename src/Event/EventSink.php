@@ -32,6 +32,8 @@ namespace KaririCode\Authenticator\Event;
  * References: ADR-012; PSR-14 (event dispatcher); OWASP Logging Cheat Sheet.
  *
  * @see https://www.php-fig.org/psr/psr-14/
+ *
+ * @api
  */
 final readonly class EventSink
 {

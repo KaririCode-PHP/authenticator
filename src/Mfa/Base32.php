@@ -30,6 +30,8 @@ namespace KaririCode\Authenticator\Mfa;
  * References: ADR-012; RFC 4648 §6.
  *
  * @see https://www.rfc-editor.org/rfc/rfc4648#section-6
+ *
+ * @api
  */
 final class Base32
 {

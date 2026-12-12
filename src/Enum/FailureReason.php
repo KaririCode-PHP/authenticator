@@ -33,6 +33,8 @@ namespace KaririCode\Authenticator\Enum;
  * References: ADR-006; RFC 9110 §15.5.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2
+ *
+ * @api
  */
 enum FailureReason: string
 {

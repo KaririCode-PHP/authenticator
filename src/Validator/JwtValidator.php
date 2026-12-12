@@ -59,6 +59,8 @@ use Psr\Clock\ClockInterface;
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725
  * @see https://www.rfc-editor.org/rfc/rfc7518#section-3
+ *
+ * @api
  */
 final readonly class JwtValidator implements TokenValidator
 {

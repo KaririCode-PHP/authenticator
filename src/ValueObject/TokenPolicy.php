@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-012; RFC 9068 §2.2 (claims of a JWT access token).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9068#section-2.2
+ *
+ * @api
  */
 final readonly class TokenPolicy
 {

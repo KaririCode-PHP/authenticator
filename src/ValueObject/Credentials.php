@@ -32,6 +32,8 @@ namespace KaririCode\Authenticator\ValueObject;
  * Cheat Sheet (password length).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class Credentials
 {

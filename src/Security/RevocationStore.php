@@ -40,6 +40,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-008, ADR-010 rule 3, ADR-012; RFC 7009 §2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7009#section-2
+ *
+ * @api
  */
 final readonly class RevocationStore implements RevocationList
 {

@@ -35,6 +35,8 @@ use KaririCode\Authenticator\ValueObject\PasswordPolicy;
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2.
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/
+ *
+ * @api
  */
 final readonly class PasswordPolicyEnforcer
 {

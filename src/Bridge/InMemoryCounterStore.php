@@ -32,6 +32,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012.
  *
  * @see https://www.php-fig.org/psr/psr-20/
+ *
+ * @api
  */
 final class InMemoryCounterStore implements CounterStore
 {

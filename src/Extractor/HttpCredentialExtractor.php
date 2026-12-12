@@ -45,6 +45,8 @@ use Psr\Http\Message\ServerRequestInterface;
  * References: ADR-002; RFC 6750 §2; RFC 9110 §11.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-2
+ *
+ * @api
  */
 final readonly class HttpCredentialExtractor implements CredentialExtractor
 {

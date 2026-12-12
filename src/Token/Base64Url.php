@@ -25,6 +25,8 @@ namespace KaririCode\Authenticator\Token;
  * References: ADR-012; RFC 7515 §2 (Base64url Encoding); RFC 4648 §5.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7515#section-2
+ *
+ * @api
  */
 final class Base64Url
 {

@@ -32,6 +32,8 @@ use KaririCode\Authenticator\ValueObject\AuthenticationContext;
  * References: ADR-012; OWASP Logging Cheat Sheet (authentication successes).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class LoginSucceeded
 {

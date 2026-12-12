@@ -43,6 +43,8 @@ use KaririCode\Authenticator\ValueObject\AuthToken;
  * References: ADR-003, ADR-008, ADR-012; OWASP Forgot Password Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class PurposeTokens
 {

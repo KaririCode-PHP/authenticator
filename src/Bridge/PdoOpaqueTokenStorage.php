@@ -41,6 +41,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-012; CWE-362; OWASP Session Management Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class PdoOpaqueTokenStorage implements OpaqueTokenStorage
 {

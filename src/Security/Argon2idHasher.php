@@ -36,6 +36,8 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  * RFC 9106.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#argon2id
+ *
+ * @api
  */
 final readonly class Argon2idHasher implements PasswordHasher
 {

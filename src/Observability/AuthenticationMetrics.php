@@ -39,6 +39,8 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  * References: ADR-006; OpenTelemetry metrics semantic conventions.
  *
  * @see https://opentelemetry.io/docs/specs/semconv/general/metrics/
+ *
+ * @api
  */
 final class AuthenticationMetrics implements AuthenticationObserver
 {

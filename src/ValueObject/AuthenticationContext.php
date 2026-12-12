@@ -26,6 +26,8 @@ namespace KaririCode\Authenticator\ValueObject;
  * References: ADR-012; OWASP Logging Cheat Sheet (which events to record).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+ *
+ * @api
  */
 final readonly class AuthenticationContext
 {

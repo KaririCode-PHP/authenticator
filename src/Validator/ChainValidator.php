@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Result\ValidationResult;
  * References: ADR-001.
  *
  * @see https://en.wikipedia.org/wiki/Chain-of-responsibility_pattern
+ *
+ * @api
  */
 final readonly class ChainValidator implements TokenValidator
 {

@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-003, ADR-005, ADR-012; RFC 7519 §4.1.7.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7519#section-4.1.7
+ *
+ * @api
  */
 final readonly class AuthToken
 {

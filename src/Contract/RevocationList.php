@@ -37,6 +37,8 @@ namespace KaririCode\Authenticator\Contract;
  * References: ADR-008; RFC 7009 (OAuth 2.0 Token Revocation); RFC 7519 §4.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7009
+ *
+ * @api
  */
 interface RevocationList
 {

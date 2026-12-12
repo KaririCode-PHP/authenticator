@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: RFC 7617 §2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7617#section-2
+ *
+ * @api
  */
 final readonly class BasicCredential implements Credential
 {

@@ -33,6 +33,8 @@ use KaririCode\Authenticator\Identity\Identity;
  * storage); CWE-362.
  *
  * @see https://cwe.mitre.org/data/definitions/362.html
+ *
+ * @api
  */
 interface OpaqueTokenStorage
 {

@@ -31,6 +31,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-012; NIST SP 800-63B-4 §2.2 (AAL2).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/aal/
+ *
+ * @api
  */
 final readonly class MfaProviders
 {

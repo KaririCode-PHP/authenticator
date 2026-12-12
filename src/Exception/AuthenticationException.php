@@ -40,6 +40,8 @@ use KaririCode\Authenticator\Enum\FailureReason;
  * v4.3.3 §8.4.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2
+ *
+ * @api
  */
 final class AuthenticationException extends AuthenticatorException
 {

@@ -33,6 +33,8 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  *
  * @psalm-suppress DeprecatedInterface the 4.x alias stays implemented until 5.0.0 (ADR-009)
  * @see https://en.wikipedia.org/wiki/Null_object_pattern
+ *
+ * @api
  */
 final readonly class AnonymousIdentity implements IdentityContract
 {

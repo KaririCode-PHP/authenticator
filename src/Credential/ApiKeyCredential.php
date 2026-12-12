@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * References: ADR-002; CWE-598.
  *
  * @see https://cwe.mitre.org/data/definitions/598.html
+ *
+ * @api
  */
 final readonly class ApiKeyCredential implements Credential
 {

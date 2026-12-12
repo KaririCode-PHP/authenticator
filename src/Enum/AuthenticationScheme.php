@@ -37,6 +37,8 @@ namespace KaririCode\Authenticator\Enum;
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-11.1
  * @see https://www.iana.org/assignments/http-authschemes/http-authschemes.xhtml
+ *
+ * @api
  */
 enum AuthenticationScheme: string
 {

@@ -42,6 +42,8 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  * References: ADR-010; ADR-012; NIST SP 800-63B-4 §2 (assurance levels).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/aal/
+ *
+ * @api
  */
 interface Login
 {

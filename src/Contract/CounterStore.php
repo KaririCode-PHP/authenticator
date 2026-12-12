@@ -31,6 +31,8 @@ namespace KaririCode\Authenticator\Contract;
  * References: ADR-012; CWE-367 (time-of-check time-of-use).
  *
  * @see https://cwe.mitre.org/data/definitions/367.html
+ *
+ * @api
  */
 interface CounterStore
 {

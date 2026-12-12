@@ -36,6 +36,8 @@ use Psr\Clock\ClockInterface;
  * References: ADR-005; RFC 7519 §4.1.7.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7519#section-4.1.7
+ *
+ * @api
  */
 final class InMemoryReplayGuard implements ReplayGuard
 {

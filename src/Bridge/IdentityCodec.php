@@ -36,6 +36,8 @@ use KaririCode\Authenticator\Identity\Identity;
  * References: ADR-012; RFC 8259 (JSON); CWE-502.
  *
  * @see https://cwe.mitre.org/data/definitions/502.html
+ *
+ * @api
  */
 final class IdentityCodec
 {

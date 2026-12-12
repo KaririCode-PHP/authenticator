@@ -37,6 +37,8 @@ namespace KaririCode\Authenticator\Exception;
  * CWE-117; OWASP ASVS 5.0 V16.4.1.
  *
  * @see https://cwe.mitre.org/data/definitions/117.html
+ *
+ * @api
  */
 final class DiagnosticText
 {

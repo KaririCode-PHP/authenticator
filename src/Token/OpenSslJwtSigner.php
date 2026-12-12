@@ -32,6 +32,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-012; RFC 7518 §3.3, §3.4, §6; RFC 7517 §4.
  *
  * @see https://www.rfc-editor.org/rfc/rfc7518#section-3.4
+ *
+ * @api
  */
 final readonly class OpenSslJwtSigner implements JwtSigner
 {

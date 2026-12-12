@@ -39,6 +39,8 @@ use KaririCode\Authenticator\Token\OpaqueTokens;
  * References: ADR-012; RFC 6750 §2.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-2.1
+ *
+ * @api
  */
 final readonly class OpaqueTokenValidator implements TokenValidator
 {

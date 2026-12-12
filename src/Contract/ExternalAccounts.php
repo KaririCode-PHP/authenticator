@@ -34,6 +34,8 @@ use KaririCode\Authenticator\ValueObject\UserAccount;
  * References: ADR-012; OpenID Connect Core 1.0 §5.7 (claim stability).
  *
  * @see https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability
+ *
+ * @api
  */
 interface ExternalAccounts
 {

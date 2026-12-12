@@ -42,6 +42,8 @@ use Psr\Clock\ClockInterface;
  * §3.8–§3.11; RFC 9068 §2.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.11
+ *
+ * @api
  */
 final readonly class JwtIssuer
 {

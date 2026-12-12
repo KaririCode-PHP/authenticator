@@ -30,6 +30,8 @@ namespace KaririCode\Authenticator\Mfa;
  * References: ADR-012; RFC 4226 §5.3; RFC 6238 §4, §5.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6238#section-4
+ *
+ * @api
  */
 final class Totp
 {

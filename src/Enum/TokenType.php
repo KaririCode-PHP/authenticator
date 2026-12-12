@@ -26,6 +26,8 @@ namespace KaririCode\Authenticator\Enum;
  * typing).
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.11
+ *
+ * @api
  */
 enum TokenType
 {

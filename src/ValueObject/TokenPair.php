@@ -30,6 +30,8 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * References: ADR-006 (refresh rotation), ADR-012; RFC 6749 §1.5.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6749#section-1.5
+ *
+ * @api
  */
 final readonly class TokenPair
 {

@@ -31,6 +31,8 @@ namespace KaririCode\Authenticator\ValueObject;
  * References: ADR-012; RFC 7636 (PKCE); RFC 9700 §2.1 (CSRF and PKCE).
  *
  * @see https://www.rfc-editor.org/rfc/rfc7636
+ *
+ * @api
  */
 final readonly class SocialAuthorization
 {

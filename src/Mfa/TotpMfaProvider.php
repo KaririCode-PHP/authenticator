@@ -33,6 +33,8 @@ use KaririCode\Authenticator\Enum\MfaMethod;
  * References: ADR-012; RFC 6238.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6238
+ *
+ * @api
  */
 final readonly class TotpMfaProvider implements MfaProvider
 {

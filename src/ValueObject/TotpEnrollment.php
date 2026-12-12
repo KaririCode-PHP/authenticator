@@ -30,6 +30,8 @@ namespace KaririCode\Authenticator\ValueObject;
  * References: ADR-005, ADR-012; RFC 6238.
  *
  * @see https://github.com/google/google-authenticator/wiki/Key-Uri-Format
+ *
+ * @api
  */
 final readonly class TotpEnrollment
 {
