@@ -40,6 +40,9 @@ still accepted until `exp`.
   (`InternalError`, 503).
 
 ```php
+use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Authenticator\Validator\RevocationCheckingValidator;
+
 $validator = new RevocationCheckingValidator(
     new JwtValidator(['default' => $issuerKeyPem], $policy),
     $revocationList,            // backed by the issuer's store (Redis, DB)

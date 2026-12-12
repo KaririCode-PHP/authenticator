@@ -79,6 +79,7 @@ composer require kariricode/authenticator
 ### Verify requests
 
 ```php
+// illustrative — $issuerPublicKeyPem comes from your application or an earlier example
 use KaririCode\Authenticator\AuthenticationPipeline;
 use KaririCode\Authenticator\Extractor\HttpCredentialExtractor;
 use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
@@ -114,6 +115,7 @@ realm="orders"`; with an invalid one, `error="invalid_token"` is added.
 ### Log users in
 
 ```php
+// illustrative — $users comes from your application or an earlier example
 use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
 use KaririCode\Authenticator\Bridge\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Core\LoginGuard;
@@ -165,7 +167,10 @@ HS* keys must be secrets of at least the hash size and never PEM; RS* keys
 RSA ≥ 2048 bits; ES* keys EC on the algorithm's curve (ADR-005).
 
 ```php
+// illustrative — $hmacSecretOf32BytesOrMore comes from your application or an earlier example
 use KaririCode\Authenticator\Validator\InMemoryReplayGuard;
+use KaririCode\Authenticator\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Validator\JwtValidator;
 
 $validator = new JwtValidator(
     keys: ['default' => $hmacSecretOf32BytesOrMore],
@@ -177,6 +182,7 @@ $validator = new JwtValidator(
 ### API keys
 
 ```php
+// illustrative — $plaintextKey comes from your application or an earlier example
 use KaririCode\Authenticator\Validator\ApiKeyValidator;
 
 $keys = ApiKeyValidator::fromPlaintext([
@@ -192,6 +198,7 @@ Keys are read from `X-API-Key`. Query-string keys are disabled unless you pass
 ### HTTP Basic
 
 ```php
+// illustrative — $userRepository comes from your application or an earlier example
 use KaririCode\Authenticator\Validator\BasicValidator;
 
 $basic = BasicValidator::fromHashMap([
@@ -221,9 +228,13 @@ values.
 ### Several schemes at once
 
 ```php
+// illustrative — $jwtValidator comes from your application or an earlier example
 use KaririCode\Authenticator\Extractor\ChainExtractor;
 use KaririCode\Authenticator\Extractor\MetadataCredentialExtractor;
 use KaririCode\Authenticator\Validator\ChainValidator;
+use KaririCode\Authenticator\AuthenticationPipeline;
+use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Extractor\HttpCredentialExtractor;
 
 $pipeline = new AuthenticationPipeline(
     new ChainExtractor(new HttpCredentialExtractor(), new MetadataCredentialExtractor()),
@@ -236,6 +247,7 @@ $pipeline->authenticate($request)->identity->scheme; // scheme actually validate
 ### gRPC
 
 ```php
+// illustrative — needs kariricode/grpc
 use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
 use KaririCode\Grpc\Handler\InterceptorPipeline;
 
@@ -249,6 +261,7 @@ return UNAUTHENTICATED (16), internal errors UNAVAILABLE (14).
 ### WebSocket handshake
 
 ```php
+// illustrative — $negotiator comes from your application or an earlier example
 use KaririCode\Authenticator\Extractor\HandshakeCredentialExtractor;
 
 $parsed = $negotiator->parseRequest($rawUpgradeRequest);          // kariricode/websocket
@@ -259,6 +272,7 @@ $credential = (new HandshakeCredentialExtractor())->extract($parsed['headers']);
 ### Observability
 
 ```php
+// illustrative — $pipeline comes from your application or an earlier example
 use KaririCode\Authenticator\Observability\AuthenticationMetrics;
 use KaririCode\Authenticator\Observability\ObservedAuthenticator;
 
@@ -270,7 +284,9 @@ $authenticator = new ObservedAuthenticator($pipeline, $metrics, $yourTracingObse
 ### Exceptions instead of results
 
 ```php
+// illustrative — $pipeline comes from your application or an earlier example
 use KaririCode\Authenticator\Exception\AuthenticationException;
+use KaririCode\Authenticator\Enum\FailureReason;
 
 try {
     $identity = $pipeline->authenticate($request)->requireIdentity();
@@ -292,6 +308,7 @@ Tokens revoked by the issuer (logout, password change) are refused before
 `exp` when the validator is wrapped (ADR-008):
 
 ```php
+// illustrative — $jwtValidator comes from your application or an earlier example
 use KaririCode\Authenticator\Validator\RevocationCheckingValidator;
 
 $validator = new RevocationCheckingValidator($jwtValidator, $revocationList);
@@ -305,6 +322,7 @@ login layer's implementation of `RevocationList`.
 ### Request context
 
 ```php
+// illustrative — $pipeline comes from your application or an earlier example
 use KaririCode\Authenticator\Integration\ContextPublishingAuthenticator;
 use KaririCode\Contract\Security\Identity;
 
@@ -342,6 +360,7 @@ legacy store) plugs into `ProviderRegistry`.
 ### Password rules and breached passwords
 
 ```php
+// illustrative — $psr18Client comes from your application or an earlier example
 use KaririCode\Authenticator\Security\HibpBreachedPasswordChecker;
 use KaririCode\Authenticator\Security\PasswordPolicyEnforcer;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
@@ -362,10 +381,15 @@ reached the password is refused (8892), never accepted unchecked.
 ### Second factor
 
 ```php
+// illustrative — $totpProvider comes from your application or an earlier example
 use KaririCode\Authenticator\Core\SecondFactor;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Mfa\MfaChallenges;
 use KaririCode\Authenticator\Mfa\MfaProviders;
+use KaririCode\Authenticator\Security\AccountLockout;
+use KaririCode\Authenticator\Enum\AuthenticationLevel;
+use KaririCode\Authenticator\Core\LoginOrchestrator;
+use KaririCode\Authenticator\Enum\LoginStatus;
 
 $secondFactor = new SecondFactor(
     new MfaProviders($totpProvider, $backupCodeProvider),
@@ -401,6 +425,7 @@ A trusted device (`TrustedDevices`) skips the prompt but leaves the login at
 | `absoluteSeconds` | 86 400 | counted from the session's start, never moved |
 
 ```php
+// illustrative — $sessions comes from your application or an earlier example
 $token = $sessions->start($identity);            // kss_ + 256 random bits
 $identity = $sessions->resume($cookieValue);     // renews the idle timeout
 $new = $sessions->regenerate($cookieValue);      // after a privilege change (CWE-384)
@@ -413,6 +438,7 @@ application's own session.
 ### Remember me
 
 ```php
+// illustrative — $rememberStorage comes from your application or an earlier example
 use KaririCode\Authenticator\Session\RememberMe;
 
 $rememberMe = new RememberMe($rememberStorage, $revocations);   // RevocationStore
@@ -429,6 +455,7 @@ password before anything sensitive.
 ### Issuing tokens
 
 ```php
+// illustrative — $privateKeyPem comes from your application or an earlier example
 use KaririCode\Authenticator\Token\JwtIssuer;
 use KaririCode\Authenticator\Token\JwtTokens;
 use KaririCode\Authenticator\Token\OpenSslJwtSigner;
@@ -448,6 +475,7 @@ tokens kept as digests, verified by `OpaqueTokenValidator`.
 ### Social login
 
 ```php
+// illustrative — $externalAccounts comes from your application or an earlier example
 use KaririCode\Authenticator\Core\SocialLogin;
 
 $social = new SocialLogin($externalAccounts, null, $googleAdapter, $githubAdapter);
@@ -473,6 +501,7 @@ account.
 ### Audit events
 
 ```php
+// illustrative — $logger comes from your application or an earlier example
 use KaririCode\Authenticator\Bridge\PsrAuditLogger;
 use KaririCode\Authenticator\Event\EventSink;
 
