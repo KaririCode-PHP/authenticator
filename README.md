@@ -17,8 +17,8 @@ Request verification over HTTP, gRPC and WebSocket, and login with passwords, MF
 - [Usage](#usage)
 - [Request verification](#request-verification)
 - [Login](#login)
-- [Architecture](#architecture)
 - [Limits](#limits)
+- [Architecture](#architecture)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -527,6 +527,12 @@ Stores receive SHA-256 digests of tokens, never the tokens. Give each service
 its own table or prefix: `endAll()` and `forgetAll()` remove every token of
 the subject in their storage.
 
+## Limits
+
+- JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
+- The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
+- An `AuthenticationException` or a login failure that reaches an edge encoding failures by category answers 401 (`Unauthenticated`); a throttled login answers 429 with Retry-After (`ResourceExhausted`) ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md)).
+
 ## Architecture
 
 ```
@@ -576,12 +582,6 @@ Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginS
 Exception/      AuthenticatorException → AuthenticationException, ConfigurationException and the
                 login exceptions (see Errors); DiagnosticText
 ```
-
-## Limits
-
-- JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
-- The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
-- An `AuthenticationException` or a login failure that reaches an edge encoding failures by category answers 401 (`Unauthenticated`); a throttled login answers 429 with Retry-After (`ResourceExhausted`) ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md)).
 
 ## Errors
 
@@ -654,9 +654,6 @@ RFC 6455 (WebSocket), RFC 4226/6238 (HOTP/TOTP), RFC 4648 (Base32), RFC 7636
 (PKCE), RFC 9700 (OAuth 2.0 Security BCP), NIST SP 800-63B-4,
 PSR-3/7/14/15/16/17/18/20.
 
-The quality gates and their latest results:
-[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
-
 ## Compatibility
 
 The 129 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
@@ -673,13 +670,16 @@ composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
-with the configs committed at the root (ADR-011). Results for 5.0.0 and 5.1.0 are in
-[docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md).
+with the configs committed at the root (ADR-011). CI also runs `kcode spec:check`,
+`kcode perf:audit` and `kcode docs:examples:run`. The measured results of this
+revision are in [docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md);
+those of 5.0.0 and 5.1.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## Documentation
 
 - [SPEC-001: KaririCode Authenticator — Verification and Login Layers](docs/spec/SPEC-001-authenticator-architecture.md)
-- [Architecture decision records](docs/adr) (12)
+- [Architecture decision records](docs/adr) (13)
+- [QD-V460-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433 Compliance — kariricode/authenticator 5.0.0 and 5.1.0](docs/quality/QD-V433-COMPLIANCE.md)
 
 ## Security
