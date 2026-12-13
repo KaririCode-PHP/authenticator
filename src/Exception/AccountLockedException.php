@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
+use KaririCode\Contract\Exception\Unauthenticated;
+
 /**
  * A login refused because the account is locked after repeated failures.
  *
@@ -26,13 +28,16 @@ namespace KaririCode\Authenticator\Exception;
  *         $failure->lockedUntil; // DateTimeImmutable, or null when permanent
  *     }
  *
- * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting).
+ * Family Unauthenticated (ADR-013): an edge answers it like any refused
+ * login, so a lock does not tell a caller that the account exists.
+ *
+ * References: ADR-012, ADR-013; NIST SP 800-63B-4 §3.2.2 (rate limiting).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
  *
  * @api
  */
-final class AccountLockedException extends AuthenticatorException
+final class AccountLockedException extends AuthenticatorException implements Unauthenticated
 {
     public const int TEMPORARILY = 8810;
     public const int PERMANENTLY = 8811;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
+use KaririCode\Contract\Exception\Unauthenticated;
+
 /**
  * A token the login layer issued that was revoked before its expiry.
  *
@@ -24,14 +26,16 @@ namespace KaririCode\Authenticator\Exception;
  *
  *     $result->failure?->getCode(); // 8834: a retired refresh token came back
  *
- * References: ADR-006 (refresh families), ADR-008 (revocation at the edge),
+ * Family Unauthenticated (ADR-013).
+ *
+ * References: ADR-006 (refresh families), ADR-008 (revocation at the edge), ADR-013,
  * ADR-012; RFC 9700 §4.14.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
  *
  * @api
  */
-final class TokenRevokedException extends AuthenticatorException
+final class TokenRevokedException extends AuthenticatorException implements Unauthenticated
 {
     public const int REFRESH_REUSE = 8834;
 

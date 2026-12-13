@@ -109,7 +109,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | Contract (local) | 22 interfaces in `Contract/` |
 | Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface, Exception\Configuration, Exception\Validation |
 | Enum | AuthenticationScheme, FailureReason, AuthenticationLevel (backed); HashAlgorithm, LoginStatus, MfaMethod, TokenType (pure) |
-| Exception | AuthenticatorException (abstract root) → AuthenticationException, ConfigurationException (`Configuration`), PasswordPolicyViolationException (`Validation`), and the login failures on the root only |
+| Exception | AuthenticatorException (abstract root) → AuthenticationException (`Unauthenticated`), ConfigurationException (`Configuration`), PasswordPolicyViolationException (`Validation`), the login failures (`Unauthenticated`) and RateLimitExceededException (`ResourceExhausted`) (ADR-013) |
 
 ## 5. Contracts
 
@@ -294,9 +294,12 @@ code maps by +1790 (ADR-012).
 | 8880–8883 | `ConfigurationException` (`Configuration`) | provider not registered, invalid policy, invalid value, unusable signing key |
 | 8890–8892 | `PasswordPolicyViolationException` (`Validation`) | violations, breached, breach check unavailable |
 
-No contract family maps to 401, 423 or 429; those exceptions implement only
-the root `ExceptionInterface` until the contract adds one (ADR-009). Login
-failures travel inside `LoginResult` and are not thrown.
+kariricode/contract 2.14 adds the families of 401 and 429 (ADR-013): the
+login failures and `AuthenticationException` implement `Unauthenticated`, a
+locked account included, and `RateLimitExceededException` implements
+`ResourceExhausted`. Login failures travel inside `LoginResult` and are not
+thrown; an application that throws one gets 401 or 429 from an edge that
+encodes failures by category.
 
 ## 9. Security Considerations
 

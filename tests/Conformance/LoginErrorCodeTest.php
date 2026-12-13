@@ -16,7 +16,9 @@ use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\ContainerFailure;
 use KaririCode\Contract\Exception\NotFound;
 use KaririCode\Contract\Exception\Protocol;
+use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
 use PHPUnit\Framework\TestCase;
 
@@ -94,16 +96,26 @@ final class LoginErrorCodeTest extends TestCase
         self::assertSame($codes, array_values(array_unique($codes)));
     }
 
-    public function testOnlyThePolicyViolationJoinsAContractFamily(): void
+    /** ADR-013: the families of kariricode/contract 2.14 give the login failures their answer at an edge. */
+    public function testEachLoginFailureJoinsTheFamilyOfItsAnswer(): void
     {
-        $families = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
+        $families = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Unauthenticated::class, ResourceExhausted::class];
+        $expected = [
+            LoginFailedException::class => [Unauthenticated::class],
+            AccountLockedException::class => [Unauthenticated::class],
+            TokenRevokedException::class => [Unauthenticated::class],
+            MfaFailedException::class => [Unauthenticated::class],
+            RateLimitExceededException::class => [ResourceExhausted::class],
+            PasswordPolicyViolationException::class => [Validation::class],
+        ];
 
         foreach (array_keys(self::BLOCKS) as $class) {
             $joined = array_values(array_filter($families, static fn(string $family): bool => is_a($class, $family, true)));
 
-            // No kariricode/contract family maps to 401, 423 or 429 (ADR-009):
-            // the login failures belong to the root only.
-            self::assertSame($class === PasswordPolicyViolationException::class ? [Validation::class] : [], $joined, $class);
+            self::assertSame($expected[$class], $joined, $class);
         }
+
+        self::assertTrue((new \ReflectionClass(RateLimitExceededException::class))->implementsInterface(Runtime::class), 'ResourceExhausted is a Runtime subfamily');
+        self::assertSame(30, RateLimitExceededException::login(30)->retryAfterSeconds);
     }
 }

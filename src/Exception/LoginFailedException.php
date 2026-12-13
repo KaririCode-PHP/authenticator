@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
+use KaririCode\Contract\Exception\Unauthenticated;
+
 /**
  * Why a login did not succeed, carried by the LoginResult for the audit log.
  *
@@ -28,14 +30,16 @@ namespace KaririCode\Authenticator\Exception;
  *     $result = $login->login($credentials, $context);
  *     $result->failure?->getCode(); // 8800 for a wrong password or an unknown account
  *
- * References: ADR-010, ADR-012; OWASP Authentication Cheat Sheet
+ * Family Unauthenticated (ADR-013).
+ *
+ * References: ADR-010, ADR-012, ADR-013; OWASP Authentication Cheat Sheet
  * (authentication responses).
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
  *
  * @api
  */
-final class LoginFailedException extends AuthenticatorException
+final class LoginFailedException extends AuthenticatorException implements Unauthenticated
 {
     public const int INVALID_CREDENTIALS = 8800;
     public const int PROVIDER_REJECTED = 8801;

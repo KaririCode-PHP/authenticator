@@ -5,6 +5,20 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- `AuthenticationException`, `LoginFailedException`, `MfaFailedException`,
+  `TokenRevokedException` and `AccountLockedException` implement
+  `Unauthenticated`, and `RateLimitExceededException` implements
+  `ResourceExhausted`, the families kariricode/contract 2.14 adds for 401 and
+  429. Without a family, an edge that encodes failures by category (KaririCode
+  Specification ADR-001) answered them 500 and reported them as defects
+  (ADR-013). Codes, messages and factories do not change.
+
+### Changed
+
+- Requires kariricode/contract `^2.14.1`.
+
 ## [5.1.0] - 2026-12-07
 
 Writing the requirement-level ASVS 5.0 map in `SECURITY.md` found three gaps

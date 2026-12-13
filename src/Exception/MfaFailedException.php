@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
+use KaririCode\Contract\Exception\Unauthenticated;
+
 /**
  * A second-factor check that did not pass.
  *
@@ -24,14 +26,16 @@ namespace KaririCode\Authenticator\Exception;
  *
  *     $result->failure?->getCode(); // 8860 for a wrong or replayed code
  *
- * References: ADR-012; RFC 6238; OWASP Multifactor Authentication Cheat
+ * Family Unauthenticated (ADR-013).
+ *
+ * References: ADR-012, ADR-013; RFC 6238; OWASP Multifactor Authentication Cheat
  * Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
  *
  * @api
  */
-final class MfaFailedException extends AuthenticatorException
+final class MfaFailedException extends AuthenticatorException implements Unauthenticated
 {
     public const int INVALID_CODE = 8860;
     public const int NOT_ENROLLED = 8864;
