@@ -581,7 +581,7 @@ Exception/      AuthenticatorException → AuthenticationException, Configuratio
 
 - JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
 - The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
-- An `AuthenticationException` that reaches a generic error edge maps to 500 unless the edge maps it ([ADR-009](docs/adr/ADR-009-contract-2-11-alignment.md)).
+- An `AuthenticationException` or a login failure that reaches an edge encoding failures by category answers 401 (`Unauthenticated`); a throttled login answers 429 with Retry-After (`ResourceExhausted`) ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md)).
 
 ## Errors
 
@@ -602,7 +602,10 @@ Exception/      AuthenticatorException → AuthenticationException, Configuratio
 | 8890–8892 | password policy violations / breached password / breach check unavailable |
 
 Package range: AU **8400–8499** (verification) and **8800–8899** (login),
-registered in CODE-BLOCKS.md of kariricode/exception. A login code from 4.1
+registered in CODE-BLOCKS.md of kariricode/exception. Families: the login
+failures and `AuthenticationException` are `Unauthenticated`, the login rate
+limit `ResourceExhausted`, the password policy `Validation`, the configuration
+`Configuration` (ADR-013). A login code from 4.1
 maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance

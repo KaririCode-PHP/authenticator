@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
+use KaririCode\Contract\Exception\ResourceExhausted;
+
 /**
  * An attempt refused by a rate limiter before any credential was checked.
  *
@@ -23,13 +25,16 @@ namespace KaririCode\Authenticator\Exception;
  *
  *     $failure->retryAfterSeconds; // seconds for a Retry-After header
  *
- * References: ADR-012; RFC 6585 §4; RFC 9110 §10.2.3.
+ * Family ResourceExhausted (kariricode/contract 2.14): an edge answers 429
+ * with Retry-After, and a retry waits retryAfterSeconds (ADR-013).
+ *
+ * References: ADR-012, ADR-013; RFC 6585 §4; RFC 9110 §10.2.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6585#section-4
  *
  * @api
  */
-final class RateLimitExceededException extends AuthenticatorException
+final class RateLimitExceededException extends AuthenticatorException implements ResourceExhausted
 {
     public const int LOGIN = 8870;
 

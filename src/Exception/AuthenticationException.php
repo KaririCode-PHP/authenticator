@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Exception;
 
 use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Contract\Exception\Unauthenticated;
 
 /**
  * A failed authentication, for callers that prefer exceptions to results.
@@ -36,14 +37,17 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *         $e->httpStatusCode();  // 401
  *     }
  *
- * References: ADR-009 (no kariricode/contract family covers 401 yet); Spec
- * v4.3.3 §8.4.
+ * Family Unauthenticated (kariricode/contract 2.14): an edge answers 401
+ * with a challenge, gRPC UNAUTHENTICATED (ADR-013).
+ *
+ * References: ADR-009, ADR-013; Spec v4.3.3 §8.4; KaririCode Specification
+ * ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2
  *
  * @api
  */
-final class AuthenticationException extends AuthenticatorException
+final class AuthenticationException extends AuthenticatorException implements Unauthenticated
 {
     public function __construct(
         public readonly FailureReason $reason,

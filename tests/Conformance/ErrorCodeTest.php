@@ -13,6 +13,7 @@ use KaririCode\Contract\Exception\ExceptionInterface;
 use KaririCode\Contract\Exception\NotFound;
 use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
 use PHPUnit\Framework\TestCase;
 
@@ -78,8 +79,10 @@ final class ErrorCodeTest extends TestCase
         self::assertInstanceOf(Configuration::class, $configuration);
         self::assertInstanceOf(ExceptionInterface::class, $authentication);
 
-        // No kariricode/contract 2.11 family maps to 401 (ADR-009): until one is
-        // added, AuthenticationException belongs to the root only.
+        // kariricode/contract 2.14 adds Unauthenticated, the family of 401 (ADR-013),
+        // and AuthenticationException joins it alone.
+        self::assertTrue((new \ReflectionClass($authentication))->implementsInterface(Unauthenticated::class));
+
         foreach ([Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class] as $family) {
             self::assertNotInstanceOf($family, $authentication);
         }
