@@ -8,6 +8,7 @@ declare(strict_types=1);
 // The PSR-7/15/17 packages in require-dev are not tools: the HTTP
 // middleware tests need them, and they resolve in the runtime's tree.
 return [
+    'quality_profile' => 'kariricode',
     'root_configs' => true,
     'tools' => [
         'phpunit' => '11.5.56',
