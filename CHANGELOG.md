@@ -3,7 +3,7 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
-## [Unreleased]
+## [5.2.0] - 2026-12-12
 
 ### Fixed
 

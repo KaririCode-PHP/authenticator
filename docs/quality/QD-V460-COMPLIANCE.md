@@ -1,12 +1,13 @@
 # QD-V460-COMPLIANCE: kariricode/authenticator
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `7a498e79a13da0df607a8839cfbf27de254309e3`
-(2026-12-12), [run 48994100104](https://github.com/KaririCode-PHP/authenticator/actions/runs/48994100104), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of pull request #7 at `8e33bde` (2026-12-12),
+[run 49043855005](https://github.com/KaririCode-PHP/authenticator/actions/runs/49043855005), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
 tools locked in `devkit.lock`. The component version is the next release
-from this revision (4.x-dev).
+from this revision (5.2.0); the release adds only documentation to that
+tree: the date in `CHANGELOG.md` and this record.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -20,18 +21,19 @@ from this revision (4.x-dev).
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 534 methods within the §13 budgets of the Specification 4.6.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 129 file(s) in 216 ms, 0 finding(s), 0 accepted by the baseline | pass |
-| Unit tests | `composer test` | every suite passes; failOn* set | 1545 tests, 9321 assertions | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 129 file(s) in 212 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Unit tests | `composer test` | every suite passes; failOn* set | 1545 tests, 9324 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 96%, mutation code coverage 100%, 71 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
-| Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
+| Specification | `kcode spec:check` | 0 failed | passed (8 passed, 0 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 21 examples: 1 passed, 0 failed, 20 illustrative not run. | pass |
 
 PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty. Complexity accepts 1 legacy breach(es) of the §13 budgets, listed in `tools/complexity-baseline.json` (§13.2).
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` ([run 48994100104](https://github.com/KaririCode-PHP/authenticator/actions/runs/48994100104)).
+CI repeats every row above on each push to `main` and on each pull request
+([run 49043855005](https://github.com/KaririCode-PHP/authenticator/actions/runs/49043855005)).
 
 ## Not automated
 
@@ -47,4 +49,3 @@ Open, not scored (E-006):
 | Item | Owner |
 |---|---|
 | Signed tag for the release (§32.2) | author |
-| Dependency review in CI needs the repository's dependency graph | author |
