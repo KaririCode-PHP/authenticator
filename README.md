@@ -59,7 +59,7 @@ routers and handlers type against kariricode/contract instead of this package.
 |---|---|
 | PHP ≥ 8.4, `ext-openssl` | everything (RS*/ES* signing and verification) |
 | `psr/clock` ^1.0 | everything (installed automatically) |
-| `kariricode/contract` ^2.11 | `Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
+| `kariricode/contract` ^2.11 | `Core\Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
 | `psr/http-server-middleware`, `psr/http-factory` | `HttpAuthenticationMiddleware` |
 | `psr/http-client`, `psr/http-factory` | `HibpBreachedPasswordChecker` (PSR-18/17) |
 | `psr/simple-cache` (optional) | caching Pwned Passwords ranges |
@@ -83,11 +83,11 @@ composer require kariricode/authenticator
 ```php
 // illustrative — $issuerPublicKeyPem comes from your application or an earlier example
 use KaririCode\Authenticator\AuthenticationPipeline;
-use KaririCode\Authenticator\Extractor\HttpCredentialExtractor;
-use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Integration\HttpAuthenticationMiddleware;
-use KaririCode\Authenticator\Validator\JwtValidationPolicy;
-use KaririCode\Authenticator\Validator\JwtValidator;
 
 $pipeline = new AuthenticationPipeline(
     extractor: new HttpCredentialExtractor(),
@@ -118,16 +118,16 @@ realm="orders"`; with an invalid one, `error="invalid_token"` is added.
 
 ```php
 // illustrative — $users comes from your application or an earlier example
-use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
-use KaririCode\Authenticator\Bridge\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Core\LoginGuard;
 use KaririCode\Authenticator\Core\LoginOrchestrator;
 use KaririCode\Authenticator\Core\ProviderRegistry;
+use KaririCode\Authenticator\Core\Security\AccountLockout;
+use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+use KaririCode\Authenticator\Core\Session\Sessions;
 use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Provider\PasswordProvider;
-use KaririCode\Authenticator\Security\AccountLockout;
-use KaririCode\Authenticator\Security\Argon2idHasher;
-use KaririCode\Authenticator\Session\Sessions;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
@@ -170,9 +170,9 @@ RSA ≥ 2048 bits; ES* keys EC on the algorithm's curve (ADR-005).
 
 ```php
 // illustrative — $hmacSecretOf32BytesOrMore comes from your application or an earlier example
-use KaririCode\Authenticator\Validator\InMemoryReplayGuard;
-use KaririCode\Authenticator\Validator\JwtValidationPolicy;
-use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Core\Validator\JwtValidator;
 
 $validator = new JwtValidator(
     keys: ['default' => $hmacSecretOf32BytesOrMore],
@@ -185,7 +185,7 @@ $validator = new JwtValidator(
 
 ```php
 // illustrative — $plaintextKey comes from your application or an earlier example
-use KaririCode\Authenticator\Validator\ApiKeyValidator;
+use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
 
 $keys = ApiKeyValidator::fromPlaintext([
     'billing-2026' => ['key' => $plaintextKey, 'roles' => ['billing']],
@@ -201,7 +201,7 @@ Keys are read from `X-API-Key`. Query-string keys are disabled unless you pass
 
 ```php
 // illustrative — $userRepository comes from your application or an earlier example
-use KaririCode\Authenticator\Validator\BasicValidator;
+use KaririCode\Authenticator\Core\Validator\BasicValidator;
 
 $basic = BasicValidator::fromHashMap([
     'alice' => ['hash' => password_hash('s3cret', PASSWORD_DEFAULT), 'roles' => ['admin']],
@@ -212,7 +212,7 @@ $basic = new BasicValidator($userRepository->verify(...)); // closure returning 
 ### mTLS client certificates
 
 ```php
-use KaririCode\Authenticator\Validator\ClientCertValidator;
+use KaririCode\Authenticator\Core\Validator\ClientCertValidator;
 
 $mtls = new ClientCertValidator(
     allowedDns: ['CN=billing-svc,O=Acme'],
@@ -231,12 +231,12 @@ values.
 
 ```php
 // illustrative — $jwtValidator comes from your application or an earlier example
-use KaririCode\Authenticator\Extractor\ChainExtractor;
-use KaririCode\Authenticator\Extractor\MetadataCredentialExtractor;
-use KaririCode\Authenticator\Validator\ChainValidator;
 use KaririCode\Authenticator\AuthenticationPipeline;
-use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
-use KaririCode\Authenticator\Extractor\HttpCredentialExtractor;
+use KaririCode\Authenticator\Core\Extractor\ChainExtractor;
+use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+use KaririCode\Authenticator\Core\Extractor\MetadataCredentialExtractor;
+use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Core\Validator\ChainValidator;
 
 $pipeline = new AuthenticationPipeline(
     new ChainExtractor(new HttpCredentialExtractor(), new MetadataCredentialExtractor()),
@@ -251,7 +251,7 @@ $pipeline->authenticate($request)->identity->scheme; // scheme actually validate
 ```php
 // illustrative — needs kariricode/grpc
 use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
-use KaririCode\Grpc\Handler\InterceptorPipeline;
+use KaririCode\Grpc\Core\Handler\InterceptorPipeline;
 
 $interceptors = (new InterceptorPipeline())->pipe(new GrpcAuthenticationInterceptor($pipeline));
 // handler: $request->metadata->get(GrpcAuthenticationInterceptor::SUBJECT_KEY)
@@ -264,7 +264,7 @@ return UNAUTHENTICATED (16), internal errors UNAVAILABLE (14).
 
 ```php
 // illustrative — $negotiator comes from your application or an earlier example
-use KaririCode\Authenticator\Extractor\HandshakeCredentialExtractor;
+use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
 
 $parsed = $negotiator->parseRequest($rawUpgradeRequest);          // kariricode/websocket
 $credential = (new HandshakeCredentialExtractor())->extract($parsed['headers']);
@@ -275,8 +275,8 @@ $credential = (new HandshakeCredentialExtractor())->extract($parsed['headers']);
 
 ```php
 // illustrative — $pipeline comes from your application or an earlier example
-use KaririCode\Authenticator\Observability\AuthenticationMetrics;
-use KaririCode\Authenticator\Observability\ObservedAuthenticator;
+use KaririCode\Authenticator\Core\Observability\AuthenticationMetrics;
+use KaririCode\Authenticator\Core\Observability\ObservedAuthenticator;
 
 $metrics = new AuthenticationMetrics();
 $authenticator = new ObservedAuthenticator($pipeline, $metrics, $yourTracingObserver);
@@ -287,8 +287,8 @@ $authenticator = new ObservedAuthenticator($pipeline, $metrics, $yourTracingObse
 
 ```php
 // illustrative — $pipeline comes from your application or an earlier example
-use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Enum\FailureReason;
+use KaririCode\Authenticator\Exception\AuthenticationException;
 
 try {
     $identity = $pipeline->authenticate($request)->requireIdentity();
@@ -311,14 +311,14 @@ Tokens revoked by the issuer (logout, password change) are refused before
 
 ```php
 // illustrative — $jwtValidator comes from your application or an earlier example
-use KaririCode\Authenticator\Validator\RevocationCheckingValidator;
+use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
 
 $validator = new RevocationCheckingValidator($jwtValidator, $revocationList);
 // $revocationList->isRevoked($jti, $sub, $iat) reads the issuer's store
 ```
 
 The decorated validator then needs `jti`, `sub` and `iat`; a revoked token
-fails as `FailureReason::Revoked` (8426). `Security\RevocationStore` is the
+fails as `FailureReason::Revoked` (8426). `Core\Security\RevocationStore` is the
 login layer's implementation of `RevocationList`.
 
 ### Request context
@@ -363,8 +363,8 @@ legacy store) plugs into `ProviderRegistry`.
 
 ```php
 // illustrative — $psr18Client comes from your application or an earlier example
-use KaririCode\Authenticator\Security\HibpBreachedPasswordChecker;
-use KaririCode\Authenticator\Security\PasswordPolicyEnforcer;
+use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
+use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
 
 $enforcer = new PasswordPolicyEnforcer(
@@ -384,14 +384,14 @@ reached the password is refused (8892), never accepted unchecked.
 
 ```php
 // illustrative — $totpProvider comes from your application or an earlier example
-use KaririCode\Authenticator\Core\SecondFactor;
-use KaririCode\Authenticator\Enum\MfaMethod;
-use KaririCode\Authenticator\Mfa\MfaChallenges;
-use KaririCode\Authenticator\Mfa\MfaProviders;
-use KaririCode\Authenticator\Security\AccountLockout;
-use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Core\LoginOrchestrator;
+use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+use KaririCode\Authenticator\Core\SecondFactor;
+use KaririCode\Authenticator\Core\Security\AccountLockout;
+use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Enum\MfaMethod;
 
 $secondFactor = new SecondFactor(
     new MfaProviders($totpProvider, $backupCodeProvider),
@@ -441,7 +441,7 @@ application's own session.
 
 ```php
 // illustrative — $rememberStorage comes from your application or an earlier example
-use KaririCode\Authenticator\Session\RememberMe;
+use KaririCode\Authenticator\Core\Session\RememberMe;
 
 $rememberMe = new RememberMe($rememberStorage, $revocations);   // RevocationStore
 $cookie = $rememberMe->issue($identity)->value;
@@ -458,9 +458,9 @@ password before anything sensitive.
 
 ```php
 // illustrative — $privateKeyPem comes from your application or an earlier example
-use KaririCode\Authenticator\Token\JwtIssuer;
-use KaririCode\Authenticator\Token\JwtTokens;
-use KaririCode\Authenticator\Token\OpenSslJwtSigner;
+use KaririCode\Authenticator\Core\Token\JwtIssuer;
+use KaririCode\Authenticator\Core\Token\JwtTokens;
+use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
 
 $issuer = new JwtIssuer(new OpenSslJwtSigner($privateKeyPem, 'ES256', '2026-12'), 'https://auth.example.com', 'orders-api');
 $tokens = new JwtTokens($issuer, $revocations, $users);
@@ -504,8 +504,8 @@ account.
 
 ```php
 // illustrative — $logger comes from your application or an earlier example
-use KaririCode\Authenticator\Bridge\PsrAuditLogger;
 use KaririCode\Authenticator\Event\EventSink;
+use KaririCode\Authenticator\Integration\PsrAuditLogger;
 
 $events = new EventSink((new PsrAuditLogger($logger))(...));
 $events = new EventSink(static fn(object $event) => $dispatcher->dispatch($event));   // PSR-14
@@ -622,7 +622,7 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 | OWASP ASVS 5.0 | Status |
 |---|---|
 | V6 Authentication — password rules, breached passwords, throttling and lockout, generic answers, MFA (TOTP, recovery codes) | implemented in the login layer |
-| V7 Session Management — server-side sessions, 256-bit tokens stored as digests, idle and absolute timeouts, regeneration, revoke-all | implemented (`Session/`) |
+| V7 Session Management — server-side sessions, 256-bit tokens stored as digests, idle and absolute timeouts, regeneration, revoke-all | implemented (`Core/Session/`) |
 | 9.1.1 verify before use · 9.1.2 allowlist + key-confusion control · 9.1.3 trusted keys | implemented |
 | 9.2.1 `exp`/`nbf` · 9.2.2 token type · 9.2.3 audience | implemented (type/audience via policy) |
 | 9.2.4 audience restriction at the issuer | `JwtIssuer` binds one audience per issuer |
@@ -642,7 +642,7 @@ tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 ```
 
 kariricode/contract 2.11: `Identity` and `AnonymousIdentity` implement
-`Security\Identity` (including its semantics: a present `null` claim reads as
+`Core\Security\Identity` (including its semantics: a present `null` claim reads as
 `null`, roles and scopes without duplicates); `ConfigurationException`
 implements the `Configuration` family (ADR-009). Secrets come from
 `random_bytes()` rather than an injected engine — a declared exception to Spec

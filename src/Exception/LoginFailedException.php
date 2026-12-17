@@ -16,7 +16,7 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8800–8809.
  * The login layer returns it inside a
- * {@see \KaririCode\Authenticator\Result\LoginResult}; it is not thrown.
+ * {@see \KaririCode\Authenticator\Core\Result\LoginResult}; it is not thrown.
  *
  * Preconditions: the message is for logs only; a client gets the same answer
  * for every cause, so an unknown account and a wrong password look alike.
@@ -49,7 +49,7 @@ final class LoginFailedException extends AuthenticatorException implements Unaut
 
     private function __construct(string $message, int $code, ?\Throwable $previous = null)
     {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(message: $message, code: $code, previous: $previous);
     }
 
     public static function invalidCredentials(): self
@@ -75,6 +75,6 @@ final class LoginFailedException extends AuthenticatorException implements Unaut
     /** A provider that failed instead of answering, such as an account store that is down. */
     public static function providerFailed(string $provider, \Throwable $previous): self
     {
-        return new self(sprintf('Login provider "%s" failed', $provider), self::PROVIDER_FAILED, $previous);
+        return new self(message: sprintf('Login provider "%s" failed', $provider), code: self::PROVIDER_FAILED, previous: $previous);
     }
 }

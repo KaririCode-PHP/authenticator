@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Provider;
 
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Provider\PasswordProvider;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Tests\Fixtures\CheapHasher;
-use KaririCode\Authenticator\Tests\Fixtures\FrozenClock;
-use KaririCode\Authenticator\Tests\Fixtures\InMemoryUserProvider;
+use KaririCode\Authenticator\Tests\Fixture\CheapHasher;
+use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryUserProvider;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\UserAccount;

@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 5.x | yes |
-| < 5.0 | no: 4.1 and the untagged 4.2 code bases were merged into 5.0.0 (ADR-012) |
+| 6.x | yes |
+| < 6.0 | no |
 
 ## Reporting a vulnerability
 

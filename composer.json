@@ -47,13 +47,13 @@
         "psr/http-server-middleware": "Required by Integration\\HttpAuthenticationMiddleware (PSR-15)",
         "psr/http-factory": "Required by Integration\\HttpAuthenticationMiddleware (PSR-17 response factory)",
         "kariricode/http": "PSR-7/17 implementation and ClientCertificateMiddleware (mTLS request attribute)",
-        "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor",
-        "kariricode/websocket": "Handshake headers for Extractor\\HandshakeCredentialExtractor",
-        "psr/http-client": "PSR-18 client for Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
-        "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Security\\HibpBreachedPasswordChecker",
-        "ext-redis": "Required by Bridge\\RedisCounterStore and Bridge\\RedisOpaqueTokenStorage",
-        "ext-pdo": "Required by Bridge\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
-        "psr/log": "PSR-3 logger for Bridge\\PsrAuditLogger, the audit trail of logins"
+        "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor (^5.0)",
+        "kariricode/websocket": "Handshake headers for Core\\Extractor\\HandshakeCredentialExtractor",
+        "psr/http-client": "PSR-18 client for Core\\Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
+        "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Core\\Security\\HibpBreachedPasswordChecker",
+        "ext-redis": "Required by Integration\\RedisCounterStore and Integration\\RedisOpaqueTokenStorage",
+        "ext-pdo": "Required by Integration\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
+        "psr/log": "PSR-3 logger for Integration\\PsrAuditLogger, the audit trail of logins"
     },
     "autoload": {
         "psr-4": {
@@ -63,7 +63,7 @@
     "autoload-dev": {
         "psr-4": {
             "KaririCode\\Authenticator\\Tests\\": "tests/",
-            "KaririCode\\Grpc\\": "tests/Stubs/Grpc/"
+            "KaririCode\\Grpc\\": "tests/Support/Grpc/"
         }
     },
     "scripts": {
@@ -116,7 +116,7 @@
             "error-code-range": "AU 8400–8499, 8800–8899"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "6.x-dev"
         }
     },
     "minimum-stability": "stable",

@@ -9,23 +9,23 @@ use KaririCode\Authenticator\Contract\Credential;
 use KaririCode\Authenticator\Contract\CredentialExtractor;
 use KaririCode\Authenticator\Contract\IdentityProvider;
 use KaririCode\Authenticator\Contract\TokenValidator;
-use KaririCode\Authenticator\Credential\BearerToken;
-use KaririCode\Authenticator\Credential\ClientCertCredential;
+use KaririCode\Authenticator\Core\Credential\BearerToken;
+use KaririCode\Authenticator\Core\Credential\ClientCertCredential;
+use KaririCode\Authenticator\Core\Extractor\MetadataCredentialExtractor;
+use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+use KaririCode\Authenticator\Core\Result\ValidationResult;
+use KaririCode\Authenticator\Core\Validator\ChainValidator;
+use KaririCode\Authenticator\Core\Validator\ClientCertValidator;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Extractor\MetadataCredentialExtractor;
-use KaririCode\Authenticator\Identity\ClaimsIdentityProvider;
-use KaririCode\Authenticator\Result\ValidationResult;
-use KaririCode\Authenticator\Tests\Fixtures\FrozenClock;
-use KaririCode\Authenticator\Tests\Fixtures\Jwt;
-use KaririCode\Authenticator\Validator\ChainValidator;
-use KaririCode\Authenticator\Validator\ClientCertValidator;
-use KaririCode\Authenticator\Validator\JwtValidationPolicy;
-use KaririCode\Authenticator\Validator\JwtValidator;
+use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
+use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use KaririCode\Contract\Security\Identity as IdentityContract;
-use KaririCode\Grpc\Message\GrpcRequest;
-use KaririCode\Grpc\Message\Metadata;
+use KaririCode\Grpc\Core\Message\GrpcRequest;
+use KaririCode\Grpc\Core\Message\Metadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -241,7 +241,7 @@ final class FailClosedTest extends TestCase
     /** Tokens the issuer revoked are rejected even though their signature and exp are valid. */
     public function testRevokedTokensAreRejected(): void
     {
-        $validator = new \KaririCode\Authenticator\Validator\RevocationCheckingValidator(
+        $validator = new \KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator(
             $this->jwt(),
             new class implements \KaririCode\Authenticator\Contract\RevocationList {
                 public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool

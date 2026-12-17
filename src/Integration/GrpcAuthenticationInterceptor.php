@@ -7,9 +7,9 @@ namespace KaririCode\Authenticator\Integration;
 use KaririCode\Authenticator\Contract\Authenticator;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Grpc\Contract\Interceptor;
-use KaririCode\Grpc\Message\GrpcRequest;
-use KaririCode\Grpc\Message\GrpcResponse;
-use KaririCode\Grpc\Message\Status;
+use KaririCode\Grpc\Core\Message\GrpcRequest;
+use KaririCode\Grpc\Core\Message\GrpcResponse;
+use KaririCode\Grpc\Core\Message\Status;
 
 /**
  * gRPC interceptor that authenticates the call or answers UNAUTHENTICATED.

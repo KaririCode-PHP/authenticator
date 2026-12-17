@@ -15,10 +15,10 @@ use KaririCode\Contract\Exception\Unauthenticated;
  * {@see clientMessage()} is the only text meant for clients.
  *
  * Spec v4.3.3: final exception with semantic factories. The pipeline itself
- * returns {@see \KaririCode\Authenticator\Result\AuthenticationResult};
+ * returns {@see \KaririCode\Authenticator\Core\Result\AuthenticationResult};
  * this exception is raised by
  * {@see
- * \KaririCode\Authenticator\Result\AuthenticationResult::requireIdentity()}.
+ * \KaririCode\Authenticator\Core\Result\AuthenticationResult::requireIdentity()}.
  *
  * Preconditions: the code is the reason's (8410–8429); the message may hold
  * internal detail and must not reach clients — use clientMessage().
@@ -55,9 +55,9 @@ final class AuthenticationException extends AuthenticatorException implements Un
         ?\Throwable $previous = null,
     ) {
         parent::__construct(
-            $internalDetail !== '' ? $internalDetail : $reason->clientMessage(),
-            $reason->errorCode(),
-            $previous,
+            message: $internalDetail !== '' ? $internalDetail : $reason->clientMessage(),
+            code: $reason->errorCode(),
+            previous: $previous,
         );
     }
 

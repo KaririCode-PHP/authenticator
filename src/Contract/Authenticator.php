@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 
 /**
  * Turns a protocol request into an authentication decision.

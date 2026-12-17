@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Exception;
 
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\DiagnosticText;
-use KaririCode\Authenticator\Result\AuthenticationResult;
-use KaririCode\Authenticator\Result\ValidationResult;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

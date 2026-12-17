@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Core\Identity\Identity;
 
 /**
  * Where opaque tokens live: the identity each token stands for, under the

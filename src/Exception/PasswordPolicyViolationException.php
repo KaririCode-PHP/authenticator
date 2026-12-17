@@ -46,7 +46,7 @@ final class PasswordPolicyViolationException extends AuthenticatorException impl
      */
     private function __construct(string $message, int $code, public readonly array $violations, ?\Throwable $previous = null)
     {
-        parent::__construct($message, $code, $previous);
+        parent::__construct(message: $message, code: $code, previous: $previous);
     }
 
     /**
@@ -54,25 +54,25 @@ final class PasswordPolicyViolationException extends AuthenticatorException impl
      */
     public static function violations(array $violations): self
     {
-        return new self('The password does not meet the policy', self::VIOLATIONS, $violations);
+        return new self(message: 'The password does not meet the policy', code: self::VIOLATIONS, violations: $violations);
     }
 
     public static function breached(): self
     {
         return new self(
-            'The password appears in a known data breach',
-            self::BREACHED,
-            ['the password appears in a known data breach'],
+            message: 'The password appears in a known data breach',
+            code: self::BREACHED,
+            violations: ['the password appears in a known data breach'],
         );
     }
 
     public static function breachCheckUnavailable(?\Throwable $previous = null): self
     {
         return new self(
-            'The breach check is unavailable; the password cannot be accepted now',
-            self::BREACH_CHECK_UNAVAILABLE,
-            ['the password could not be checked; try again later'],
-            $previous,
+            message: 'The breach check is unavailable; the password cannot be accepted now',
+            code: self::BREACH_CHECK_UNAVAILABLE,
+            violations: ['the password could not be checked; try again later'],
+            previous: $previous,
         );
     }
 }

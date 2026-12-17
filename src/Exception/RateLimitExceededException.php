@@ -47,6 +47,6 @@ final class RateLimitExceededException extends AuthenticatorException implements
     {
         $seconds = max(1, $retryAfterSeconds);
 
-        return new self(sprintf('Too many login attempts; retry after %d s', $seconds), self::LOGIN, $seconds);
+        return new self(message: sprintf('Too many login attempts; retry after %d s', $seconds), code: self::LOGIN, retryAfterSeconds: $seconds);
     }
 }

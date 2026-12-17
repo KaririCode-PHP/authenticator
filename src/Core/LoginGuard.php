@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Security\CredentialStuffingDetector;
 use KaririCode\Contract\Resilience\RateLimitDecision;
 use KaririCode\Contract\Resilience\RateLimiter;
 

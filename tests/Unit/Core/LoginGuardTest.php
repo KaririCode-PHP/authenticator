@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
-use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
 use KaririCode\Authenticator\Core\LoginGuard;
 use KaririCode\Authenticator\Core\ProviderRegistry;
+use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Security\AccountLockout;
+use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Security\AccountLockout;
-use KaririCode\Authenticator\Security\CredentialStuffingDetector;
-use KaririCode\Authenticator\Tests\Fixtures\FixedLoginProvider;
-use KaririCode\Authenticator\Tests\Fixtures\InMemoryRateLimiter;
-use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+use KaririCode\Authenticator\Tests\Fixture\FixedLoginProvider;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryRateLimiter;
+use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use PHPUnit\Framework\TestCase;
 

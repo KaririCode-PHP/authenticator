@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\Login;
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Event\EventSink;
@@ -13,7 +14,6 @@ use KaririCode\Authenticator\Event\LoginSucceeded;
 use KaririCode\Authenticator\Event\SecondFactorRequested;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Result\LoginResult;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
@@ -74,19 +74,19 @@ final readonly class LoginOrchestrator implements Login
             ? LoginResult::failed(LoginFailedException::invalidCredentials())
             : $this->guard->refusal($principal, $context->ipAddress);
         if ($refusal !== null) {
-            return $this->report($refusal, $principal, $credentials->provider, $context);
+            return $this->report(result: $refusal, account: $principal, provider: $credentials->provider, context: $context);
         }
 
-        $result = $this->verify(new Credentials($principal, $credentials->secret, $credentials->provider, $credentials->metadata));
+        $result = $this->verify(new Credentials(principal: $principal, secret: $credentials->secret, provider: $credentials->provider, metadata: $credentials->metadata));
         if ($result->identity === null) {
-            $answer = $result->status === LoginStatus::Failed ? $this->guard->failed($principal, $context->ipAddress, $result) : $result;
+            $answer = $result->status === LoginStatus::Failed ? $this->guard->failed(principal: $principal, ipAddress: $context->ipAddress, failure: $result) : $result;
 
-            return $this->report($answer, $principal, $credentials->provider, $context);
+            return $this->report(result: $answer, account: $principal, provider: $credentials->provider, context: $context);
         }
 
         $this->guard->succeeded($principal);
 
-        return $this->afterFirstFactor($result, $credentials->provider, $context, $deviceToken);
+        return $this->afterFirstFactor(firstFactor: $result, provider: $credentials->provider, context: $context, deviceToken: $deviceToken);
     }
 
     #[\Override]
@@ -94,12 +94,12 @@ final readonly class LoginOrchestrator implements Login
     {
         $provider = 'mfa:' . strtolower($method->name);
         if ($this->secondFactor === null) {
-            return $this->report(LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($provider)), '', $provider, $context);
+            return $this->report(result: LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($provider)), account: '', provider: $provider, context: $context);
         }
 
         $subject = $this->secondFactor->subject($challengeToken) ?? '';
 
-        return $this->report($this->secondFactor->complete($challengeToken, $method, $code), $subject, $provider, $context);
+        return $this->report(result: $this->secondFactor->complete(challengeToken: $challengeToken, method: $method, code: $code), account: $subject, provider: $provider, context: $context);
     }
 
     #[\Override]
@@ -107,10 +107,10 @@ final readonly class LoginOrchestrator implements Login
     {
         $identity = $firstFactor->identity;
         if ($identity === null) {
-            return $this->report($firstFactor, '', $provider, $context);
+            return $this->report(result: $firstFactor, account: '', provider: $provider, context: $context);
         }
 
-        return $this->report($this->secondFactor?->begin($identity, $deviceToken) ?? $firstFactor, $identity->subject, $provider, $context);
+        return $this->report(result: $this->secondFactor?->begin($identity, $deviceToken) ?? $firstFactor, account: $identity->subject, provider: $provider, context: $context);
     }
 
     private function verify(Credentials $credentials): LoginResult
@@ -131,9 +131,9 @@ final readonly class LoginOrchestrator implements Login
     {
         $identity = $result->identity;
         $this->events?->emit(match (true) {
-            $identity !== null => new LoginSucceeded($identity, $result->level, $provider, $context),
-            $result->status === LoginStatus::MfaRequired => new SecondFactorRequested($account, $provider, $context),
-            default => new LoginFailed($account, $provider, $result, $context),
+            $identity !== null => new LoginSucceeded(identity: $identity, level: $result->level, provider: $provider, context: $context),
+            $result->status === LoginStatus::MfaRequired => new SecondFactorRequested(subject: $account, provider: $provider, context: $context),
+            default => new LoginFailed(account: $account, provider: $provider, result: $result, context: $context),
         });
 
         return $result;
