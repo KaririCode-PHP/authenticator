@@ -53,10 +53,8 @@ final readonly class ClaimsIdentityProvider implements IdentityProvider
         }
 
         $scopes = self::stringList($claims[$this->scopesClaim] ?? null);
-        /** @var mixed $oauthScope */
-        $oauthScope = $claims['scope'] ?? null;
-        if ($scopes === [] && is_string($oauthScope)) {
-            $scopes = self::stringList(explode(' ', $oauthScope));
+        if ($scopes === [] && isset($claims['scope']) && is_string($claims['scope'])) {
+            $scopes = self::stringList(explode(' ', $claims['scope']));
         }
 
         return new Identity(
@@ -78,7 +76,7 @@ final readonly class ClaimsIdentityProvider implements IdentityProvider
         }
 
         $strings = [];
-        /** @var mixed $item */
+        /** @var mixed $item PHP cannot type a foreach variable, and Psalm reports the element of a mixed array as a MixedAssignment until it is checked (E-077) */
         foreach ($value as $item) {
             if (is_string($item) && $item !== '') {
                 $strings[] = $item;

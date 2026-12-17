@@ -51,7 +51,7 @@ final readonly class BackupCodeSet
     public static function generate(PasswordHasher $hasher, int $count = 10): self
     {
         if ($count < 1 || $count > 20) {
-            throw ConfigurationException::invalidValue('BackupCodeSet', sprintf('the count must be between 1 and 20, %d given', $count));
+            throw ConfigurationException::valueOutsideRange(subject: 'BackupCodeSet', setting: 'count', minimum: 1, maximum: 20);
         }
 
         $plain = [];

@@ -18,13 +18,15 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryExternalAccounts;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\SocialAuthorization;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SocialLoginTest extends TestCase
 {
     private const int NOW = 1_800_000_000;
 
-    public function testBeginDrawsAStateAndAnS256Pkce(): void
+    #[Test]
+    public function beginDrawsAStateAndAnS256Pkce(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $social = new SocialLogin(new InMemoryExternalAccounts(), new FrozenClock(self::NOW), $google);
@@ -42,7 +44,8 @@ final class SocialLoginTest extends TestCase
         self::assertNotSame($pending->codeVerifier, $again->codeVerifier);
     }
 
-    public function testBeginWithAnUnknownProviderFailsLoudly(): void
+    #[Test]
+    public function beginWithAnUnknownProviderFailsLoudly(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::PROVIDER_NOT_REGISTERED);
@@ -50,15 +53,17 @@ final class SocialLoginTest extends TestCase
         (new SocialLogin(new InMemoryExternalAccounts()))->begin('google');
     }
 
-    public function testTwoProvidersWithOneNameAreRefused(): void
+    #[Test]
+    public function twoProvidersWithOneNameAreRefused(): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('SocialLogin: two providers are named "google"');
+        $this->expectExceptionMessage('SocialLogin: two providers serve the same key');
 
         new SocialLogin(new InMemoryExternalAccounts(), null, new FakeSocialProvider('google', self::external()), new FakeSocialProvider('google', self::external()));
     }
 
-    public function testLinkedIdentityLogsItsAccountIn(): void
+    #[Test]
+    public function linkedIdentityLogsItsAccountIn(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1', roles: ['admin'])]), new FrozenClock(self::NOW), $google);
@@ -74,7 +79,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([['code-1', $pending->codeVerifier]], $google->exchanges);
     }
 
-    public function testLinkNeedsNoVerifiedEmailAndSkipsRegistration(): void
+    #[Test]
+    public function linkNeedsNoVerifiedEmailAndSkipsRegistration(): void
     {
         $accounts = new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')], new UserAccount('u-7'));
         $unverified = new SocialLogin($accounts, null, new FakeSocialProvider('google', new ExternalIdentity('google', 'g-1')));
@@ -87,7 +93,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([], $accounts->registered);
     }
 
-    public function testStateMismatchIsRefusedBeforeTheCodeIsRedeemed(): void
+    #[Test]
+    public function stateMismatchIsRefusedBeforeTheCodeIsRedeemed(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $social = new SocialLogin(new InMemoryExternalAccounts(), null, $google);
@@ -97,7 +104,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([], $google->exchanges);
     }
 
-    public function testWithSeveralProvidersTheCallbackMustNameItsProvider(): void
+    #[Test]
+    public function withSeveralProvidersTheCallbackMustNameItsProvider(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $github = new FakeSocialProvider('github', new ExternalIdentity('github', 'h-1', 'ana@example.com'));
@@ -117,7 +125,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([['code-1', $pending->codeVerifier]], $google->exchanges);
     }
 
-    public function testResponseReceivedForAnotherProviderIsRefusedBeforeTheCodeIsRedeemed(): void
+    #[Test]
+    public function responseReceivedForAnotherProviderIsRefusedBeforeTheCodeIsRedeemed(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $github = new FakeSocialProvider('github', new ExternalIdentity('github', 'h-1', 'ana@example.com'));
@@ -129,7 +138,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([], $github->exchanges);
     }
 
-    public function testWithOneProviderTheCallbackMayNameItsProvider(): void
+    #[Test]
+    public function withOneProviderTheCallbackMayNameItsProvider(): void
     {
         $google = new FakeSocialProvider('google', self::external());
         $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google);
@@ -141,7 +151,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame('u-1', $social->complete($pending, 'code-1', $pending->state, 'google')->identity?->subject);
     }
 
-    public function testPendingLoginForAProviderNoLongerConfigured(): void
+    #[Test]
+    public function pendingLoginForAProviderNoLongerConfigured(): void
     {
         $result = (new SocialLogin(new InMemoryExternalAccounts()))->complete(new SocialAuthorization('google', 'https://idp.example', 's', 'v'), 'code-1', 's');
 
@@ -149,7 +160,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame(ConfigurationException::PROVIDER_NOT_REGISTERED, $result->failure?->getCode());
     }
 
-    public function testProviderFailureRefusesWithItsCause(): void
+    #[Test]
+    public function providerFailureRefusesWithItsCause(): void
     {
         $cause = new \RuntimeException('invalid_grant');
         $social = new SocialLogin(new InMemoryExternalAccounts(), null, new FakeSocialProvider('google', $cause));
@@ -161,7 +173,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame($cause, $result->failure?->getPrevious());
     }
 
-    public function testIdentityNamingAnotherProviderIsRefused(): void
+    #[Test]
+    public function identityNamingAnotherProviderIsRefused(): void
     {
         $social = new SocialLogin(new InMemoryExternalAccounts(['github|g-1' => new UserAccount('u-1')]), null, new FakeSocialProvider('google', new ExternalIdentity('github', 'g-1', 'ana@example.com')));
         $pending = $social->begin('google');
@@ -169,7 +182,8 @@ final class SocialLoginTest extends TestCase
         self::assertFailure(LoginFailedException::PROVIDER_REJECTED, $social->complete($pending, 'code-1', $pending->state));
     }
 
-    public function testUnlinkedVerifiedIdentityIsRegistered(): void
+    #[Test]
+    public function unlinkedVerifiedIdentityIsRegistered(): void
     {
         $accounts = new InMemoryExternalAccounts(opens: new UserAccount('u-7'));
         $social = new SocialLogin($accounts, new FrozenClock(self::NOW), new FakeSocialProvider('google', self::external()));
@@ -182,7 +196,8 @@ final class SocialLoginTest extends TestCase
         self::assertArrayHasKey('google|g-1', $accounts->links);
     }
 
-    public function testRegistrationCanRefuse(): void
+    #[Test]
+    public function registrationCanRefuse(): void
     {
         $accounts = new InMemoryExternalAccounts();
         $social = new SocialLogin($accounts, null, new FakeSocialProvider('google', self::external()));
@@ -192,7 +207,8 @@ final class SocialLoginTest extends TestCase
         self::assertCount(1, $accounts->registered);
     }
 
-    public function testUnverifiedEmailNeverReachesRegistration(): void
+    #[Test]
+    public function unverifiedEmailNeverReachesRegistration(): void
     {
         $accounts = new InMemoryExternalAccounts(opens: new UserAccount('u-7'));
         $social = new SocialLogin($accounts, null, new FakeSocialProvider('google', new ExternalIdentity('google', 'g-1')));
@@ -202,7 +218,8 @@ final class SocialLoginTest extends TestCase
         self::assertSame([], $accounts->registered);
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, new FakeSocialProvider('google', self::external()));
         $pending = $social->begin('google');
@@ -214,23 +231,25 @@ final class SocialLoginTest extends TestCase
         self::assertLessThanOrEqual(time(), $authTime);
     }
 
-    public function testExternalIdentityNeedsItsProviderAndId(): void
+    #[Test]
+    public function externalIdentityNeedsItsProviderAndId(): void
     {
         $identity = new ExternalIdentity('google', 'g-1', 'ana@example.com', ['name' => 'Ana']);
         self::assertSame(['google', 'g-1', 'ana@example.com', ['name' => 'Ana']], [$identity->provider, $identity->externalId, $identity->verifiedEmail, $identity->claims]);
 
-        foreach ([['', 'g-1'], ['google', '']] as [$provider, $externalId]) {
+        foreach ([['', 'g-1', 'provider'], ['google', '', 'external identifier']] as [$provider, $externalId, $setting]) {
             try {
                 new ExternalIdentity($provider, $externalId);
                 self::fail('an empty provider or id must be refused');
             } catch (ConfigurationException $refused) {
                 self::assertSame(ConfigurationException::INVALID_VALUE, $refused->getCode());
-                self::assertSame('ExternalIdentity: the provider and the external identifier must not be empty', $refused->getMessage());
+                self::assertSame(["ExternalIdentity: the {$setting} must not be empty", $setting], [$refused->getMessage(), $refused->setting]);
             }
         }
     }
 
-    public function testPendingLoginHidesItsSecretsFromDumps(): void
+    #[Test]
+    public function pendingLoginHidesItsSecretsFromDumps(): void
     {
         self::assertSame(
             ['provider' => 'google', 'url' => 'https://idp.example', 'state' => '[REDACTED]', 'codeVerifier' => '[REDACTED]'],

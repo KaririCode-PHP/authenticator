@@ -15,13 +15,15 @@ use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MfaChallengesTest extends TestCase
 {
     private const int NOW = 1_800_000_000;
 
-    public function testChallengeKeepsTheIdentityOnTheServer(): void
+    #[Test]
+    public function challengeKeepsTheIdentityOnTheServer(): void
     {
         $storage = new InMemoryOpaqueTokenStorage();
         $token = (new MfaChallenges($storage, 300, new FrozenClock(self::NOW)))->issue(self::identity());
@@ -32,7 +34,8 @@ final class MfaChallengesTest extends TestCase
         self::assertEquals([hash('sha256', $token->value) => [self::identity(), $token->expiresAt]], $storage->tokens);
     }
 
-    public function testPendingReadsAndRedeemEndsTheChallenge(): void
+    #[Test]
+    public function pendingReadsAndRedeemEndsTheChallenge(): void
     {
         $challenges = new MfaChallenges(new InMemoryOpaqueTokenStorage(), clock: new FrozenClock(self::NOW));
         $token = $challenges->issue(self::identity())->value;
@@ -44,7 +47,8 @@ final class MfaChallengesTest extends TestCase
         self::assertNull($challenges->pending($token));
     }
 
-    public function testOnlyChallengeTokensAreRead(): void
+    #[Test]
+    public function onlyChallengeTokensAreRead(): void
     {
         $storage = new InMemoryOpaqueTokenStorage();
         $storage->store(hash('sha256', 'kss_session'), self::identity(), new \DateTimeImmutable('@' . (self::NOW + 60)));
@@ -55,7 +59,8 @@ final class MfaChallengesTest extends TestCase
         self::assertArrayHasKey(hash('sha256', 'kss_session'), $storage->tokens);
     }
 
-    public function testDefaultsLastFiveMinutesOnTheSystemClock(): void
+    #[Test]
+    public function defaultsLastFiveMinutesOnTheSystemClock(): void
     {
         $before = time();
         $token = (new MfaChallenges(new InMemoryOpaqueTokenStorage()))->issue(self::identity());
@@ -65,12 +70,13 @@ final class MfaChallengesTest extends TestCase
     }
 
     #[DataProvider('lifetimes')]
-    public function testLifetimeMustStayWithinBounds(int $seconds, bool $valid): void
+    #[Test]
+    public function lifetimeMustStayWithinBounds(int $seconds, bool $valid): void
     {
         if (!$valid) {
             $this->expectException(ConfigurationException::class);
             $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
-            $this->expectExceptionMessage(sprintf('MfaChallenges: the lifetime must be between 60 and 900 seconds, %d given', $seconds));
+            $this->expectExceptionMessage('MfaChallenges: the lifetime (s) must be between 60 and 900');
         }
 
         $token = (new MfaChallenges(new InMemoryOpaqueTokenStorage(), $seconds, new FrozenClock(self::NOW)))->issue(self::identity());
@@ -89,7 +95,8 @@ final class MfaChallengesTest extends TestCase
         yield 'too long' => [901, false];
     }
 
-    public function testProvidersAreFoundByMethodAndListedForASubject(): void
+    #[Test]
+    public function providersAreFoundByMethodAndListedForASubject(): void
     {
         $totp = new FakeMfaProvider(MfaMethod::Totp, ['u-1', 'u-2']);
         $codes = new FakeMfaProvider(MfaMethod::BackupCode, ['u-1']);
@@ -102,11 +109,12 @@ final class MfaChallengesTest extends TestCase
         self::assertSame([], $providers->enrolled('u-3'));
     }
 
-    public function testTwoProvidersForOneMethodAreRefused(): void
+    #[Test]
+    public function twoProvidersForOneMethodAreRefused(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
-        $this->expectExceptionMessage('MfaProviders: two providers serve Totp');
+        $this->expectExceptionMessage('MfaProviders: two providers serve the same key');
 
         new MfaProviders(new FakeMfaProvider(MfaMethod::Totp), new FakeMfaProvider(MfaMethod::Totp));
     }

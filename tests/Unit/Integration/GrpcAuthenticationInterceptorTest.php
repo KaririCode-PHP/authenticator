@@ -15,6 +15,7 @@ use KaririCode\Grpc\Core\Message\GrpcRequest;
 use KaririCode\Grpc\Core\Message\GrpcResponse;
 use KaririCode\Grpc\Core\Message\Metadata;
 use KaririCode\Grpc\Enum\StatusCode;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,12 +23,14 @@ use PHPUnit\Framework\TestCase;
  */
 final class GrpcAuthenticationInterceptorTest extends TestCase
 {
-    public function testImplementsTheGrpcInterceptorContract(): void
+    #[Test]
+    public function implementsTheGrpcInterceptorContract(): void
     {
         self::assertInstanceOf(Interceptor::class, new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::anonymous())));
     }
 
-    public function testSuccessInjectsSubjectAndClaims(): void
+    #[Test]
+    public function successInjectsSubjectAndClaims(): void
     {
         $identity = new Identity('user-1', AuthenticationScheme::Bearer, claims: ['sub' => 'user-1', 'tenant' => 't1']);
         $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::success($identity)));
@@ -38,7 +41,8 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
         self::assertSame('{"sub":"user-1","tenant":"t1"}', $seen?->metadata->get(GrpcAuthenticationInterceptor::CLAIMS_KEY));
     }
 
-    public function testClientSuppliedIdentityMetadataIsRemovedInOptionalMode(): void
+    #[Test]
+    public function clientSuppliedIdentityMetadataIsRemovedInOptionalMode(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor(
             $this->returning(AuthenticationResult::failure(FailureReason::MissingCredential)),
@@ -55,7 +59,8 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
         self::assertFalse($seen->metadata->has(GrpcAuthenticationInterceptor::CLAIMS_KEY));
     }
 
-    public function testOptionalModeStillRejectsInvalidCredentials(): void
+    #[Test]
+    public function optionalModeStillRejectsInvalidCredentials(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor(
             $this->returning(AuthenticationResult::failure(FailureReason::InvalidSignature, '', AuthenticationScheme::Bearer)),
@@ -68,14 +73,16 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
         self::assertSame('Authentication failed', $response->status->message);
     }
 
-    public function testMissingCredentialIsUnauthenticatedInRequiredMode(): void
+    #[Test]
+    public function missingCredentialIsUnauthenticatedInRequiredMode(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::MissingCredential)));
 
         self::assertSame(StatusCode::Unauthenticated, $interceptor->intercept($this->request(), $this->neverCalled())->status->code);
     }
 
-    public function testInternalErrorMapsToUnavailable(): void
+    #[Test]
+    public function internalErrorMapsToUnavailable(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::InternalError)));
 

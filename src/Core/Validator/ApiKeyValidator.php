@@ -66,7 +66,7 @@ final readonly class ApiKeyValidator implements TokenValidator
         foreach ($keys as $keyId => $entry) {
             $hash = $entry['hash'] ?? null;
             if (!is_string($hash) || preg_match('/^[a-fA-F0-9]{64}$/', $hash) !== 1) {
-                throw ConfigurationException::invalidApiKeyEntry((string) $keyId, '"hash" must be a SHA-256 hex digest');
+                throw ConfigurationException::apiKeyHashNotSha256((string) $keyId);
             }
 
             $store[$keyId] = [
@@ -92,7 +92,7 @@ final readonly class ApiKeyValidator implements TokenValidator
         foreach ($keys as $keyId => $entry) {
             $plaintext = is_string($entry) ? $entry : $entry['key'];
             if ($plaintext === '') {
-                throw ConfigurationException::invalidApiKeyEntry((string) $keyId, 'the key must not be empty');
+                throw ConfigurationException::emptyApiKey((string) $keyId);
             }
 
             $entries[$keyId] = [

@@ -14,6 +14,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage as LaxStor
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TrustedDevicesTest extends TestCase
@@ -30,7 +31,8 @@ final class TrustedDevicesTest extends TestCase
         $this->devices = new TrustedDevices(new InMemoryOpaqueTokenStorage($this->clock), 3600, $this->clock);
     }
 
-    public function testTrustStoresARandomTokenByHash(): void
+    #[Test]
+    public function trustStoresARandomTokenByHash(): void
     {
         $storage = new LaxStorage();
         $token = (new TrustedDevices($storage, 3600, $this->clock))->trust(self::identity('u-1'));
@@ -41,7 +43,8 @@ final class TrustedDevicesTest extends TestCase
         self::assertEquals([hash('sha256', $token->value) => [self::identity('u-1'), $token->expiresAt]], $storage->tokens);
     }
 
-    public function testDeviceVouchesForItsSubjectUntilItExpires(): void
+    #[Test]
+    public function deviceVouchesForItsSubjectUntilItExpires(): void
     {
         $token = $this->devices->trust(self::identity('u-1'))->value;
 
@@ -53,7 +56,8 @@ final class TrustedDevicesTest extends TestCase
         self::assertFalse($this->devices->isTrusted($token, 'u-1'));
     }
 
-    public function testOnlyDeviceTokensAreAccepted(): void
+    #[Test]
+    public function onlyDeviceTokensAreAccepted(): void
     {
         $storage = new LaxStorage();
         $storage->store(hash('sha256', 'kss_session'), self::identity('u-1'), new \DateTimeImmutable('@' . (self::NOW + 60)));
@@ -61,7 +65,8 @@ final class TrustedDevicesTest extends TestCase
         self::assertFalse((new TrustedDevices($storage, 3600, $this->clock))->isTrusted('kss_session', 'u-1'));
     }
 
-    public function testForgetAndForgetAll(): void
+    #[Test]
+    public function forgetAndForgetAll(): void
     {
         $first = $this->devices->trust(self::identity('u-1'))->value;
         $second = $this->devices->trust(self::identity('u-1'))->value;
@@ -76,7 +81,8 @@ final class TrustedDevicesTest extends TestCase
         self::assertTrue($this->devices->isTrusted($other, 'u-2'));
     }
 
-    public function testDefaultsLastThirtyDaysOnTheSystemClock(): void
+    #[Test]
+    public function defaultsLastThirtyDaysOnTheSystemClock(): void
     {
         $before = time();
         $token = (new TrustedDevices(new LaxStorage()))->trust(self::identity('u-1'));
@@ -86,12 +92,13 @@ final class TrustedDevicesTest extends TestCase
     }
 
     #[DataProvider('lifetimes')]
-    public function testLifetimeMustStayWithinBounds(int $seconds, bool $valid): void
+    #[Test]
+    public function lifetimeMustStayWithinBounds(int $seconds, bool $valid): void
     {
         if (!$valid) {
             $this->expectException(ConfigurationException::class);
             $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
-            $this->expectExceptionMessage(sprintf('TrustedDevices: the lifetime must be between 60 and 2592000 seconds, %d given', $seconds));
+            $this->expectExceptionMessage('TrustedDevices: the lifetime (s) must be between 60 and 2592000');
         }
 
         $token = (new TrustedDevices(new LaxStorage(), $seconds, $this->clock))->trust(self::identity('u-1'));

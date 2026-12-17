@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\Tests\Fixture\ArrayCache;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
@@ -22,7 +23,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
     /** @var list<RequestInterface> */
     private array $requests = [];
 
-    public function testOnlyTheFirstFiveHexDigitsLeaveTheProcess(): void
+    #[Test]
+    public function onlyTheFirstFiveHexDigitsLeaveTheProcess(): void
     {
         $this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1'))->isBreached('password');
 
@@ -34,14 +36,16 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         self::assertSame('kariricode-authenticator', $request->getHeaderLine('User-Agent'));
     }
 
-    public function testPasswordInTheRangeIsBreached(): void
+    #[Test]
+    public function passwordInTheRangeIsBreached(): void
     {
         self::assertTrue($this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1', self::SUFFIX . ':3861493'))->isBreached('password'));
         self::assertTrue($this->checker(self::body(strtolower(self::SUFFIX) . ':2'))->isBreached('password'), 'suffixes compare without case');
         self::assertTrue($this->checker('  ' . self::SUFFIX . ':2  ')->isBreached('password'), 'lines are trimmed');
     }
 
-    public function testPaddingAndOtherSuffixesAreNotBreaches(): void
+    #[Test]
+    public function paddingAndOtherSuffixesAreNotBreaches(): void
     {
         self::assertFalse($this->checker(self::body(self::SUFFIX . ':0'))->isBreached('password'), 'a padded entry has count 0');
         self::assertFalse($this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1'))->isBreached('password'));
@@ -50,7 +54,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         self::assertFalse($this->checker(self::body(self::SUFFIX . ':many'))->isBreached('password'), 'a count that is not a number is not a breach');
     }
 
-    public function testRangeIsCachedForADay(): void
+    #[Test]
+    public function rangeIsCachedForADay(): void
     {
         $cache = new ArrayCache();
         $checker = $this->checker(self::body(self::SUFFIX . ':5'), $cache);
@@ -62,7 +67,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         self::assertSame(86400, $cache->ttls['hibp.range.5BAA6']);
     }
 
-    public function testCachedRangeIsUsedWithoutARequest(): void
+    #[Test]
+    public function cachedRangeIsUsedWithoutARequest(): void
     {
         $cache = new ArrayCache();
         $cache->values['hibp.range.5BAA6'] = self::SUFFIX . ':9';
@@ -71,7 +77,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         self::assertSame([], $this->requests);
     }
 
-    public function testFailedCallRefusesThePassword(): void
+    #[Test]
+    public function failedCallRefusesThePassword(): void
     {
         $failure = new class ('connection refused') extends \RuntimeException implements ClientExceptionInterface {};
         $checker = new HibpBreachedPasswordChecker(self::client(static fn(): never => throw $failure), new Psr17Factory());
@@ -85,7 +92,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         }
     }
 
-    public function testErrorStatusRefusesThePassword(): void
+    #[Test]
+    public function errorStatusRefusesThePassword(): void
     {
         $checker = new HibpBreachedPasswordChecker(
             self::client(static fn(): ResponseInterface => (new Psr17Factory())->createResponse(503)),

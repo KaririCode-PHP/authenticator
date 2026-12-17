@@ -23,6 +23,7 @@ use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class JwtTokensTest extends TestCase
@@ -48,7 +49,8 @@ final class JwtTokensTest extends TestCase
         $this->tokens = new JwtTokens($this->issuer, $this->revocations, $this->users, new TokenPolicy(accessSeconds: 900, refreshSeconds: 3600));
     }
 
-    public function testPairCarriesTheAccessClaimsAndAFamily(): void
+    #[Test]
+    public function pairCarriesTheAccessClaimsAndAFamily(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $access = self::payload($pair->accessToken);
@@ -67,7 +69,8 @@ final class JwtTokensTest extends TestCase
         self::assertNotSame($refresh['fam'], self::payload($this->tokens->issuePair(self::identity())->refreshToken)['fam']);
     }
 
-    public function testIdentityWithoutScopesOrAuthTimeLeavesThemOut(): void
+    #[Test]
+    public function identityWithoutScopesOrAuthTimeLeavesThemOut(): void
     {
         $pair = $this->tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password, ['editor']));
 
@@ -75,7 +78,8 @@ final class JwtTokensTest extends TestCase
         self::assertArrayNotHasKey('auth_time', self::payload($pair->refreshToken));
     }
 
-    public function testAccessValidatorAcceptsAccessTokensOnly(): void
+    #[Test]
+    public function accessValidatorAcceptsAccessTokensOnly(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $validator = $this->tokens->accessTokenValidator();
@@ -84,7 +88,8 @@ final class JwtTokensTest extends TestCase
         self::assertSame(FailureReason::InvalidTokenType, $validator->validate(new BearerToken($pair->refreshToken->value))->reason);
     }
 
-    public function testRefreshRotatesWithinTheFamilyAndReadsTheAccountAgain(): void
+    #[Test]
+    public function refreshRotatesWithinTheFamilyAndReadsTheAccountAgain(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $this->users->accounts['ana'] = new UserAccount('u-42', roles: ['viewer'], claims: ['tid' => 't-1']);
@@ -102,7 +107,8 @@ final class JwtTokensTest extends TestCase
         self::assertNotSame($pair->refreshToken->jti, $tokens->refreshToken->jti);
     }
 
-    public function testRefreshTokenUsedTwiceRevokesItsFamily(): void
+    #[Test]
+    public function refreshTokenUsedTwiceRevokesItsFamily(): void
     {
         $first = $this->tokens->issuePair(self::identity())->refreshToken->value;
         $second = $this->tokens->refresh($first)->tokens?->refreshToken->value ?? self::fail('expected tokens');
@@ -116,7 +122,8 @@ final class JwtTokensTest extends TestCase
         self::assertSame(TokenRevokedException::REFRESH_REUSE, $afterTheft->failure?->getCode(), 'the whole family is revoked');
     }
 
-    public function testRefreshFailsForAnInvalidToken(): void
+    #[Test]
+    public function refreshFailsForAnInvalidToken(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
 
@@ -129,7 +136,8 @@ final class JwtTokensTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh('nope')->failure));
     }
 
-    public function testRefreshAfterARevokeAllIsRevokedNotReuse(): void
+    #[Test]
+    public function refreshAfterARevokeAllIsRevokedNotReuse(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $this->clock->advance(1);
@@ -140,7 +148,8 @@ final class JwtTokensTest extends TestCase
         self::assertTrue($this->tokens->refresh($this->tokens->issuePair(self::identity())->refreshToken->value)->isSuccess(), 'tokens issued from that second on pass');
     }
 
-    public function testRefreshFailsWhenTheAccountIsGone(): void
+    #[Test]
+    public function refreshFailsWhenTheAccountIsGone(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $this->users->accounts = [];
@@ -151,21 +160,24 @@ final class JwtTokensTest extends TestCase
         self::assertSame(LoginFailedException::ACCOUNT_NOT_FOUND, $failure->getCode());
     }
 
-    public function testRefreshTokenWithoutAFamilyIsMalformed(): void
+    #[Test]
+    public function refreshTokenWithoutAFamilyIsMalformed(): void
     {
         $token = $this->issuer->issue(TokenType::Refresh, 'u-42', [], 600)->value;
 
         self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh($token)->failure));
     }
 
-    public function testRefreshTokenWithoutASubjectIsMalformed(): void
+    #[Test]
+    public function refreshTokenWithoutASubjectIsMalformed(): void
     {
         $token = $this->issuer->issue(TokenType::Refresh, '', ['fam' => 'f1'], 600)->value;
 
         self::assertSame(FailureReason::MalformedCredential, self::reason($this->tokens->refresh($token)->failure));
     }
 
-    public function testRefreshWithoutAuthTimeUsesTheTokenIssueInstant(): void
+    #[Test]
+    public function refreshWithoutAuthTimeUsesTheTokenIssueInstant(): void
     {
         $refresh = $this->tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password))->refreshToken->value;
         $this->clock->advance(5);
@@ -175,7 +187,8 @@ final class JwtTokensTest extends TestCase
         self::assertSame(self::NOW, self::payload($tokens->accessToken)['auth_time']);
     }
 
-    public function testRevokedTokenFailsAtTheEdge(): void
+    #[Test]
+    public function revokedTokenFailsAtTheEdge(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $this->tokens->revoke($pair->accessToken);
@@ -186,7 +199,8 @@ final class JwtTokensTest extends TestCase
         self::assertSame(TokenRevokedException::REFRESH_REUSE, $this->tokens->refresh($pair->refreshToken->value)->failure?->getCode());
     }
 
-    public function testRevokeAllInvalidatesEarlierAccessTokens(): void
+    #[Test]
+    public function revokeAllInvalidatesEarlierAccessTokens(): void
     {
         $old = $this->tokens->issuePair(self::identity())->accessToken->value;
         $this->clock->advance(1);
@@ -195,10 +209,11 @@ final class JwtTokensTest extends TestCase
         self::assertSame(FailureReason::Revoked, $this->tokens->accessTokenValidator()->validate(new BearerToken($old))->reason);
     }
 
-    public function testTokenWithoutAJtiCannotBeRevoked(): void
+    #[Test]
+    public function tokenWithoutAJtiCannotBeRevoked(): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('JwtTokens: only a token with a jti can be revoked');
+        $this->expectExceptionMessage('JwtTokens: the token needs a jti (ADR-003)');
 
         $this->tokens->revoke(new AuthToken('kat_x', TokenType::Opaque, new \DateTimeImmutable('@' . self::NOW)));
     }

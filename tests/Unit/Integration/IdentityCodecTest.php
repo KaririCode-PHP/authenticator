@@ -8,11 +8,13 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Integration\IdentityCodec;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class IdentityCodecTest extends TestCase
 {
-    public function testIdentityReadsBackUnchanged(): void
+    #[Test]
+    public function identityReadsBackUnchanged(): void
     {
         $identity = new Identity(
             'u-42',
@@ -35,7 +37,8 @@ final class IdentityCodecTest extends TestCase
         self::assertSame($identity->claims, $decoded->claims);
     }
 
-    public function testEmptyClaimsEncodeAsAnObject(): void
+    #[Test]
+    public function emptyClaimsEncodeAsAnObject(): void
     {
         $json = IdentityCodec::encode(new Identity('u-1', AuthenticationScheme::Bearer));
 
@@ -43,7 +46,8 @@ final class IdentityCodecTest extends TestCase
         self::assertSame([], IdentityCodec::decode($json)?->claims);
     }
 
-    public function testValueJsonCannotHoldFailsLoudly(): void
+    #[Test]
+    public function valueJsonCannotHoldFailsLoudly(): void
     {
         $this->expectException(\JsonException::class);
 
@@ -51,7 +55,8 @@ final class IdentityCodecTest extends TestCase
     }
 
     #[DataProvider('unreadable')]
-    public function testAnythingButAWholeIdentityReadsAsNull(mixed $stored): void
+    #[Test]
+    public function anythingButAWholeIdentityReadsAsNull(mixed $stored): void
     {
         self::assertNull(IdentityCodec::decode($stored));
     }

@@ -12,6 +12,7 @@ use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[RequiresPhpExtension('redis')]
@@ -20,7 +21,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
     private const int NOW = 1_800_000_000;
 
     #[DataProvider('lifetimes')]
-    public function testStoreWritesTheTokenAndIndexesItInOneTransaction(int $seconds, int $ttl): void
+    #[Test]
+    public function storeWritesTheTokenAndIndexesItInOneTransaction(int $seconds, int $ttl): void
     {
         $index = 'app:subject:' . hash('sha256', 'u-1');
         $redis = $this->createMock(\Redis::class);
@@ -44,7 +46,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         yield 'longer than any token' => [TokenPolicy::MAX_LIFETIME_SECONDS + 1, TokenPolicy::MAX_LIFETIME_SECONDS];
     }
 
-    public function testFindDecodesTheStoredIdentity(): void
+    #[Test]
+    public function findDecodesTheStoredIdentity(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->method('get')->willReturnMap([['app:h1', IdentityCodec::encode(self::identity())], ['app:h2', false]]);
@@ -54,7 +57,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
     }
 
     #[DataProvider('consumeReplies')]
-    public function testConsumeReturnsTheIdentityOnlyWhenItsDeleteWon(mixed $replies, bool $won): void
+    #[Test]
+    public function consumeReturnsTheIdentityOnlyWhenItsDeleteWon(mixed $replies, bool $won): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('multi')->willReturnSelf();
@@ -79,7 +83,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         yield 'short reply' => [[$json], false];
     }
 
-    public function testExtendMovesTheTtlAndTheIndexScore(): void
+    #[Test]
+    public function extendMovesTheTtlAndTheIndexScore(): void
     {
         $index = 'app:subject:' . hash('sha256', 'u-1');
         $redis = $this->createMock(\Redis::class);
@@ -97,7 +102,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         self::storage($redis)->extend('h1', new \DateTimeImmutable('@' . (self::NOW + 600)));
     }
 
-    public function testExtendLeavesAnUnknownTokenAlone(): void
+    #[Test]
+    public function extendLeavesAnUnknownTokenAlone(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('get')->with('app:h1')->willReturn(false);
@@ -107,7 +113,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         self::storage($redis)->extend('h1', new \DateTimeImmutable('@' . (self::NOW + 600)));
     }
 
-    public function testDeleteRemovesTheKey(): void
+    #[Test]
+    public function deleteRemovesTheKey(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('del')->with('app:h1')->willReturn(1);
@@ -116,7 +123,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
     }
 
     #[DataProvider('indexes')]
-    public function testDeleteAllRemovesEveryIndexedTokenAndTheIndex(mixed $members, array $keys): void
+    #[Test]
+    public function deleteAllRemovesEveryIndexedTokenAndTheIndex(mixed $members, array $keys): void
     {
         $index = 'app:subject:' . hash('sha256', 'u-1');
         $redis = $this->createMock(\Redis::class);
@@ -137,7 +145,8 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         yield 'odd member' => [['h1', 7], ['app:h1']];
     }
 
-    public function testDefaultsUseTheAuthPrefixAndTheSystemClock(): void
+    #[Test]
+    public function defaultsUseTheAuthPrefixAndTheSystemClock(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->method('multi')->willReturnSelf();

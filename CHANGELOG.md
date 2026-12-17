@@ -3,6 +3,65 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [6.1.0] - 2026-12-17
+
+Conformance with KaririCode Specification 4.8.1 (ADR-014): no caller value
+reaches a message, the failures carry typed data, and two instruction lanes
+gate the request path. Nothing a 6.0 caller uses is removed.
+
+### Added
+
+- `ConfigurationException`: one named constructor per rule, each with a
+  fixed text (`clockSkewOutOfRange()`, `secretTooShort()`, `emptyKeyId()`,
+  `unreadablePrivateKey()`, `rsaKeyTooWeak()`, `wrongCurve()`,
+  `keyCannotSign()`, `apiKeyHashNotSha256()`, `emptyApiKey()`,
+  `userEntryWithoutHash()`, `unprintableRealm()`, `policyOutsideRange()`,
+  `policyBelowMinimum()`, `tokenLifetimesOutOfOrder()`,
+  `sessionTimeoutsOutOfOrder()`, `passwordLengthsOutOfOrder()`,
+  `reservedClaim()`, `breachCheckerRequired()`, `valueOutsideRange()`,
+  `emptyValue()`, `notAJwt()`, `jtiRequired()`, `notASingleUsePurpose()`,
+  `invalidTableName()`, `duplicateProvider()`, `notAPasswordHash()`,
+  `tokenPairOutOfOrder()`, `callbackProviderRequired()`), and the typed data
+  `$subject`, `$setting`, `$minimum`, `$maximum`, `$keyId`, `$algorithm`,
+  `$curve`, `$supported`, `$provider` and `$entry`.
+- `AuthenticationException::forFailure()`, and the typed data `$diagnostic`
+  (the internal detail for logs), `$tokenId` (a replayed `jti`) and
+  `$algorithm` (a rejected `alg`).
+- `LoginFailedException::$provider`.
+- Instruction lanes `authenticator-jwt` and `authenticator-pipeline`, with
+  their baseline in `tools/quality/devkit-instructions.json` and
+  `composer perf-cachegrind` (§13.4).
+- `ExceptionShapeTest` and `TestNamesTest` in the conformance suite.
+
+### Changed
+
+- The message of an `AuthenticationException` is the fixed text of its
+  reason, the one `clientMessage()` returns; the detail it held is
+  `$diagnostic`. Configuration and login messages state their rule and no
+  longer repeat a rejected value, a key id, an algorithm, a provider or a
+  user name: read the typed data instead. Messages are not part of the
+  compatibility promise (§32.3).
+- `RememberMePolicy`, `ExternalIdentity` and `JwtIssuer` check each setting
+  on its own, so the failure names the one that broke its rule.
+- The verifier of `BasicValidator` is declared as returning
+  `array<string, mixed>|null`, as its documentation said.
+- 16 inline `@var` tags are fixed at their source and five overrides that
+  silenced nothing go; the four that stay name the tool limitation beside
+  them (E-077). The lanes count 0.04% to 0.35% fewer instructions than
+  6.0.0 (ADR-014).
+- Tests carry `#[Test]` and no `test` prefix (§19.8).
+- CI runs KaririCode Devkit 1.9.0 from its release PHAR, checked by SHA-256.
+
+### Deprecated
+
+- The public constructor of `AuthenticationException` (private in 7.0.0),
+  `AuthenticationException::expired()` and `fromReason()`: use
+  `forFailure()`.
+- `ConfigurationException::invalidClockSkew()`, `invalidApiKeyEntry()`,
+  `invalidUserEntry()`, `invalidRealm()`, `invalidPolicy()`,
+  `invalidValue()` and `unusableSigningKey()`: use the constructor of the
+  rule. All of them go in 7.0.0.
+
 ## [6.0.0] - 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode

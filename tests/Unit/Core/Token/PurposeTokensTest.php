@@ -14,6 +14,7 @@ use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PurposeTokensTest extends TestCase
@@ -34,7 +35,8 @@ final class PurposeTokensTest extends TestCase
         $this->purposes = new PurposeTokens($issuer, $this->revocations);
     }
 
-    public function testTokenIsConsumedOnce(): void
+    #[Test]
+    public function tokenIsConsumedOnce(): void
     {
         $token = $this->purposes->issue(TokenType::PasswordReset, 'u-42', 3600);
 
@@ -47,7 +49,8 @@ final class PurposeTokensTest extends TestCase
         self::assertSame(FailureReason::Revoked, $second->reason);
     }
 
-    public function testClaimRaceLeavesOneWinner(): void
+    #[Test]
+    public function claimRaceLeavesOneWinner(): void
     {
         // Another request consumed the token between this one's check and its claim.
         $raced = new class implements CounterStore {
@@ -74,7 +77,8 @@ final class PurposeTokensTest extends TestCase
         self::assertSame('The token was already used', $result->detail);
     }
 
-    public function testPurposesDoNotOpenEachOther(): void
+    #[Test]
+    public function purposesDoNotOpenEachOther(): void
     {
         $reset = $this->purposes->issue(TokenType::PasswordReset, 'u-42', 3600)->value;
 
@@ -83,7 +87,8 @@ final class PurposeTokensTest extends TestCase
         self::assertTrue($this->purposes->consume($reset, TokenType::PasswordReset)->valid, 'the wrong attempts did not consume it');
     }
 
-    public function testRevokeAllInvalidatesPendingTokens(): void
+    #[Test]
+    public function revokeAllInvalidatesPendingTokens(): void
     {
         $token = $this->purposes->issue(TokenType::EmailVerification, 'u-42', 86400)->value;
         $this->clock->advance(1);
@@ -92,7 +97,8 @@ final class PurposeTokensTest extends TestCase
         self::assertSame(FailureReason::Revoked, $this->purposes->consume($token, TokenType::EmailVerification)->reason);
     }
 
-    public function testExpiredTokenFails(): void
+    #[Test]
+    public function expiredTokenFails(): void
     {
         $token = $this->purposes->issue(TokenType::LoginLink, 'u-42', 900)->value;
         $this->clock->advance(900 + 30);
@@ -100,7 +106,8 @@ final class PurposeTokensTest extends TestCase
         self::assertSame(FailureReason::Expired, $this->purposes->consume($token, TokenType::LoginLink)->reason);
     }
 
-    public function testAccessAndRefreshAreNotPurposes(): void
+    #[Test]
+    public function accessAndRefreshAreNotPurposes(): void
     {
         foreach ([TokenType::Jwt, TokenType::Refresh, TokenType::Opaque] as $type) {
             foreach ([fn(): mixed => $this->purposes->issue($type, 'u-42', 60), fn(): mixed => $this->purposes->consume('x', $type)] as $call) {
@@ -108,7 +115,7 @@ final class PurposeTokensTest extends TestCase
                     $call();
                     self::fail('expected a refusal for ' . $type->name);
                 } catch (ConfigurationException $refused) {
-                    self::assertSame(sprintf('PurposeTokens: %s is not a single-use purpose', $type->name), $refused->getMessage());
+                    self::assertSame('PurposeTokens: the token type is not a single-use purpose', $refused->getMessage());
                 }
             }
         }

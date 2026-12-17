@@ -9,20 +9,23 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Contract\Security\Identity as IdentityContract;
 use KaririCode\Contract\Security\Identity as SecurityIdentity;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class IdentityTest extends TestCase
 {
     // ── Contract Compliance ──────────────────────────────────────────────
 
-    public function testIdentityImplementsContract(): void
+    #[Test]
+    public function identityImplementsContract(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer);
 
         self::assertInstanceOf(IdentityContract::class, $identity);
     }
 
-    public function testAnonymousImplementsContract(): void
+    #[Test]
+    public function anonymousImplementsContract(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -31,7 +34,8 @@ final class IdentityTest extends TestCase
 
     // ── Identity ─────────────────────────────────────────────────────────
 
-    public function testConstructorSetsAllFields(): void
+    #[Test]
+    public function constructorSetsAllFields(): void
     {
         $identity = new Identity(
             subject: 'user-123',
@@ -49,7 +53,8 @@ final class IdentityTest extends TestCase
         self::assertFalse($identity->isAnonymous());
     }
 
-    public function testHasRoleReturnsTrueForExistingRole(): void
+    #[Test]
+    public function hasRoleReturnsTrueForExistingRole(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, roles: ['admin', 'user']);
 
@@ -58,7 +63,8 @@ final class IdentityTest extends TestCase
         self::assertFalse($identity->hasRole('superadmin'));
     }
 
-    public function testHasScopeReturnsTrueForExistingScope(): void
+    #[Test]
+    public function hasScopeReturnsTrueForExistingScope(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, scopes: ['read', 'write']);
 
@@ -66,7 +72,8 @@ final class IdentityTest extends TestCase
         self::assertFalse($identity->hasScope('delete'));
     }
 
-    public function testHasAnyRoleReturnsTrueIfOneMatches(): void
+    #[Test]
+    public function hasAnyRoleReturnsTrueIfOneMatches(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, roles: ['editor']);
 
@@ -74,14 +81,16 @@ final class IdentityTest extends TestCase
         self::assertFalse($identity->hasAnyRole('admin', 'superadmin'));
     }
 
-    public function testHasAnyRoleReturnsFalseForEmpty(): void
+    #[Test]
+    public function hasAnyRoleReturnsFalseForEmpty(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, roles: ['editor']);
 
         self::assertFalse($identity->hasAnyRole());
     }
 
-    public function testHasAllScopesReturnsTrueIfAllMatch(): void
+    #[Test]
+    public function hasAllScopesReturnsTrueIfAllMatch(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, scopes: ['read', 'write', 'delete']);
 
@@ -89,14 +98,16 @@ final class IdentityTest extends TestCase
         self::assertFalse($identity->hasAllScopes('read', 'admin'));
     }
 
-    public function testHasAllScopesReturnsTrueForEmpty(): void
+    #[Test]
+    public function hasAllScopesReturnsTrueForEmpty(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer);
 
         self::assertTrue($identity->hasAllScopes());
     }
 
-    public function testClaimReturnsValueOrDefault(): void
+    #[Test]
+    public function claimReturnsValueOrDefault(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, claims: ['org' => 'Acme']);
 
@@ -105,7 +116,8 @@ final class IdentityTest extends TestCase
         self::assertSame('fallback', $identity->claim('missing', 'fallback'));
     }
 
-    public function testDefaultsAreEmpty(): void
+    #[Test]
+    public function defaultsAreEmpty(): void
     {
         $identity = new Identity('u', AuthenticationScheme::ApiKey);
 
@@ -116,7 +128,8 @@ final class IdentityTest extends TestCase
 
     // ── AnonymousIdentity ────────────────────────────────────────────────
 
-    public function testAnonymousIsAlwaysAnonymous(): void
+    #[Test]
+    public function anonymousIsAlwaysAnonymous(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -127,7 +140,8 @@ final class IdentityTest extends TestCase
         self::assertSame([], $anon->claims);
     }
 
-    public function testAnonymousHasNoRolesOrScopes(): void
+    #[Test]
+    public function anonymousHasNoRolesOrScopes(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -136,7 +150,8 @@ final class IdentityTest extends TestCase
         self::assertFalse($anon->hasAnyRole('admin', 'user'));
     }
 
-    public function testAnonymousClaimAlwaysReturnsDefault(): void
+    #[Test]
+    public function anonymousClaimAlwaysReturnsDefault(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -144,7 +159,8 @@ final class IdentityTest extends TestCase
         self::assertSame('default', $anon->claim('anything', 'default'));
     }
 
-    public function testAnonymousHasAllScopesReturnsTrueForEmpty(): void
+    #[Test]
+    public function anonymousHasAllScopesReturnsTrueForEmpty(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -152,7 +168,8 @@ final class IdentityTest extends TestCase
         self::assertTrue($anon->hasAllScopes());
     }
 
-    public function testAnonymousHasAllScopesReturnsFalseForNonEmpty(): void
+    #[Test]
+    public function anonymousHasAllScopesReturnsFalseForNonEmpty(): void
     {
         $anon = new AnonymousIdentity();
 
@@ -161,13 +178,15 @@ final class IdentityTest extends TestCase
 
     // ── kariricode/contract 2.11.0 Security\Identity ─────────────────────
 
-    public function testBothIdentitiesImplementTheEcosystemContract(): void
+    #[Test]
+    public function bothIdentitiesImplementTheEcosystemContract(): void
     {
         self::assertInstanceOf(SecurityIdentity::class, new Identity('u', AuthenticationScheme::Bearer));
         self::assertInstanceOf(SecurityIdentity::class, new AnonymousIdentity());
     }
 
-    public function testAPresentNullClaimIsNotReplacedByTheDefault(): void
+    #[Test]
+    public function APresentNullClaimIsNotReplacedByTheDefault(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, claims: ['tenant' => null]);
 
@@ -175,7 +194,8 @@ final class IdentityTest extends TestCase
         self::assertSame('fallback', $identity->claim('absent', 'fallback'));
     }
 
-    public function testDuplicateRolesAndScopesAreDropped(): void
+    #[Test]
+    public function duplicateRolesAndScopesAreDropped(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, roles: ['admin', 'ops', 'admin'], scopes: ['read', 'read']);
 
@@ -183,7 +203,8 @@ final class IdentityTest extends TestCase
         self::assertSame(['read'], $identity->scopes);
     }
 
-    public function testDuplicateRolesAndScopesCollapseIntoAList(): void
+    #[Test]
+    public function duplicateRolesAndScopesCollapseIntoAList(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer, roles: ['a', 'a', 'b'], scopes: ['x', 'y', 'x']);
 

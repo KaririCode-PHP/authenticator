@@ -52,7 +52,7 @@ final readonly class MfaChallenges
         private ?ClockInterface $clock = null,
     ) {
         if ($lifetimeSeconds < 60 || $lifetimeSeconds > 900) {
-            throw ConfigurationException::invalidPolicy('MfaChallenges', sprintf('the lifetime must be between 60 and 900 seconds, %d given', $lifetimeSeconds));
+            throw ConfigurationException::policyOutsideRange(policy: 'MfaChallenges', setting: 'lifetime (s)', minimum: 60, maximum: 900);
         }
     }
 

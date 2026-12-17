@@ -89,10 +89,7 @@ final readonly class MetadataCredentialExtractor implements CredentialExtractor
             return null;
         }
 
-        /** @var mixed $metadata */
-        $metadata = $source->metadata;
-
-        return is_object($metadata) && method_exists($metadata, 'get') ? $metadata : null;
+        return is_object($source->metadata) && method_exists($source->metadata, 'get') ? $source->metadata : null;
     }
 
     private static function read(object $metadata, string $key): ?string
@@ -101,9 +98,12 @@ final readonly class MetadataCredentialExtractor implements CredentialExtractor
             return null;
         }
 
-        /** @var mixed $value */
-        $value = $metadata->get($key);
+        return self::text($metadata->get($key));
+    }
 
+    /** The value when it is a non-empty string; metadata values are untyped. */
+    private static function text(mixed $value): ?string
+    {
         return is_string($value) && $value !== '' ? $value : null;
     }
 }

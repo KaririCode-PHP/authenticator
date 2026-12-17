@@ -43,15 +43,15 @@ final readonly class PasswordPolicy
         public bool $checkBreached = true,
     ) {
         if ($minimumLength < 8) {
-            throw self::invalid(sprintf('the minimum length must be at least 8, %d given', $minimumLength));
+            throw ConfigurationException::policyBelowMinimum(policy: 'PasswordPolicy', setting: 'minimum length', minimum: 8);
         }
 
         if ($maximumLength < 64) {
-            throw self::invalid(sprintf('the maximum length must be at least 64, %d given', $maximumLength));
+            throw ConfigurationException::policyBelowMinimum(policy: 'PasswordPolicy', setting: 'maximum length', minimum: 64);
         }
 
         if ($minimumLength > $maximumLength) {
-            throw self::invalid('the minimum length must not exceed the maximum length');
+            throw ConfigurationException::passwordLengthsOutOfOrder();
         }
     }
 
@@ -65,10 +65,5 @@ final readonly class PasswordPolicy
     public static function withSecondFactor(): self
     {
         return new self(minimumLength: 8);
-    }
-
-    private static function invalid(string $problem): ConfigurationException
-    {
-        return ConfigurationException::invalidPolicy('PasswordPolicy', $problem);
     }
 }

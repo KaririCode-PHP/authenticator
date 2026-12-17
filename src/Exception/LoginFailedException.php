@@ -47,6 +47,9 @@ final class LoginFailedException extends AuthenticatorException implements Unaut
     public const int CONTEXT_EXPIRED = 8803;
     public const int PROVIDER_FAILED = 8805;
 
+    /** The login provider that rejected the credentials or failed (8801, 8805); a name from the request, so never in the message. */
+    public private(set) ?string $provider = null;
+
     private function __construct(string $message, int $code, ?\Throwable $previous = null)
     {
         parent::__construct(message: $message, code: $code, previous: $previous);
@@ -59,7 +62,10 @@ final class LoginFailedException extends AuthenticatorException implements Unaut
 
     public static function providerRejected(string $provider): self
     {
-        return new self(sprintf('Login provider "%s" rejected the credentials', $provider), self::PROVIDER_REJECTED);
+        $rejected = new self('The login provider rejected the credentials', self::PROVIDER_REJECTED);
+        $rejected->provider = $provider;
+
+        return $rejected;
     }
 
     public static function accountNotFound(): self
@@ -75,6 +81,9 @@ final class LoginFailedException extends AuthenticatorException implements Unaut
     /** A provider that failed instead of answering, such as an account store that is down. */
     public static function providerFailed(string $provider, \Throwable $previous): self
     {
-        return new self(message: sprintf('Login provider "%s" failed', $provider), code: self::PROVIDER_FAILED, previous: $previous);
+        $failed = new self(message: 'The login provider failed', code: self::PROVIDER_FAILED, previous: $previous);
+        $failed->provider = $provider;
+
+        return $failed;
     }
 }

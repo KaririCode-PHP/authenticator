@@ -9,20 +9,23 @@ use KaririCode\Authenticator\Core\Credential\BasicCredential;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Credential\ClientCertCredential;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CredentialTest extends TestCase
 {
     // ── BearerToken ──────────────────────────────────────────────────────
 
-    public function testBearerTokenScheme(): void
+    #[Test]
+    public function bearerTokenScheme(): void
     {
         $token = new BearerToken('abc.def.ghi');
         self::assertSame(AuthenticationScheme::Bearer, $token->scheme());
         self::assertSame('abc.def.ghi', $token->token);
     }
 
-    public function testBearerTokenIsJwtFormat(): void
+    #[Test]
+    public function bearerTokenIsJwtFormat(): void
     {
         self::assertTrue((new BearerToken('a.b.c'))->isJwtFormat());
         self::assertFalse((new BearerToken('opaque-token'))->isJwtFormat());
@@ -31,7 +34,8 @@ final class CredentialTest extends TestCase
 
     // ── BasicCredential ──────────────────────────────────────────────────
 
-    public function testBasicCredentialScheme(): void
+    #[Test]
+    public function basicCredentialScheme(): void
     {
         $cred = new BasicCredential('user', 'pass');
         self::assertSame(AuthenticationScheme::Basic, $cred->scheme());
@@ -39,7 +43,8 @@ final class CredentialTest extends TestCase
         self::assertSame('pass', $cred->password);
     }
 
-    public function testBasicFromBase64Valid(): void
+    #[Test]
+    public function basicFromBase64Valid(): void
     {
         $encoded = base64_encode('admin:secret123');
         $cred = BasicCredential::fromBase64($encoded);
@@ -49,18 +54,21 @@ final class CredentialTest extends TestCase
         self::assertSame('secret123', $cred->password);
     }
 
-    public function testBasicFromBase64InvalidBase64ReturnsNull(): void
+    #[Test]
+    public function basicFromBase64InvalidBase64ReturnsNull(): void
     {
         self::assertNull(BasicCredential::fromBase64('!!!invalid!!!'));
     }
 
-    public function testBasicFromBase64NoColonReturnsNull(): void
+    #[Test]
+    public function basicFromBase64NoColonReturnsNull(): void
     {
         $encoded = base64_encode('nocolon');
         self::assertNull(BasicCredential::fromBase64($encoded));
     }
 
-    public function testBasicFromBase64EmptyPasswordAllowed(): void
+    #[Test]
+    public function basicFromBase64EmptyPasswordAllowed(): void
     {
         $encoded = base64_encode('user:');
         $cred = BasicCredential::fromBase64($encoded);
@@ -70,7 +78,8 @@ final class CredentialTest extends TestCase
         self::assertSame('', $cred->password);
     }
 
-    public function testBasicFromBase64PasswordWithColon(): void
+    #[Test]
+    public function basicFromBase64PasswordWithColon(): void
     {
         $encoded = base64_encode('user:pass:with:colons');
         $cred = BasicCredential::fromBase64($encoded);
@@ -82,7 +91,8 @@ final class CredentialTest extends TestCase
 
     // ── ApiKeyCredential ─────────────────────────────────────────────────
 
-    public function testApiKeyCredentialScheme(): void
+    #[Test]
+    public function apiKeyCredentialScheme(): void
     {
         $cred = new ApiKeyCredential('sk_live_abc123');
         self::assertSame(AuthenticationScheme::ApiKey, $cred->scheme());
@@ -90,7 +100,8 @@ final class CredentialTest extends TestCase
         self::assertSame('header', $cred->source);
     }
 
-    public function testApiKeyCredentialFromQuery(): void
+    #[Test]
+    public function apiKeyCredentialFromQuery(): void
     {
         $cred = new ApiKeyCredential('key123', 'query');
         self::assertSame('query', $cred->source);
@@ -98,20 +109,23 @@ final class CredentialTest extends TestCase
 
     // ── ClientCertCredential ─────────────────────────────────────────────
 
-    public function testClientCertCredentialScheme(): void
+    #[Test]
+    public function clientCertCredentialScheme(): void
     {
         $cred = new ClientCertCredential('CN=svc-a,O=Corp');
         self::assertSame(AuthenticationScheme::ClientCert, $cred->scheme());
         self::assertSame('CN=svc-a,O=Corp', $cred->subjectDn);
     }
 
-    public function testClientCertCommonName(): void
+    #[Test]
+    public function clientCertCommonName(): void
     {
         $cred = new ClientCertCredential('CN=my-service,O=Acme');
         self::assertSame('my-service', $cred->commonName());
     }
 
-    public function testClientCertCommonNameEmpty(): void
+    #[Test]
+    public function clientCertCommonNameEmpty(): void
     {
         $cred = new ClientCertCredential('O=Acme');
         self::assertSame('', $cred->commonName());

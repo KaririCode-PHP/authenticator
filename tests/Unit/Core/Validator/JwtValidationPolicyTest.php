@@ -7,11 +7,13 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Validator;
 use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class JwtValidationPolicyTest extends TestCase
 {
-    public function testSecureDefaults(): void
+    #[Test]
+    public function secureDefaults(): void
     {
         $policy = new JwtValidationPolicy();
 
@@ -21,7 +23,8 @@ final class JwtValidationPolicyTest extends TestCase
         self::assertSame([], $policy->audiences);
     }
 
-    public function testRejectsEmptyAllowlist(): void
+    #[Test]
+    public function rejectsEmptyAllowlist(): void
     {
         $this->expectExceptionCode(ConfigurationException::EMPTY_ALGORITHM_ALLOWLIST);
 
@@ -29,7 +32,8 @@ final class JwtValidationPolicyTest extends TestCase
     }
 
     #[DataProvider('unsupportedAlgorithms')]
-    public function testRejectsUnsupportedAlgorithms(string $algorithm): void
+    #[Test]
+    public function rejectsUnsupportedAlgorithms(string $algorithm): void
     {
         $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
 
@@ -45,7 +49,8 @@ final class JwtValidationPolicyTest extends TestCase
     }
 
     #[DataProvider('clockSkews')]
-    public function testClockSkewBounds(int $skew, bool $valid): void
+    #[Test]
+    public function clockSkewBounds(int $skew, bool $valid): void
     {
         if (!$valid) {
             $this->expectExceptionCode(ConfigurationException::INVALID_CLOCK_SKEW);
@@ -63,7 +68,8 @@ final class JwtValidationPolicyTest extends TestCase
         yield 'too large' => [301, false];
     }
 
-    public function testTypeMatchingFollowsRfc7515(): void
+    #[Test]
+    public function typeMatchingFollowsRfc7515(): void
     {
         $policy = new JwtValidationPolicy(tokenType: 'at+jwt');
 

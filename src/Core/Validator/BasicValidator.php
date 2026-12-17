@@ -49,7 +49,7 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 final readonly class BasicValidator implements TokenValidator
 {
     /**
-     * @param \Closure(string, string): mixed $verifier Returns array<string, mixed> claims or null
+     * @param \Closure(string, string): (array<string, mixed>|null) $verifier Returns the claims, or null
      */
     public function __construct(
         private \Closure $verifier,
@@ -68,7 +68,7 @@ final readonly class BasicValidator implements TokenValidator
         foreach ($users as $username => $entry) {
             $hash = $entry['hash'] ?? null;
             if (!is_string($hash) || password_get_info($hash)['algo'] === null) {
-                throw ConfigurationException::invalidUserEntry((string) $username);
+                throw ConfigurationException::userEntryWithoutHash((string) $username);
             }
 
             $hashes[(string) $username] = $hash;
@@ -119,7 +119,6 @@ final readonly class BasicValidator implements TokenValidator
             return ValidationResult::failure(FailureReason::InvalidCredentials);
         }
 
-        /** @var array<string, mixed> $claims */
         return ValidationResult::success($claims);
     }
 

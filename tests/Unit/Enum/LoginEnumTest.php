@@ -11,6 +11,7 @@ use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Enum\TokenType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LoginEnumTest extends TestCase
@@ -31,7 +32,8 @@ final class LoginEnumTest extends TestCase
     }
 
     #[DataProvider('statuses')]
-    public function testStatusPredicates(LoginStatus $status, bool $success, bool $terminal, bool $action): void
+    #[Test]
+    public function statusPredicates(LoginStatus $status, bool $success, bool $terminal, bool $action): void
     {
         self::assertSame($success, $status->isSuccess());
         self::assertSame($terminal, $status->isTerminalFailure());
@@ -40,7 +42,8 @@ final class LoginEnumTest extends TestCase
 
     // ── AuthenticationLevel ──────────────────────────────────────────────
 
-    public function testLevelsSatisfyThemselvesAndWeakerLevelsOnly(): void
+    #[Test]
+    public function levelsSatisfyThemselvesAndWeakerLevelsOnly(): void
     {
         foreach (AuthenticationLevel::cases() as $level) {
             foreach (AuthenticationLevel::cases() as $required) {
@@ -52,7 +55,8 @@ final class LoginEnumTest extends TestCase
 
     // ── HashAlgorithm ────────────────────────────────────────────────────
 
-    public function testAlgorithmIsReadFromTheHash(): void
+    #[Test]
+    public function algorithmIsReadFromTheHash(): void
     {
         self::assertSame(HashAlgorithm::Bcrypt, HashAlgorithm::of(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4])));
         self::assertSame(HashAlgorithm::Argon2id, HashAlgorithm::of(password_hash('secret', PASSWORD_ARGON2ID, ['memory_cost' => 1024, 'time_cost' => 1])));
@@ -62,7 +66,8 @@ final class LoginEnumTest extends TestCase
 
     // ── MfaMethod ────────────────────────────────────────────────────────
 
-    public function testOutOfBandMethodsNeedNoEnrollment(): void
+    #[Test]
+    public function outOfBandMethodsNeedNoEnrollment(): void
     {
         $outOfBand = array_values(array_filter(MfaMethod::cases(), static fn(MfaMethod $method): bool => $method->isOutOfBand()));
 
@@ -74,7 +79,8 @@ final class LoginEnumTest extends TestCase
 
     // ── TokenType ────────────────────────────────────────────────────────
 
-    public function testPurposeTokensAreSingleUseAndOnlyOpaqueTokensGoWithoutAJti(): void
+    #[Test]
+    public function purposeTokensAreSingleUseAndOnlyOpaqueTokensGoWithoutAJti(): void
     {
         $singleUse = array_values(array_filter(TokenType::cases(), static fn(TokenType $type): bool => $type->isSingleUse()));
 
@@ -86,14 +92,16 @@ final class LoginEnumTest extends TestCase
 
     // ── AuthenticationScheme ─────────────────────────────────────────────
 
-    public function testPasswordSchemeHasNoAuthorizationPrefix(): void
+    #[Test]
+    public function passwordSchemeHasNoAuthorizationPrefix(): void
     {
         self::assertNull(AuthenticationScheme::Password->authorizationPrefix());
         self::assertNull(AuthenticationScheme::Password->credentialsFrom('Password secret'));
         self::assertSame('Password', AuthenticationScheme::Password->value);
     }
 
-    public function testFederatedSchemeHasNoAuthorizationPrefix(): void
+    #[Test]
+    public function federatedSchemeHasNoAuthorizationPrefix(): void
     {
         self::assertNull(AuthenticationScheme::Federated->authorizationPrefix());
         self::assertNull(AuthenticationScheme::Federated->credentialsFrom('Federated token'));

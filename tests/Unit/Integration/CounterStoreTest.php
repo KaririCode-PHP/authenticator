@@ -9,13 +9,15 @@ use KaririCode\Authenticator\Integration\RedisCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CounterStoreTest extends TestCase
 {
     // ── InMemoryCounterStore ─────────────────────────────────────────────
 
-    public function testCountersAddUpAndReadBack(): void
+    #[Test]
+    public function countersAddUpAndReadBack(): void
     {
         $store = new InMemoryCounterStore(new SteppingClock(1_000));
 
@@ -26,7 +28,8 @@ final class CounterStoreTest extends TestCase
         self::assertSame(0, $store->get('other'));
     }
 
-    public function testKeyExpiresWhenItsLifetimeEnds(): void
+    #[Test]
+    public function keyExpiresWhenItsLifetimeEnds(): void
     {
         $clock = new SteppingClock(1_000);
         $store = new InMemoryCounterStore($clock);
@@ -39,7 +42,8 @@ final class CounterStoreTest extends TestCase
         self::assertSame(1, $store->increment('k', 1, 10), 'an expired counter starts over');
     }
 
-    public function testEveryIncrementRenewsTheLifetime(): void
+    #[Test]
+    public function everyIncrementRenewsTheLifetime(): void
     {
         $clock = new SteppingClock(1_000);
         $store = new InMemoryCounterStore($clock);
@@ -51,7 +55,8 @@ final class CounterStoreTest extends TestCase
         self::assertSame(2, $store->get('k'));
     }
 
-    public function testPutReplacesAndDeleteRemoves(): void
+    #[Test]
+    public function putReplacesAndDeleteRemoves(): void
     {
         $clock = new SteppingClock(1_000);
         $store = new InMemoryCounterStore($clock);
@@ -67,7 +72,8 @@ final class CounterStoreTest extends TestCase
         self::assertSame(0, $store->get('k'));
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $store = new InMemoryCounterStore();
         $store->put('k', 9, 60);
@@ -78,7 +84,8 @@ final class CounterStoreTest extends TestCase
     // ── RedisCounterStore ────────────────────────────────────────────────
 
     #[RequiresPhpExtension('redis')]
-    public function testIncrementSendsIncrbyAndExpireInOneTransaction(): void
+    #[Test]
+    public function incrementSendsIncrbyAndExpireInOneTransaction(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('multi')->willReturnSelf();
@@ -90,7 +97,8 @@ final class CounterStoreTest extends TestCase
     }
 
     #[RequiresPhpExtension('redis')]
-    public function testFailedTransactionCountsAsZero(): void
+    #[Test]
+    public function failedTransactionCountsAsZero(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->method('multi')->willReturnSelf();
@@ -116,7 +124,8 @@ final class CounterStoreTest extends TestCase
 
     #[DataProvider('replies')]
     #[RequiresPhpExtension('redis')]
-    public function testGetReadsIntegersOnly(mixed $reply, int $expected): void
+    #[Test]
+    public function getReadsIntegersOnly(mixed $reply, int $expected): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('get')->with('auth:k')->willReturn($reply);
@@ -125,7 +134,8 @@ final class CounterStoreTest extends TestCase
     }
 
     #[RequiresPhpExtension('redis')]
-    public function testPutSetsWithAnExpiryAndDeleteDeletes(): void
+    #[Test]
+    public function putSetsWithAnExpiryAndDeleteDeletes(): void
     {
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('set')->with('auth:k', '9', ['ex' => 30])->willReturn(true);

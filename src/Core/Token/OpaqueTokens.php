@@ -73,7 +73,7 @@ final readonly class OpaqueTokens implements TokenIssuer
         $identity = str_starts_with($refreshToken, self::REFRESH_PREFIX) ? $this->storage->consume(self::hash($refreshToken)) : null;
 
         return $identity === null
-            ? RefreshResult::failed(AuthenticationException::fromReason(FailureReason::InvalidCredentials, 'Unknown, expired or used refresh token'))
+            ? RefreshResult::failed(AuthenticationException::forFailure(FailureReason::InvalidCredentials, 'Unknown, expired or used refresh token'))
             : RefreshResult::succeeded($this->issuePair($identity));
     }
 

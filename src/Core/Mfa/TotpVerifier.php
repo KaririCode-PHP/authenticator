@@ -58,7 +58,7 @@ final readonly class TotpVerifier
         private int $driftSteps = 1,
     ) {
         if ($driftSteps !== 0 && $driftSteps !== 1) {
-            throw ConfigurationException::invalidPolicy('TotpVerifier', sprintf('the drift must be 0 or 1 step, %d given', $driftSteps));
+            throw ConfigurationException::policyOutsideRange(policy: 'TotpVerifier', setting: 'drift (steps)', minimum: 0, maximum: 1);
         }
     }
 

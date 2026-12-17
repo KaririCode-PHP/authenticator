@@ -12,11 +12,13 @@ use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LoginResultTest extends TestCase
 {
-    public function testSuccessCarriesTheIdentityAndItsLevel(): void
+    #[Test]
+    public function successCarriesTheIdentityAndItsLevel(): void
     {
         $identity = new Identity('u-42', AuthenticationScheme::Password);
         $result = LoginResult::succeeded($identity);
@@ -32,7 +34,8 @@ final class LoginResultTest extends TestCase
         self::assertTrue(LoginResult::succeeded($identity, AuthenticationLevel::Mfa)->satisfies(AuthenticationLevel::Mfa));
     }
 
-    public function testPendingSecondFactorCarriesOnlyTheChallenge(): void
+    #[Test]
+    public function pendingSecondFactorCarriesOnlyTheChallenge(): void
     {
         $result = LoginResult::mfaRequired('challenge');
 
@@ -46,7 +49,8 @@ final class LoginResultTest extends TestCase
         self::assertSame('[REDACTED]', $result->__debugInfo()['challengeToken']);
     }
 
-    public function testFailuresCarryTheirReasonAndNoIdentity(): void
+    #[Test]
+    public function failuresCarryTheirReasonAndNoIdentity(): void
     {
         $lock = AccountLockedException::permanently();
         $limit = RateLimitExceededException::login(10);
@@ -70,7 +74,8 @@ final class LoginResultTest extends TestCase
         }
     }
 
-    public function testDumpNamesTheStatusAndLevel(): void
+    #[Test]
+    public function dumpNamesTheStatusAndLevel(): void
     {
         $failure = LoginFailedException::invalidCredentials();
         $dump = LoginResult::failed($failure)->__debugInfo();

@@ -76,14 +76,14 @@ final readonly class HandshakeCredentialExtractor implements CredentialExtractor
 
     private function subprotocolToken(string $protocols): ?string
     {
-        /** @var non-empty-string|null $entry the callback accepts non-empty strings only */
-        $entry = array_find(
-            array_map(trim(...), explode(',', $protocols)),
-            fn(string $protocol): bool => strlen($protocol) > strlen($this->tokenProtocolPrefix)
-                && str_starts_with($protocol, $this->tokenProtocolPrefix),
-        );
+        foreach (explode(',', $protocols) as $listed) {
+            $protocol = trim($listed);
+            if (strlen($protocol) > strlen($this->tokenProtocolPrefix) && str_starts_with($protocol, $this->tokenProtocolPrefix)) {
+                return substr($protocol, strlen($this->tokenProtocolPrefix));
+            }
+        }
 
-        return $entry !== null ? substr($entry, strlen($this->tokenProtocolPrefix)) : null;
+        return null;
     }
 
     /**
@@ -91,9 +91,6 @@ final readonly class HandshakeCredentialExtractor implements CredentialExtractor
      */
     private static function header(array $headers, string $name): ?string
     {
-        /** @var mixed $value */
-        $value = $headers[$name] ?? null;
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return isset($headers[$name]) && is_string($headers[$name]) && $headers[$name] !== '' ? $headers[$name] : null;
     }
 }

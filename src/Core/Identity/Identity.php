@@ -36,7 +36,6 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  * References: ADR-003; kariricode/contract Security\Identity; OpenID Connect
  * Core 1.0 §5.1.
  *
- * @psalm-suppress DeprecatedInterface the 4.x alias stays implemented until 5.0.0 (ADR-009)
  * @see https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims
  *
  * @api

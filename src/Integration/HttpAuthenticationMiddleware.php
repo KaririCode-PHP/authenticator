@@ -73,7 +73,7 @@ final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
         private string $realm = 'api',
     ) {
         if ($realm === '' || preg_match('/["\\\\\x00-\x1F\x7F]/', $realm) === 1) {
-            throw ConfigurationException::invalidRealm($realm);
+            throw ConfigurationException::unprintableRealm();
         }
     }
 

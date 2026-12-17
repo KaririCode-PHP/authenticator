@@ -8,6 +8,7 @@ use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -50,7 +51,8 @@ final class ArfaConformanceTest extends TestCase
     // ── File and type structure ──────────────────────────────────────────
 
     #[DataProvider('sourceFiles')]
-    public function testFileDeclaresStrictTypesAndOneTypeMatchingItsPath(string $path): void
+    #[Test]
+    public function fileDeclaresStrictTypesAndOneTypeMatchingItsPath(string $path): void
     {
         $tree = self::tree($path);
         $declare = (new NodeFinder())->findFirstInstanceOf($tree, Node\Stmt\Declare_::class);
@@ -66,7 +68,8 @@ final class ArfaConformanceTest extends TestCase
     }
 
     #[DataProvider('sourceFiles')]
-    public function testClassesAreFinalAndNamedWithoutSuffixes(string $path): void
+    #[Test]
+    public function classesAreFinalAndNamedWithoutSuffixes(string $path): void
     {
         $this->addToAssertionCount(1); // the file was inspected even if it holds nothing to flag
 
@@ -83,7 +86,8 @@ final class ArfaConformanceTest extends TestCase
     }
 
     #[DataProvider('sourceFiles')]
-    public function testNoProhibitedMembers(string $path): void
+    #[Test]
+    public function noProhibitedMembers(string $path): void
     {
         $this->addToAssertionCount(1); // the file was inspected even if it holds nothing to flag
 
@@ -115,7 +119,8 @@ final class ArfaConformanceTest extends TestCase
     }
 
     #[DataProvider('sourceFiles')]
-    public function testInheritanceDepthWithinPackageIsAtMostTwo(string $path): void
+    #[Test]
+    public function inheritanceDepthWithinPackageIsAtMostTwo(string $path): void
     {
         $this->addToAssertionCount(1); // the file was inspected even if it holds nothing to flag
 
@@ -132,7 +137,8 @@ final class ArfaConformanceTest extends TestCase
     // ── Complexity budgets (Spec V4.3 §13) ───────────────────────────────
 
     #[DataProvider('sourceFiles')]
-    public function testMethodsStayWithinComplexityBudgets(string $path): void
+    #[Test]
+    public function methodsStayWithinComplexityBudgets(string $path): void
     {
         $this->addToAssertionCount(1); // the file was inspected even if it holds nothing to flag
 
@@ -148,7 +154,8 @@ final class ArfaConformanceTest extends TestCase
         }
     }
 
-    public function testEveryCatchInSourceWasReviewed(): void
+    #[Test]
+    public function everyCatchInSourceWasReviewed(): void
     {
         $found = [];
         foreach (self::files() as $path) {
@@ -171,7 +178,8 @@ final class ArfaConformanceTest extends TestCase
     // ── Documentation (Spec V4.3 §17) and markers ────────────────────────
 
     #[DataProvider('sourceFiles')]
-    public function testTypeDocblockMeetsTheDocumentationCriteria(string $path): void
+    #[Test]
+    public function typeDocblockMeetsTheDocumentationCriteria(string $path): void
     {
         $type = (new NodeFinder())->findFirstInstanceOf(self::tree($path), Node\Stmt\ClassLike::class);
         self::assertNotNull($type);
@@ -188,7 +196,8 @@ final class ArfaConformanceTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/^\/\*\*\s*\*\s*Represents an? /', $doc, 'C1: describe the domain role');
     }
 
-    public function testSectionMarkersAreSeventyTwoCharacters(): void
+    #[Test]
+    public function sectionMarkersAreSeventyTwoCharacters(): void
     {
         $paths = [...self::files(), ...self::phpFiles(self::root() . '/tests')];
         foreach ($paths as $path) {
@@ -201,14 +210,15 @@ final class ArfaConformanceTest extends TestCase
         }
     }
 
-    public function testComposerDeclaresConformanceLevels(): void
+    #[Test]
+    public function composerDeclaresConformanceLevels(): void
     {
         $composer = json_decode((string) file_get_contents(self::root() . '/composer.json'), true, 16, JSON_THROW_ON_ERROR);
 
         self::assertIsArray($composer);
         $declared = $composer['extra']['kariricode'] ?? null;
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'AU 8400–8499, 8800–8899'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'AU 8400–8499, 8800–8899'],
             $declared,
             'Spec v4.3.3 §4 / G4 (§29.3)',
         );

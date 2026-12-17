@@ -39,10 +39,7 @@ final readonly class SessionPolicy
         public int $absoluteSeconds = 86400,
     ) {
         if ($idleSeconds < 60 || $idleSeconds > $absoluteSeconds || $absoluteSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::invalidPolicy(
-                'SessionPolicy',
-                sprintf('timeouts need 60 <= idle <= absolute <= %d seconds, %d and %d given', TokenPolicy::MAX_LIFETIME_SECONDS, $idleSeconds, $absoluteSeconds),
-            );
+            throw ConfigurationException::sessionTimeoutsOutOfOrder(TokenPolicy::MAX_LIFETIME_SECONDS);
         }
     }
 }

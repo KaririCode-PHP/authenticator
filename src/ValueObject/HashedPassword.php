@@ -43,7 +43,7 @@ final readonly class HashedPassword
         public string $hash,
     ) {
         if (password_get_info($hash)['algo'] === null) {
-            throw ConfigurationException::invalidValue('HashedPassword', 'the value is not a password_hash() hash');
+            throw ConfigurationException::notAPasswordHash();
         }
     }
 

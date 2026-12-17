@@ -9,11 +9,13 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LoginExceptionTest extends TestCase
 {
-    public function testTemporaryLockCarriesTheUnlockInstant(): void
+    #[Test]
+    public function temporaryLockCarriesTheUnlockInstant(): void
     {
         $until = new \DateTimeImmutable('2027-01-01T10:00:00+00:00');
         $exception = AccountLockedException::temporarily($until);
@@ -22,12 +24,14 @@ final class LoginExceptionTest extends TestCase
         self::assertSame('The account is locked until 2027-01-01T10:00:00+00:00', $exception->getMessage());
     }
 
-    public function testPermanentLockHasNoUnlockInstant(): void
+    #[Test]
+    public function permanentLockHasNoUnlockInstant(): void
     {
         self::assertNull(AccountLockedException::permanently()->lockedUntil);
     }
 
-    public function testRetryAfterIsAtLeastOneSecond(): void
+    #[Test]
+    public function retryAfterIsAtLeastOneSecond(): void
     {
         self::assertSame(1, RateLimitExceededException::login(0)->retryAfterSeconds);
         self::assertSame(1, RateLimitExceededException::login(-5)->retryAfterSeconds);
@@ -35,7 +39,8 @@ final class LoginExceptionTest extends TestCase
         self::assertSame('Too many login attempts; retry after 42 s', RateLimitExceededException::login(42)->getMessage());
     }
 
-    public function testPolicyViolationListsTheViolations(): void
+    #[Test]
+    public function policyViolationListsTheViolations(): void
     {
         $exception = PasswordPolicyViolationException::violations(['at least 12 characters', 'a digit']);
 
@@ -43,7 +48,8 @@ final class LoginExceptionTest extends TestCase
         self::assertSame(['the password appears in a known data breach'], PasswordPolicyViolationException::breached()->violations);
     }
 
-    public function testBreachCheckOutageKeepsItsCause(): void
+    #[Test]
+    public function breachCheckOutageKeepsItsCause(): void
     {
         $cause = new \LogicException('timeout');
         $exception = PasswordPolicyViolationException::breachCheckUnavailable($cause);
@@ -52,19 +58,21 @@ final class LoginExceptionTest extends TestCase
         self::assertSame(['the password could not be checked; try again later'], $exception->violations);
     }
 
-    public function testProviderFailureKeepsItsCause(): void
+    #[Test]
+    public function providerFailureKeepsItsCause(): void
     {
         $cause = new \LogicException('store down');
         $exception = LoginFailedException::providerFailed('password', $cause);
 
         self::assertSame($cause, $exception->getPrevious());
-        self::assertSame('Login provider "password" failed', $exception->getMessage());
-        self::assertSame('Login provider "ldap" rejected the credentials', LoginFailedException::providerRejected('ldap')->getMessage());
+        self::assertSame(['The login provider failed', 'password'], [$exception->getMessage(), $exception->provider]);
+        self::assertSame(['The login provider rejected the credentials', 'ldap'], [LoginFailedException::providerRejected('ldap')->getMessage(), LoginFailedException::providerRejected('ldap')->provider]);
     }
 
-    public function testLoginConfigurationMessagesNameTheValue(): void
+    #[Test]
+    public function loginConfigurationNamesTheProviderAsData(): void
     {
-        self::assertSame('Login provider "ldap" is not registered', ConfigurationException::providerNotRegistered('ldap')->getMessage());
+        self::assertSame(['The requested login provider is not registered', 'ldap'], [ConfigurationException::providerNotRegistered('ldap')->getMessage(), ConfigurationException::providerNotRegistered('ldap')->provider]);
         self::assertSame('PasswordPolicy: too weak', ConfigurationException::invalidPolicy('PasswordPolicy', 'too weak')->getMessage());
         self::assertSame('UserAccount: empty', ConfigurationException::invalidValue('UserAccount', 'empty')->getMessage());
     }

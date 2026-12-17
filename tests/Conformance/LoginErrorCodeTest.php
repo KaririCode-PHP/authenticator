@@ -20,6 +20,7 @@ use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,7 +40,8 @@ final class LoginErrorCodeTest extends TestCase
         PasswordPolicyViolationException::class => 8890,
     ];
 
-    public function testEachExceptionKeepsItsCodesInsideItsBlock(): void
+    #[Test]
+    public function eachExceptionKeepsItsCodesInsideItsBlock(): void
     {
         foreach (self::BLOCKS as $class => $first) {
             $codes = (new \ReflectionClass($class))->getConstants();
@@ -54,7 +56,8 @@ final class LoginErrorCodeTest extends TestCase
         }
     }
 
-    public function testFactoriesUseTheirDeclaredCodes(): void
+    #[Test]
+    public function factoriesUseTheirDeclaredCodes(): void
     {
         $previous = new \LogicException('store down');
         $cases = [
@@ -86,7 +89,8 @@ final class LoginErrorCodeTest extends TestCase
         }
     }
 
-    public function testCodesAreUniqueAcrossBothLayers(): void
+    #[Test]
+    public function codesAreUniqueAcrossBothLayers(): void
     {
         $codes = array_values((new \ReflectionClass(ConfigurationException::class))->getConstants());
         foreach (array_keys(self::BLOCKS) as $class) {
@@ -97,7 +101,8 @@ final class LoginErrorCodeTest extends TestCase
     }
 
     /** ADR-013: the families of kariricode/contract 2.14 give the login failures their answer at an edge. */
-    public function testEachLoginFailureJoinsTheFamilyOfItsAnswer(): void
+    #[Test]
+    public function eachLoginFailureJoinsTheFamilyOfItsAnswer(): void
     {
         $families = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Unauthenticated::class, ResourceExhausted::class];
         $expected = [

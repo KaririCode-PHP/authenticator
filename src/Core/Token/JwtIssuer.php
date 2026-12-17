@@ -53,8 +53,12 @@ final readonly class JwtIssuer
         private string $audience,
         private ?ClockInterface $clock = null,
     ) {
-        if ($issuer === '' || $audience === '') {
-            throw ConfigurationException::invalidValue('JwtIssuer', 'the issuer and the audience must not be empty (RFC 8725 §3.8, §3.9)');
+        if ($issuer === '') {
+            throw ConfigurationException::emptyValue(subject: 'JwtIssuer', setting: 'issuer (RFC 8725 §3.8)');
+        }
+
+        if ($audience === '') {
+            throw ConfigurationException::emptyValue(subject: 'JwtIssuer', setting: 'audience (RFC 8725 §3.9)');
         }
     }
 
@@ -63,12 +67,9 @@ final readonly class JwtIssuer
      */
     public function issue(TokenType $type, string $subject, array $claims, int $lifetimeSeconds): AuthToken
     {
-        $typ = $type->jwtType() ?? throw ConfigurationException::invalidValue('JwtIssuer', 'an opaque token is not a JWT');
+        $typ = $type->jwtType() ?? throw ConfigurationException::notAJwt();
         if ($lifetimeSeconds < 1 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::invalidValue(
-                'JwtIssuer',
-                sprintf('the lifetime must be between 1 and %d seconds, %d given', TokenPolicy::MAX_LIFETIME_SECONDS, $lifetimeSeconds),
-            );
+            throw ConfigurationException::valueOutsideRange(subject: 'JwtIssuer', setting: 'lifetime (s)', minimum: 1, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
         }
 
         $now = ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp();
@@ -94,7 +95,7 @@ final readonly class JwtIssuer
                 allowedAlgorithms: [$this->signer->algorithm()],
                 issuer: $this->issuer,
                 audiences: [$this->audience],
-                tokenType: $type->jwtType() ?? throw ConfigurationException::invalidValue('JwtIssuer', 'an opaque token is not a JWT'),
+                tokenType: $type->jwtType() ?? throw ConfigurationException::notAJwt(),
             ),
             replayGuard: $replayGuard,
             clock: $this->clock,

@@ -49,15 +49,12 @@ final readonly class TokenPolicy
         public array $copiedClaims = ['tid', 'email', 'auth_time'],
     ) {
         if ($accessSeconds < 1 || $accessSeconds >= $refreshSeconds || $refreshSeconds > self::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::invalidPolicy(
-                'TokenPolicy',
-                sprintf('lifetimes need 1 <= access < refresh <= %d seconds, %d and %d given', self::MAX_LIFETIME_SECONDS, $accessSeconds, $refreshSeconds),
-            );
+            throw ConfigurationException::tokenLifetimesOutOfOrder(self::MAX_LIFETIME_SECONDS);
         }
 
         $reserved = array_values(array_intersect($copiedClaims, self::REGISTERED));
         if ($reserved !== []) {
-            throw ConfigurationException::invalidPolicy('TokenPolicy', sprintf('"%s" is set by the issuer and cannot be copied', $reserved[0]));
+            throw ConfigurationException::reservedClaim($reserved[0]);
         }
     }
 }

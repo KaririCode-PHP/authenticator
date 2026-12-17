@@ -43,7 +43,7 @@ final readonly class BcryptHasher implements PasswordHasher
     public function __construct(private int $cost = 12)
     {
         if ($cost < 10 || $cost > 16) {
-            throw ConfigurationException::invalidPolicy('BcryptHasher', sprintf('the cost must be between 10 and 16, %d given', $cost));
+            throw ConfigurationException::policyOutsideRange(policy: 'BcryptHasher', setting: 'cost', minimum: 10, maximum: 16);
         }
     }
 

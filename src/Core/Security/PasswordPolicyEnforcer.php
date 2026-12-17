@@ -48,10 +48,7 @@ final readonly class PasswordPolicyEnforcer
         private PasswordPolicy $policy = new PasswordPolicy(),
     ) {
         if ($policy->checkBreached && $breaches === null) {
-            throw ConfigurationException::invalidPolicy(
-                'PasswordPolicyEnforcer',
-                'the policy checks breached passwords, so a BreachedPasswordChecker is required',
-            );
+            throw ConfigurationException::breachCheckerRequired();
         }
 
         $this->breaches = $policy->checkBreached ? $breaches : null;

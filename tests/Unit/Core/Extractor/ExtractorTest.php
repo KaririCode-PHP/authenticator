@@ -12,13 +12,15 @@ use KaririCode\Authenticator\Core\Extractor\ChainExtractor;
 use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
 use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
 use KaririCode\Authenticator\Core\Extractor\MetadataCredentialExtractor;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ExtractorTest extends TestCase
 {
     // ── HttpCredentialExtractor ──────────────────────────────────────────
 
-    public function testHttpExtractsBearerToken(): void
+    #[Test]
+    public function httpExtractsBearerToken(): void
     {
         $request = $this->mockRequest(headers: ['Authorization' => 'Bearer my-jwt-token']);
         $extractor = new HttpCredentialExtractor();
@@ -29,7 +31,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('my-jwt-token', $credential->token);
     }
 
-    public function testHttpExtractsBasicAuth(): void
+    #[Test]
+    public function httpExtractsBasicAuth(): void
     {
         $encoded = base64_encode('admin:secret');
         $request = $this->mockRequest(headers: ['Authorization' => "Basic {$encoded}"]);
@@ -42,7 +45,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('secret', $credential->password);
     }
 
-    public function testHttpExtractsApiKeyFromHeader(): void
+    #[Test]
+    public function httpExtractsApiKeyFromHeader(): void
     {
         $request = $this->mockRequest(headers: ['X-API-Key' => 'sk_live_abc']);
         $extractor = new HttpCredentialExtractor();
@@ -54,7 +58,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('header', $credential->source);
     }
 
-    public function testHttpExtractsApiKeyFromQuery(): void
+    #[Test]
+    public function httpExtractsApiKeyFromQuery(): void
     {
         $request = $this->mockRequest(queryParams: ['api_key' => 'query-key-123']);
         $extractor = new HttpCredentialExtractor(apiKeyQueryParam: 'api_key');
@@ -66,7 +71,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('query', $credential->source);
     }
 
-    public function testHttpExtractsClientCertFromAttribute(): void
+    #[Test]
+    public function httpExtractsClientCertFromAttribute(): void
     {
         $cert = new \stdClass();
         $cert->subjectDn = 'CN=svc-a,O=Corp';
@@ -84,7 +90,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('aabb', $credential->fingerprint);
     }
 
-    public function testHttpPriorityBearerOverApiKey(): void
+    #[Test]
+    public function httpPriorityBearerOverApiKey(): void
     {
         $request = $this->mockRequest(headers: [
             'Authorization' => 'Bearer jwt-token',
@@ -97,7 +104,8 @@ final class ExtractorTest extends TestCase
         self::assertInstanceOf(BearerToken::class, $credential);
     }
 
-    public function testHttpReturnsNullForNoCredentials(): void
+    #[Test]
+    public function httpReturnsNullForNoCredentials(): void
     {
         $request = $this->mockRequest();
         $extractor = new HttpCredentialExtractor();
@@ -105,14 +113,16 @@ final class ExtractorTest extends TestCase
         self::assertNull($extractor->extract($request));
     }
 
-    public function testHttpReturnsNullForNonPsrRequest(): void
+    #[Test]
+    public function httpReturnsNullForNonPsrRequest(): void
     {
         $extractor = new HttpCredentialExtractor();
 
         self::assertNull($extractor->extract('not-a-request'));
     }
 
-    public function testHttpEmptyBearerReturnsNull(): void
+    #[Test]
+    public function httpEmptyBearerReturnsNull(): void
     {
         $request = $this->mockRequest(headers: ['Authorization' => 'Bearer ']);
         $extractor = new HttpCredentialExtractor();
@@ -126,7 +136,8 @@ final class ExtractorTest extends TestCase
 
     // ── MetadataCredentialExtractor ──────────────────────────────────────
 
-    public function testMetadataExtractsBearerToken(): void
+    #[Test]
+    public function metadataExtractsBearerToken(): void
     {
         $request = $this->mockGrpcRequest(['authorization' => 'Bearer grpc-jwt']);
         $extractor = new MetadataCredentialExtractor();
@@ -137,7 +148,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('grpc-jwt', $credential->token);
     }
 
-    public function testMetadataExtractsValidatedCert(): void
+    #[Test]
+    public function metadataExtractsValidatedCert(): void
     {
         $request = $this->mockGrpcRequest([
             'x-validated-client-cert' => 'CN=svc-a,O=Corp',
@@ -151,7 +163,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('CN=svc-a,O=Corp', $credential->subjectDn);
     }
 
-    public function testMetadataExtractsRawCertDn(): void
+    #[Test]
+    public function metadataExtractsRawCertDn(): void
     {
         $request = $this->mockGrpcRequest(['x-client-cert-dn' => 'CN=proxy-svc']);
         $extractor = new MetadataCredentialExtractor(trustCertificateMetadata: true);
@@ -162,7 +175,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('CN=proxy-svc', $credential->subjectDn);
     }
 
-    public function testMetadataPriorityBearerOverCert(): void
+    #[Test]
+    public function metadataPriorityBearerOverCert(): void
     {
         $request = $this->mockGrpcRequest([
             'authorization' => 'Bearer jwt',
@@ -175,7 +189,8 @@ final class ExtractorTest extends TestCase
         self::assertInstanceOf(BearerToken::class, $credential);
     }
 
-    public function testMetadataReturnsNullForEmptyMetadata(): void
+    #[Test]
+    public function metadataReturnsNullForEmptyMetadata(): void
     {
         $request = $this->mockGrpcRequest([]);
         $extractor = new MetadataCredentialExtractor();
@@ -183,16 +198,44 @@ final class ExtractorTest extends TestCase
         self::assertNull($extractor->extract($request));
     }
 
-    public function testMetadataReturnsNullForNonObject(): void
+    #[Test]
+    public function metadataReturnsNullForNonObject(): void
     {
         $extractor = new MetadataCredentialExtractor();
 
         self::assertNull($extractor->extract('string'));
     }
 
+    #[Test]
+    public function metadataWithoutAGetterIsNoMetadata(): void
+    {
+        $request = new class (new \stdClass()) {
+            public function __construct(public readonly object $metadata) {}
+        };
+
+        self::assertNull((new MetadataCredentialExtractor())->extract($request));
+    }
+
+    #[Test]
+    public function onlyANonEmptyStringIsAMetadataValue(): void
+    {
+        $metadata = new class {
+            public function get(string $key): mixed
+            {
+                return $key === 'authorization' ? '' : 42;
+            }
+        };
+        $request = new class ($metadata) {
+            public function __construct(public readonly object $metadata) {}
+        };
+
+        self::assertNull((new MetadataCredentialExtractor(trustCertificateMetadata: true))->extract($request));
+    }
+
     // ── HandshakeCredentialExtractor ─────────────────────────────────────
 
-    public function testHandshakeExtractsBearerFromAuthorization(): void
+    #[Test]
+    public function handshakeExtractsBearerFromAuthorization(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
@@ -202,7 +245,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('ws-jwt', $credential->token);
     }
 
-    public function testHandshakeExtractsTokenFromSubprotocol(): void
+    #[Test]
+    public function handshakeExtractsTokenFromSubprotocol(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
@@ -214,7 +258,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('my-jwt-token', $credential->token);
     }
 
-    public function testHandshakeExtractsApiKey(): void
+    #[Test]
+    public function handshakeExtractsApiKey(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
@@ -224,7 +269,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('ws-key-123', $credential->key);
     }
 
-    public function testHandshakePriorityBearerOverSubprotocol(): void
+    #[Test]
+    public function handshakePriorityBearerOverSubprotocol(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
@@ -237,21 +283,24 @@ final class ExtractorTest extends TestCase
         self::assertSame('jwt-from-header', $credential->token);
     }
 
-    public function testHandshakeReturnsNullForEmptyHeaders(): void
+    #[Test]
+    public function handshakeReturnsNullForEmptyHeaders(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
         self::assertNull($extractor->extract([]));
     }
 
-    public function testHandshakeReturnsNullForNonArray(): void
+    #[Test]
+    public function handshakeReturnsNullForNonArray(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
         self::assertNull($extractor->extract(new \stdClass()));
     }
 
-    public function testHandshakeCustomTokenPrefix(): void
+    #[Test]
+    public function handshakeCustomTokenPrefix(): void
     {
         $extractor = new HandshakeCredentialExtractor(tokenProtocolPrefix: 'token.');
 
@@ -265,7 +314,8 @@ final class ExtractorTest extends TestCase
 
     // ── ChainExtractor ───────────────────────────────────────────────────
 
-    public function testChainTriesExtractorsInOrder(): void
+    #[Test]
+    public function chainTriesExtractorsInOrder(): void
     {
         $chain = new ChainExtractor(
             new HttpCredentialExtractor(),
@@ -281,7 +331,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('http-jwt', $credential->token);
     }
 
-    public function testChainFallsToSecondExtractor(): void
+    #[Test]
+    public function chainFallsToSecondExtractor(): void
     {
         $chain = new ChainExtractor(
             new HttpCredentialExtractor(), // won't match gRPC request
@@ -295,7 +346,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('grpc-jwt', $credential->token);
     }
 
-    public function testChainReturnsNullWhenNoMatch(): void
+    #[Test]
+    public function chainReturnsNullWhenNoMatch(): void
     {
         $chain = new ChainExtractor(
             new HttpCredentialExtractor(),
@@ -469,7 +521,8 @@ final class ExtractorTest extends TestCase
 
     // ── 4.1.0: case-insensitive schemes, opt-in untrusted sources ────────
 
-    public function testHttpSchemeTokenIsCaseInsensitive(): void
+    #[Test]
+    public function httpSchemeTokenIsCaseInsensitive(): void
     {
         $extractor = new HttpCredentialExtractor();
 
@@ -480,28 +533,32 @@ final class ExtractorTest extends TestCase
         self::assertInstanceOf(BasicCredential::class, $basic);
     }
 
-    public function testHttpIgnoresQueryApiKeyByDefault(): void
+    #[Test]
+    public function httpIgnoresQueryApiKeyByDefault(): void
     {
         $request = $this->mockRequest(queryParams: ['api_key' => 'leaks-into-logs']);
 
         self::assertNull((new HttpCredentialExtractor())->extract($request));
     }
 
-    public function testHttpRejectsBasicWithControlCharacters(): void
+    #[Test]
+    public function httpRejectsBasicWithControlCharacters(): void
     {
         $request = $this->mockRequest(headers: ['Authorization' => 'Basic ' . base64_encode("admin\x00:secret")]);
 
         self::assertNull((new HttpCredentialExtractor())->extract($request));
     }
 
-    public function testMetadataIgnoresCertificateMetadataByDefault(): void
+    #[Test]
+    public function metadataIgnoresCertificateMetadataByDefault(): void
     {
         $spoofed = $this->mockGrpcRequest(['x-validated-client-cert' => 'CN=admin', 'x-client-cert-dn' => 'CN=admin']);
 
         self::assertNull((new MetadataCredentialExtractor())->extract($spoofed));
     }
 
-    public function testMetadataSchemeTokenIsCaseInsensitive(): void
+    #[Test]
+    public function metadataSchemeTokenIsCaseInsensitive(): void
     {
         $credential = (new MetadataCredentialExtractor())->extract($this->mockGrpcRequest(['authorization' => 'bearer grpc-jwt']));
 
@@ -509,7 +566,8 @@ final class ExtractorTest extends TestCase
         self::assertSame('grpc-jwt', $credential->token);
     }
 
-    public function testHandshakeNormalizesHeaderNamesAndIgnoresNonStrings(): void
+    #[Test]
+    public function handshakeNormalizesHeaderNamesAndIgnoresNonStrings(): void
     {
         $extractor = new HandshakeCredentialExtractor();
 
@@ -520,12 +578,14 @@ final class ExtractorTest extends TestCase
         self::assertNull($extractor->extract(['authorization' => ['Bearer x'], 'x-api-key' => 42]));
     }
 
-    public function testHandshakeIgnoresBareTokenPrefix(): void
+    #[Test]
+    public function handshakeIgnoresBareTokenPrefix(): void
     {
         self::assertNull((new HandshakeCredentialExtractor())->extract(['sec-websocket-protocol' => 'chat, access_token.']));
     }
 
-    public function testMetadataPrefersTheValidatedCertificateOverTheProxyDn(): void
+    #[Test]
+    public function metadataPrefersTheValidatedCertificateOverTheProxyDn(): void
     {
         $credential = (new MetadataCredentialExtractor(trustCertificateMetadata: true))->extract($this->mockGrpcRequest([
             'x-validated-client-cert' => 'CN=validated',
@@ -538,19 +598,22 @@ final class ExtractorTest extends TestCase
         self::assertSame('ab:cd', $credential->fingerprint);
     }
 
-    public function testMetadataIgnoresObjectsWithoutMetadata(): void
+    #[Test]
+    public function metadataIgnoresObjectsWithoutMetadata(): void
     {
         self::assertNull((new MetadataCredentialExtractor())->extract(new \stdClass()));
     }
 
-    public function testHttpIgnoresNonStringQueryApiKeys(): void
+    #[Test]
+    public function httpIgnoresNonStringQueryApiKeys(): void
     {
         $request = $this->mockRequest(queryParams: ['api_key' => ['a', 'b']]);
 
         self::assertNull((new HttpCredentialExtractor(apiKeyQueryParam: 'api_key'))->extract($request));
     }
 
-    public function testHandshakeTrimsSubprotocolEntries(): void
+    #[Test]
+    public function handshakeTrimsSubprotocolEntries(): void
     {
         $credential = (new HandshakeCredentialExtractor())->extract(['sec-websocket-protocol' => 'chat.v1 ,  access_token.abc  ']);
 

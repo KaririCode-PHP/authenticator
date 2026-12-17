@@ -89,17 +89,13 @@ final readonly class JwtValidationPolicy
             throw ConfigurationException::emptyAlgorithmAllowlist();
         }
 
-        /** @var string|null $unsupported */
-        $unsupported = array_find(
-            $allowedAlgorithms,
-            static fn(string $algorithm): bool => !in_array($algorithm, self::SUPPORTED_ALGORITHMS, true),
-        );
+        $unsupported = array_values(array_diff($allowedAlgorithms, self::SUPPORTED_ALGORITHMS))[0] ?? null;
         if ($unsupported !== null) {
             throw ConfigurationException::unsupportedAlgorithm($unsupported, self::SUPPORTED_ALGORITHMS);
         }
 
         if ($clockSkew < 0 || $clockSkew > self::MAX_CLOCK_SKEW) {
-            throw ConfigurationException::invalidClockSkew($clockSkew);
+            throw ConfigurationException::clockSkewOutOfRange();
         }
     }
 

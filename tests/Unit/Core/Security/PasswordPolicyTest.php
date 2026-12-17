@@ -10,13 +10,15 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PasswordPolicyTest extends TestCase
 {
     // ── PasswordPolicy ───────────────────────────────────────────────────
 
-    public function testFactoriesFollowNist(): void
+    #[Test]
+    public function factoriesFollowNist(): void
     {
         $single = PasswordPolicy::singleFactor();
         $second = PasswordPolicy::withSecondFactor();
@@ -30,15 +32,16 @@ final class PasswordPolicyTest extends TestCase
      */
     public static function lengths(): iterable
     {
-        yield 'minimum below 8' => [7, 64, 'the minimum length must be at least 8, 7 given'];
+        yield 'minimum below 8' => [7, 64, 'the minimum length must be at least 8'];
         yield 'minimum of 8' => [8, 64, null];
-        yield 'maximum below 64' => [8, 63, 'the maximum length must be at least 64, 63 given'];
+        yield 'maximum below 64' => [8, 63, 'the maximum length must be at least 64'];
         yield 'equal bounds' => [64, 64, null];
         yield 'minimum above maximum' => [65, 64, 'the minimum length must not exceed the maximum length'];
     }
 
     #[DataProvider('lengths')]
-    public function testPolicyBoundsAreValidated(int $minimum, int $maximum, ?string $problem): void
+    #[Test]
+    public function policyBoundsAreValidated(int $minimum, int $maximum, ?string $problem): void
     {
         if ($problem !== null) {
             $this->expectException(ConfigurationException::class);
@@ -53,7 +56,8 @@ final class PasswordPolicyTest extends TestCase
 
     // ── PasswordPolicyEnforcer ───────────────────────────────────────────
 
-    public function testBreachCheckWithoutACheckerIsRefused(): void
+    #[Test]
+    public function breachCheckWithoutACheckerIsRefused(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('PasswordPolicyEnforcer: the policy checks breached passwords, so a BreachedPasswordChecker is required');
@@ -79,14 +83,16 @@ final class PasswordPolicyTest extends TestCase
      * @param list<string> $violations
      */
     #[DataProvider('passwords')]
-    public function testLengthsCountCodePoints(string $password, array $violations): void
+    #[Test]
+    public function lengthsCountCodePoints(string $password, array $violations): void
     {
         $enforcer = new PasswordPolicyEnforcer(null, new PasswordPolicy(checkBreached: false));
 
         self::assertSame($violations, self::violations($enforcer, $password));
     }
 
-    public function testTheWholePasswordIsComparedWithTheContextWords(): void
+    #[Test]
+    public function theWholePasswordIsComparedWithTheContextWords(): void
     {
         $enforcer = new PasswordPolicyEnforcer(null, new PasswordPolicy(minimumLength: 8, checkBreached: false));
         $context = ['not the account name, the service name or another word tied to the account'];
@@ -99,14 +105,16 @@ final class PasswordPolicyTest extends TestCase
         self::assertSame($context, self::violations($enforcer, 'ção-acme', 'ÇÃO-ACME'));
     }
 
-    public function testViolationsAreListedTogetherAndTheBlocklistIsNotAskedThen(): void
+    #[Test]
+    public function violationsAreListedTogetherAndTheBlocklistIsNotAskedThen(): void
     {
         $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): never => self::fail('the blocklist was asked')));
 
         self::assertSame(['at least 15 characters', 'not the account name, the service name or another word tied to the account'], self::violations($enforcer, 'ana', 'ana'));
     }
 
-    public function testBreachedPasswordIsRefused(): void
+    #[Test]
+    public function breachedPasswordIsRefused(): void
     {
         $asked = [];
         $enforcer = new PasswordPolicyEnforcer(self::checker(static function (string $password) use (&$asked): bool {
@@ -124,7 +132,8 @@ final class PasswordPolicyTest extends TestCase
         self::assertSame(['correct horse battery staple'], $asked);
     }
 
-    public function testCleanPasswordPasses(): void
+    #[Test]
+    public function cleanPasswordPasses(): void
     {
         $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): bool => false));
         $enforcer->enforce('correct horse battery staple');
@@ -132,7 +141,8 @@ final class PasswordPolicyTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    public function testBlocklistOutageRefusesThePassword(): void
+    #[Test]
+    public function blocklistOutageRefusesThePassword(): void
     {
         $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): never => throw PasswordPolicyViolationException::breachCheckUnavailable()));
 
@@ -141,7 +151,8 @@ final class PasswordPolicyTest extends TestCase
         $enforcer->enforce('correct horse battery staple');
     }
 
-    public function testBlocklistIsSkippedWhenThePolicySaysSo(): void
+    #[Test]
+    public function blocklistIsSkippedWhenThePolicySaysSo(): void
     {
         $enforcer = new PasswordPolicyEnforcer(
             self::checker(static fn(): never => self::fail('the blocklist was asked')),

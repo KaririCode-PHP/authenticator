@@ -11,6 +11,7 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,7 +32,8 @@ final class JwtValidatorEcdsaTest extends TestCase
     }
 
     #[DataProvider('curves')]
-    public function testValidEcdsaTokenRoundTrip(string $alg, string $curve): void
+    #[Test]
+    public function validEcdsaTokenRoundTrip(string $alg, string $curve): void
     {
         $pair = Jwt::ecKeyPair($curve);
         $token = Jwt::asymmetric(['sub' => 'ec-user', 'exp' => self::NOW + 60], $pair['private'], $alg);
@@ -43,7 +45,8 @@ final class JwtValidatorEcdsaTest extends TestCase
     }
 
     #[DataProvider('curves')]
-    public function testTamperedEcdsaSignatureRejected(string $alg, string $curve): void
+    #[Test]
+    public function tamperedEcdsaSignatureRejected(string $alg, string $curve): void
     {
         $pair = Jwt::ecKeyPair($curve);
         [$header, $payload, $signature] = explode('.', Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $pair['private'], $alg));
@@ -56,7 +59,8 @@ final class JwtValidatorEcdsaTest extends TestCase
     }
 
     #[DataProvider('curves')]
-    public function testRejectsKeyOnAnotherCurve(string $alg, string $curve): void
+    #[Test]
+    public function rejectsKeyOnAnotherCurve(string $alg, string $curve): void
     {
         $signing = Jwt::ecKeyPair($curve);
         $otherCurve = $curve === 'prime256v1' ? 'secp384r1' : 'prime256v1';
@@ -68,7 +72,8 @@ final class JwtValidatorEcdsaTest extends TestCase
         self::assertStringContainsString('RFC 7518 §3.4', $result->detail);
     }
 
-    public function testEcdsaTokenRejectedWhenAlgNotAllowed(): void
+    #[Test]
+    public function ecdsaTokenRejectedWhenAlgNotAllowed(): void
     {
         $pair = Jwt::ecKeyPair('prime256v1');
         $token = Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $pair['private'], 'ES256');
@@ -78,7 +83,8 @@ final class JwtValidatorEcdsaTest extends TestCase
         self::assertSame(FailureReason::UnsupportedAlgorithm, $result->reason);
     }
 
-    public function testRejectsWrongSignatureLength(): void
+    #[Test]
+    public function rejectsWrongSignatureLength(): void
     {
         $pair = Jwt::ecKeyPair('prime256v1');
         [$header, $payload] = explode('.', Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $pair['private'], 'ES256'));

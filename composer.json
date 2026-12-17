@@ -75,6 +75,7 @@
         "psalm": "kcode run psalm --no-progress --show-info=false",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
         "perf-audit": "kcode perf:audit",
+        "perf-cachegrind": "kcode --no-docker perf:cachegrind",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --threads=max --no-progress --show-mutations=0"
@@ -112,7 +113,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.6.0",
+            "spec": "4.8.1",
             "error-code-range": "AU 8400–8499, 8800–8899"
         },
         "branch-alias": {

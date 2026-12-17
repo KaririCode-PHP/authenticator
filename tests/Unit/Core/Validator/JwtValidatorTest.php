@@ -15,6 +15,7 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class JwtValidatorTest extends TestCase
@@ -23,24 +24,28 @@ final class JwtValidatorTest extends TestCase
 
     // ── supports() ───────────────────────────────────────────────────────
 
-    public function testSupportsJwtBearerToken(): void
+    #[Test]
+    public function supportsJwtBearerToken(): void
     {
         self::assertTrue($this->hs256()->supports(new BearerToken('a.b.c')));
     }
 
-    public function testDoesNotSupportOpaqueBearerToken(): void
+    #[Test]
+    public function doesNotSupportOpaqueBearerToken(): void
     {
         self::assertFalse($this->hs256()->supports(new BearerToken('opaque-token')));
     }
 
-    public function testDoesNotSupportOtherCredentialTypes(): void
+    #[Test]
+    public function doesNotSupportOtherCredentialTypes(): void
     {
         self::assertFalse($this->hs256()->supports(new ApiKeyCredential('key')));
     }
 
     // ── Success paths ────────────────────────────────────────────────────
 
-    public function testValidHs256Token(): void
+    #[Test]
+    public function validHs256Token(): void
     {
         $result = $this->hs256()->validate($this->token(['sub' => 'user-1', 'iss' => 'test']));
 
@@ -50,7 +55,8 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[DataProvider('hmacAlgorithms')]
-    public function testEveryHmacVariantVerifies(string $alg): void
+    #[Test]
+    public function everyHmacVariantVerifies(string $alg): void
     {
         $validator = $this->validator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: [$alg]));
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], alg: $alg);
@@ -67,7 +73,8 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[DataProvider('rsaAlgorithms')]
-    public function testRsaTokenRoundTrip(string $alg): void
+    #[Test]
+    public function rsaTokenRoundTrip(string $alg): void
     {
         $pair = Jwt::rsaKeyPair();
         $validator = $this->validator(['default' => $pair['public']], new JwtValidationPolicy(allowedAlgorithms: [$alg]));
@@ -87,7 +94,8 @@ final class JwtValidatorTest extends TestCase
         yield 'RS512' => ['RS512'];
     }
 
-    public function testValidTokenWithKidKeySelection(): void
+    #[Test]
+    public function validTokenWithKidKeySelection(): void
     {
         $other = str_repeat('o', 40);
         $validator = $this->validator(['k1' => Jwt::SECRET, 'k2' => $other], new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
@@ -96,7 +104,8 @@ final class JwtValidatorTest extends TestCase
         self::assertTrue($validator->validate(new BearerToken($token))->valid);
     }
 
-    public function testFallsBackToDefaultKeyForUnknownKid(): void
+    #[Test]
+    public function fallsBackToDefaultKeyForUnknownKid(): void
     {
         $validator = $this->validator(['default' => Jwt::SECRET, 'k1' => str_repeat('x', 40)], new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['kid' => 'unknown']);
@@ -105,7 +114,8 @@ final class JwtValidatorTest extends TestCase
     }
 
     /** Regression: reset() on the readonly key map threw an Error in 4.0. */
-    public function testFallsBackToSingleKey(): void
+    #[Test]
+    public function fallsBackToSingleKey(): void
     {
         $validator = $this->validator(['only' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['kid' => 'unknown-kid']);
@@ -113,7 +123,8 @@ final class JwtValidatorTest extends TestCase
         self::assertTrue($validator->validate(new BearerToken($token))->valid);
     }
 
-    public function testRejectsUnknownKidWithMultipleKeys(): void
+    #[Test]
+    public function rejectsUnknownKidWithMultipleKeys(): void
     {
         $validator = $this->validator(['a' => Jwt::SECRET, 'b' => str_repeat('b', 40)], new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['kid' => 'unknown-kid']);
@@ -121,7 +132,8 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::UnknownKeyId, $validator->validate(new BearerToken($token))->reason);
     }
 
-    public function testKeysNamedInTheHeaderAreIgnored(): void
+    #[Test]
+    public function keysNamedInTheHeaderAreIgnored(): void
     {
         $attackerSecret = str_repeat('e', 32);
         $token = Jwt::hmac(['sub' => 'admin', 'exp' => self::NOW + 60], $attackerSecret, header: [
@@ -133,7 +145,8 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::InvalidSignature, $this->hs256()->validate(new BearerToken($token))->reason);
     }
 
-    public function testRejectedHeaderValuesAreNotRepeated(): void
+    #[Test]
+    public function rejectedHeaderValuesAreNotRepeated(): void
     {
         $forged = "HS256\n[2026-12-07] login.succeeded admin";
         $claims = ['sub' => 'u', 'exp' => self::NOW + 60];
@@ -150,31 +163,36 @@ final class JwtValidatorTest extends TestCase
 
     // ── Malformed input ──────────────────────────────────────────────────
 
-    public function testMalformedTokenWrongSegmentCount(): void
+    #[Test]
+    public function malformedTokenWrongSegmentCount(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken('a.b'))->reason);
     }
 
-    public function testMalformedTokenInvalidBase64Header(): void
+    #[Test]
+    public function malformedTokenInvalidBase64Header(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken('!!!.eyJ9.sig'))->reason);
     }
 
-    public function testMalformedTokenMissingAlgInHeader(): void
+    #[Test]
+    public function malformedTokenMissingAlgInHeader(): void
     {
         $token = Jwt::raw(['typ' => 'JWT'], ['sub' => 'u']);
 
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken($token))->reason);
     }
 
-    public function testRejectsHeaderThatIsAJsonList(): void
+    #[Test]
+    public function rejectsHeaderThatIsAJsonList(): void
     {
         $token = Jwt::b64('["HS256"]') . '.' . Jwt::b64('{}') . '.c2ln';
 
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken($token))->reason);
     }
 
-    public function testRejectsPaddedOrNonCanonicalBase64Url(): void
+    #[Test]
+    public function rejectsPaddedOrNonCanonicalBase64Url(): void
     {
         [$header, $payload, $signature] = explode('.', $this->token(['sub' => 'u'])->token);
 
@@ -182,14 +200,16 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate($padded)->reason);
     }
 
-    public function testValidateNonBearerReturnsMalformed(): void
+    #[Test]
+    public function validateNonBearerReturnsMalformed(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new ApiKeyCredential('key'))->reason);
     }
 
     // ── Algorithm allowlist ──────────────────────────────────────────────
 
-    public function testRejectsNoneAlgorithm(): void
+    #[Test]
+    public function rejectsNoneAlgorithm(): void
     {
         $token = Jwt::raw(['alg' => 'none'], ['sub' => 'admin', 'exp' => self::NOW + 60], '');
         $token = rtrim($token, '.') . '.';
@@ -197,7 +217,8 @@ final class JwtValidatorTest extends TestCase
         self::assertFalse($this->hs256()->validate(new BearerToken($token))->valid);
     }
 
-    public function testRejectsAlgorithmNotInAllowlist(): void
+    #[Test]
+    public function rejectsAlgorithmNotInAllowlist(): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], alg: 'HS512');
 
@@ -206,14 +227,16 @@ final class JwtValidatorTest extends TestCase
 
     // ── Signature ────────────────────────────────────────────────────────
 
-    public function testRejectsInvalidSignature(): void
+    #[Test]
+    public function rejectsInvalidSignature(): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], str_repeat('w', 40));
 
         self::assertSame(FailureReason::InvalidSignature, $this->hs256()->validate(new BearerToken($token))->reason);
     }
 
-    public function testRejectsTamperedPayload(): void
+    #[Test]
+    public function rejectsTamperedPayload(): void
     {
         [$header, , $signature] = explode('.', $this->token(['sub' => 'user'])->token);
         $forged = Jwt::b64((string) json_encode(['sub' => 'admin', 'exp' => self::NOW + 60]));
@@ -225,31 +248,36 @@ final class JwtValidatorTest extends TestCase
 
     // ── Temporal claims ──────────────────────────────────────────────────
 
-    public function testRejectsExpiredToken(): void
+    #[Test]
+    public function rejectsExpiredToken(): void
     {
         $result = $this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW - 100]));
 
         self::assertSame(FailureReason::Expired, $result->reason);
     }
 
-    public function testAcceptsTokenWithinClockSkew(): void
+    #[Test]
+    public function acceptsTokenWithinClockSkew(): void
     {
         self::assertTrue($this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW - 20]))->valid);
     }
 
-    public function testRejectsNotYetValidToken(): void
+    #[Test]
+    public function rejectsNotYetValidToken(): void
     {
         $result = $this->hs256()->validate($this->token(['sub' => 'u', 'nbf' => self::NOW + 100]));
 
         self::assertSame(FailureReason::NotYetValid, $result->reason);
     }
 
-    public function testAcceptsFloatNumericDates(): void
+    #[Test]
+    public function acceptsFloatNumericDates(): void
     {
         self::assertTrue($this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW + 60.5]))->valid);
     }
 
-    public function testExpirationIsOptionalWhenPolicyAllowsIt(): void
+    #[Test]
+    public function expirationIsOptionalWhenPolicyAllowsIt(): void
     {
         $validator = $this->validator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['HS256'], requireExpiration: false));
         $token = Jwt::hmac(['sub' => 'u']);
@@ -259,49 +287,56 @@ final class JwtValidatorTest extends TestCase
 
     // ── Issuer / audience / type ─────────────────────────────────────────
 
-    public function testRejectsWrongIssuer(): void
+    #[Test]
+    public function rejectsWrongIssuer(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], issuer: 'auth.example.com'));
 
         self::assertSame(FailureReason::InvalidIssuer, $validator->validate($this->token(['sub' => 'u', 'iss' => 'evil.com']))->reason);
     }
 
-    public function testAcceptsCorrectIssuer(): void
+    #[Test]
+    public function acceptsCorrectIssuer(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], issuer: 'auth.example.com'));
 
         self::assertTrue($validator->validate($this->token(['sub' => 'u', 'iss' => 'auth.example.com']))->valid);
     }
 
-    public function testRejectsWrongAudience(): void
+    #[Test]
+    public function rejectsWrongAudience(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['my-api']));
 
         self::assertSame(FailureReason::InvalidAudience, $validator->validate($this->token(['sub' => 'u', 'aud' => 'other-api']))->reason);
     }
 
-    public function testRejectsMissingAudienceWhenRequired(): void
+    #[Test]
+    public function rejectsMissingAudienceWhenRequired(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['my-api']));
 
         self::assertSame(FailureReason::InvalidAudience, $validator->validate($this->token(['sub' => 'u']))->reason);
     }
 
-    public function testAcceptsAudienceInArrayClaim(): void
+    #[Test]
+    public function acceptsAudienceInArrayClaim(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['api-b']));
 
         self::assertTrue($validator->validate($this->token(['sub' => 'u', 'aud' => ['api-a', 'api-b']]))->valid);
     }
 
-    public function testAcceptsAnyAudienceFromTheAllowlist(): void
+    #[Test]
+    public function acceptsAnyAudienceFromTheAllowlist(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['api-a', 'api-b']));
 
         self::assertTrue($validator->validate($this->token(['sub' => 'u', 'aud' => 'api-a']))->valid);
     }
 
-    public function testExplicitTypingAcceptsMatchingTyp(): void
+    #[Test]
+    public function explicitTypingAcceptsMatchingTyp(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], tokenType: 'at+jwt'));
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['typ' => 'application/AT+JWT']);
@@ -309,7 +344,8 @@ final class JwtValidatorTest extends TestCase
         self::assertTrue($validator->validate(new BearerToken($token))->valid);
     }
 
-    public function testExplicitTypingRejectsOtherTyp(): void
+    #[Test]
+    public function explicitTypingRejectsOtherTyp(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], tokenType: 'at+jwt'));
 
@@ -318,7 +354,8 @@ final class JwtValidatorTest extends TestCase
 
     // ── Replay ───────────────────────────────────────────────────────────
 
-    public function testReplayDetectionRejectsSecondUse(): void
+    #[Test]
+    public function replayDetectionRejectsSecondUse(): void
     {
         $validator = $this->validator(replayGuard: new InMemoryReplayGuard(new FrozenClock(self::NOW)));
         $token = $this->token(['sub' => 'u', 'jti' => 'jti-1']);
@@ -327,7 +364,8 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::ReplayDetected, $validator->validate($token)->reason);
     }
 
-    public function testNoReplayDetectionWhenGuardIsNull(): void
+    #[Test]
+    public function noReplayDetectionWhenGuardIsNull(): void
     {
         $token = $this->token(['sub' => 'u', 'jti' => 'jti-1']);
 
@@ -337,7 +375,8 @@ final class JwtValidatorTest extends TestCase
 
     // ── Configuration (fail fast) ────────────────────────────────────────
 
-    public function testRejectsEmptyKeyMap(): void
+    #[Test]
+    public function rejectsEmptyKeyMap(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::NO_SIGNING_KEYS);
@@ -345,7 +384,8 @@ final class JwtValidatorTest extends TestCase
         new JwtValidator([]);
     }
 
-    public function testRejectsEmptyKey(): void
+    #[Test]
+    public function rejectsEmptyKey(): void
     {
         $this->expectExceptionCode(ConfigurationException::INVALID_SIGNING_KEY);
 
@@ -380,7 +420,8 @@ final class JwtValidatorTest extends TestCase
 
     // ── Boundaries and encodings (mutation-driven) ───────────────────────
 
-    public function testExpirationBoundaryFollowsRfc7519(): void
+    #[Test]
+    public function expirationBoundaryFollowsRfc7519(): void
     {
         // skew 30: valid while now < exp + 30
         self::assertTrue($this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW - 29]))->valid);
@@ -388,13 +429,15 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::Expired, $this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW - 30.5]))->reason);
     }
 
-    public function testNotBeforeBoundaryFollowsRfc7519(): void
+    #[Test]
+    public function notBeforeBoundaryFollowsRfc7519(): void
     {
         self::assertTrue($this->hs256()->validate($this->token(['sub' => 'u', 'nbf' => self::NOW + 30]))->valid);
         self::assertSame(FailureReason::NotYetValid, $this->hs256()->validate($this->token(['sub' => 'u', 'nbf' => self::NOW + 30.5]))->reason);
     }
 
-    public function testHmacKeyLengthBoundary(): void
+    #[Test]
+    public function hmacKeyLengthBoundary(): void
     {
         $exact = str_repeat('k', 32);
         $short = str_repeat('k', 31);
@@ -403,7 +446,8 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::InvalidSignature, $this->validator(['default' => $short])->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], $short)))->reason);
     }
 
-    public function testAsymmetricAlgorithmsRejectKeysThatAreNotPemPublicKeys(): void
+    #[Test]
+    public function asymmetricAlgorithmsRejectKeysThatAreNotPemPublicKeys(): void
     {
         $result = $this->validator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['RS256']))
             ->validate(new BearerToken(Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], Jwt::rsaKeyPair()['private'], 'RS256')));
@@ -412,7 +456,8 @@ final class JwtValidatorTest extends TestCase
         self::assertStringContainsString('not a PEM public key', $result->detail);
     }
 
-    public function testRsaAlgorithmsRejectEcKeys(): void
+    #[Test]
+    public function rsaAlgorithmsRejectEcKeys(): void
     {
         $result = $this->validator(['default' => Jwt::ecKeyPair('prime256v1')['public']], new JwtValidationPolicy(allowedAlgorithms: ['RS256']))
             ->validate(new BearerToken(Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], Jwt::rsaKeyPair()['private'], 'RS256')));
@@ -421,7 +466,8 @@ final class JwtValidatorTest extends TestCase
         self::assertStringContainsString('need an RSA key', $result->detail);
     }
 
-    public function testNonCanonicalSignatureEncodingIsRejected(): void
+    #[Test]
+    public function nonCanonicalSignatureEncodingIsRejected(): void
     {
         [$header, $payload, $signature] = explode('.', $this->token(['sub' => 'u'])->token);
         $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -431,7 +477,8 @@ final class JwtValidatorTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken("{$header}.{$payload}.{$twin}"))->reason);
     }
 
-    public function testClaimsMustBeAJsonObject(): void
+    #[Test]
+    public function claimsMustBeAJsonObject(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], requireExpiration: false));
         $header = Jwt::b64('{"alg":"HS256","typ":"JWT"}');
@@ -447,7 +494,8 @@ final class JwtValidatorTest extends TestCase
      * @param mixed $tokenId
      */
     #[DataProvider('invalidTokenIds')]
-    public function testReplayProtectionRequiresAStringJti(mixed $tokenId): void
+    #[Test]
+    public function replayProtectionRequiresAStringJti(mixed $tokenId): void
     {
         $validator = $this->validator(replayGuard: new InMemoryReplayGuard(new FrozenClock(self::NOW)));
 
@@ -461,7 +509,8 @@ final class JwtValidatorTest extends TestCase
         yield 'number' => [123];
     }
 
-    public function testReplayTtlCoversTheRemainingLifetimePlusSkew(): void
+    #[Test]
+    public function replayTtlCoversTheRemainingLifetimePlusSkew(): void
     {
         $guard = new class implements ReplayGuard {
             /** @var list<int> */
@@ -478,10 +527,77 @@ final class JwtValidatorTest extends TestCase
         $validator = new JwtValidator(['default' => Jwt::SECRET], $relaxed, $guard, new FrozenClock(self::NOW));
 
         $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'a', 'exp' => self::NOW + 100])));
-        $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'b', 'exp' => self::NOW + 99.5])));
+        $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'b', 'exp' => self::NOW + 99.25])));
         $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'c'])));
         $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'd', 'exp' => self::NOW - 29.5])));
 
         self::assertSame([130, 130, 3600, 1], $guard->ttls);
+    }
+
+    // ── Keys and the order of the checks ─────────────────────────────────
+
+    /** RFC 7518 §3.3: a verification key below 2048 bits is refused. */
+    #[Test]
+    public function aWeakRsaVerificationKeyIsRefused(): void
+    {
+        $pair = Jwt::rsaKeyPair(1024);
+        $token = Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $pair['private'], 'RS256');
+
+        $result = $this->validator(['default' => $pair['public']], new JwtValidationPolicy(allowedAlgorithms: ['RS256']))->validate(new BearerToken($token));
+
+        self::assertSame([FailureReason::InvalidSignature, 'Key rejected for RS256: RSA keys need at least 2048 bits (RFC 7518 §3.3) (RFC 8725 §3.1)'], [$result->reason, $result->detail]);
+    }
+
+    /** RFC 7518 §3.4: an ES256 token is never checked with an RSA key. */
+    #[Test]
+    public function anRsaKeyCannotVerifyAnEcdsaToken(): void
+    {
+        $rsa = Jwt::rsaKeyPair();
+        $ec = Jwt::ecKeyPair('prime256v1');
+        $token = Jwt::asymmetric(['sub' => 'u', 'exp' => self::NOW + 60], $ec['private'], 'ES256');
+
+        $result = $this->validator(['default' => $rsa['public']], new JwtValidationPolicy(allowedAlgorithms: ['ES256']))->validate(new BearerToken($token));
+
+        self::assertSame([FailureReason::InvalidSignature, 'Key rejected for ES256: ES256 needs an EC key on curve prime256v1 (RFC 7518 §3.4) (RFC 8725 §3.1)'], [$result->reason, $result->detail]);
+    }
+
+    /**
+     * The time checks come first, then the issuer and the audience, and the
+     * jti is consumed last, so a token refused for another reason never
+     * spends its jti.
+     *
+     * @param array<string, mixed> $claims
+     */
+    #[DataProvider('tokensThatBreakTwoRules')]
+    #[Test]
+    public function theFirstRuleATokenBreaksIsTheOneReported(array $claims, FailureReason $reason): void
+    {
+        $guard = new class implements ReplayGuard {
+            /** @var list<string> */
+            public array $consumed = [];
+
+            public function consume(string $jti, int $ttl): bool
+            {
+                $this->consumed[] = $jti;
+
+                return true;
+            }
+        };
+        $policy = new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['my-api']);
+        $validator = new JwtValidator(['default' => Jwt::SECRET], $policy, $guard, new FrozenClock(self::NOW));
+
+        $result = $validator->validate(new BearerToken(Jwt::hmac($claims)));
+
+        self::assertSame([$reason, []], [$result->reason, $guard->consumed]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, FailureReason}>
+     */
+    public static function tokensThatBreakTwoRules(): iterable
+    {
+        yield 'expired and not yet valid' => [['sub' => 'u', 'jti' => 'a', 'aud' => 'my-api', 'exp' => self::NOW - 60, 'nbf' => self::NOW + 600], FailureReason::Expired];
+        yield 'not yet valid, other audience' => [['sub' => 'u', 'jti' => 'b', 'aud' => 'other', 'exp' => self::NOW + 900, 'nbf' => self::NOW + 600], FailureReason::NotYetValid];
+        yield 'other audience' => [['sub' => 'u', 'jti' => 'c', 'aud' => 'other', 'exp' => self::NOW + 60], FailureReason::InvalidAudience];
     }
 }

@@ -45,7 +45,7 @@ final readonly class MfaProviders
         foreach ($providers as $provider) {
             $method = $provider->method()->name;
             if (isset($byMethod[$method])) {
-                throw ConfigurationException::invalidValue('MfaProviders', sprintf('two providers serve %s', $method));
+                throw ConfigurationException::duplicateProvider(subject: 'MfaProviders', provider: $method);
             }
 
             $byMethod[$method] = $provider;

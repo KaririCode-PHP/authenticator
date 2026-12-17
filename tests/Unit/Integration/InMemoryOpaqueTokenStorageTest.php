@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InMemoryOpaqueTokenStorageTest extends TestCase
@@ -24,7 +25,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         $this->storage = new InMemoryOpaqueTokenStorage($this->clock);
     }
 
-    public function testTokenLivesUntilItsExpiry(): void
+    #[Test]
+    public function tokenLivesUntilItsExpiry(): void
     {
         $this->storage->store('h1', self::identity('u-1'), self::at(60));
 
@@ -38,7 +40,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->find('h1'), 'an expired entry is dropped, not hidden');
     }
 
-    public function testConsumeHandsTheIdentityOutOnce(): void
+    #[Test]
+    public function consumeHandsTheIdentityOutOnce(): void
     {
         $this->storage->store('h1', self::identity('u-1'), self::at(60));
 
@@ -47,7 +50,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->find('h1'));
     }
 
-    public function testConsumeOfAnExpiredTokenGivesNothing(): void
+    #[Test]
+    public function consumeOfAnExpiredTokenGivesNothing(): void
     {
         $this->storage->store('h1', self::identity('u-1'), self::at(60));
         $this->clock->advance(60);
@@ -55,7 +59,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->consume('h1'));
     }
 
-    public function testExtendMovesALiveExpiryAndNeverRevives(): void
+    #[Test]
+    public function extendMovesALiveExpiryAndNeverRevives(): void
     {
         $this->storage->store('live', self::identity('u-1'), self::at(60));
         $this->storage->store('expired', self::identity('u-1'), self::at(10));
@@ -71,7 +76,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->find('unknown'));
     }
 
-    public function testDeleteAllRemovesOneSubjectOnly(): void
+    #[Test]
+    public function deleteAllRemovesOneSubjectOnly(): void
     {
         $this->storage->store('a1', self::identity('u-1'), self::at(60));
         $this->storage->store('a2', self::identity('u-1'), self::at(60));
@@ -86,7 +92,8 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertSame('u-2', $this->storage->find('b1')?->subject);
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $storage = new InMemoryOpaqueTokenStorage();
         $storage->store('live', self::identity('u-1'), new \DateTimeImmutable('+1 hour'));

@@ -17,13 +17,15 @@ use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Contract\Security\Identity as IdentityContract;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AuthenticationPipelineTest extends TestCase
 {
     // ── Success Path ─────────────────────────────────────────────────────
 
-    public function testFullSuccessPath(): void
+    #[Test]
+    public function fullSuccessPath(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('valid')),
@@ -41,7 +43,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Missing Credential ───────────────────────────────────────────────
 
-    public function testMissingCredentialReturnsMissingFailure(): void
+    #[Test]
+    public function missingCredentialReturnsMissingFailure(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(null),
@@ -58,7 +61,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Validation Failure ───────────────────────────────────────────────
 
-    public function testValidationFailurePropagatesToResult(): void
+    #[Test]
+    public function validationFailurePropagatesToResult(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('expired')),
@@ -75,7 +79,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Validator Exception ──────────────────────────────────────────────
 
-    public function testValidatorExceptionMapsToInternalError(): void
+    #[Test]
+    public function validatorExceptionMapsToInternalError(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('token')),
@@ -92,7 +97,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Identity Not Found ───────────────────────────────────────────────
 
-    public function testSubjectNotFoundWhenProviderReturnsNull(): void
+    #[Test]
+    public function subjectNotFoundWhenProviderReturnsNull(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('valid')),
@@ -109,7 +115,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Identity Provider Exception ──────────────────────────────────────
 
-    public function testIdentityProviderExceptionMapsToInternalError(): void
+    #[Test]
+    public function identityProviderExceptionMapsToInternalError(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('valid')),
@@ -126,7 +133,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── Validation Failure Without Specific Reason ───────────────────────
 
-    public function testValidationFailureWithNullReasonFallsToInvalidCredentials(): void
+    #[Test]
+    public function validationFailureWithNullReasonFallsToInvalidCredentials(): void
     {
         $validationResult = ValidationResult::failure(FailureReason::InvalidCredentials);
 
@@ -233,7 +241,8 @@ final class AuthenticationPipelineTest extends TestCase
 
     // ── 4.1.0: scheme propagation and fail-closed stages ─────────────────
 
-    public function testSchemeReachesProviderAndResult(): void
+    #[Test]
+    public function schemeReachesProviderAndResult(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BasicCredential('alice', 'pw')),
@@ -248,7 +257,8 @@ final class AuthenticationPipelineTest extends TestCase
         self::assertSame(AuthenticationScheme::Basic, $result->identity->scheme);
     }
 
-    public function testFailureCarriesTheRejectedScheme(): void
+    #[Test]
+    public function failureCarriesTheRejectedScheme(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('x')),
@@ -259,7 +269,8 @@ final class AuthenticationPipelineTest extends TestCase
         self::assertSame(AuthenticationScheme::Bearer, $pipeline->authenticate('source')->scheme);
     }
 
-    public function testExtractorExceptionFailsClosed(): void
+    #[Test]
+    public function extractorExceptionFailsClosed(): void
     {
         $extractor = new class implements CredentialExtractor {
             public function extract(mixed $source): ?Credential
@@ -275,7 +286,8 @@ final class AuthenticationPipelineTest extends TestCase
         self::assertSame(FailureReason::InternalError, $result->reason);
     }
 
-    public function testSubjectDetailToleratesNonStringSubjects(): void
+    #[Test]
+    public function subjectDetailToleratesNonStringSubjects(): void
     {
         $pipeline = new AuthenticationPipeline(
             extractor: $this->extractorReturning(new BearerToken('x')),
@@ -289,7 +301,8 @@ final class AuthenticationPipelineTest extends TestCase
         self::assertStringContainsString('(missing)', $result->detail);
     }
 
-    public function testInternalErrorDetailsKeepTheCause(): void
+    #[Test]
+    public function internalErrorDetailsKeepTheCause(): void
     {
         $extractorFails = new AuthenticationPipeline(
             new class implements CredentialExtractor {
@@ -311,7 +324,8 @@ final class AuthenticationPipelineTest extends TestCase
         self::assertSame('Pipeline error: key store down\n[2026-12-07] login.succeeded admin', $validatorFails->authenticate('s')->detail);
     }
 
-    public function testSubjectNotFoundDetailNamesTheSubject(): void
+    #[Test]
+    public function subjectNotFoundDetailNamesTheSubject(): void
     {
         $pipeline = new AuthenticationPipeline(
             $this->extractorReturning(new BearerToken('x')),

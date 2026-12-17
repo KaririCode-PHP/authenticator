@@ -97,6 +97,6 @@ final readonly class AuthenticationResult
             return $this->identity;
         }
 
-        throw AuthenticationException::fromReason($this->reason ?? FailureReason::MissingCredential, $this->detail);
+        throw AuthenticationException::forFailure($this->reason ?? FailureReason::MissingCredential, $this->detail);
     }
 }
