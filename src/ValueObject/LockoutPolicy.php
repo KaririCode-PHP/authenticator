@@ -42,10 +42,10 @@ final readonly class LockoutPolicy
         public int $maxLockSeconds = 3600,
         public int $windowSeconds = 86400,
     ) {
-        self::atLeast('threshold', $threshold, 1);
-        self::atLeast('base', $base, 2);
-        self::atLeast('maximum lock (s)', $maxLockSeconds, 60);
-        self::atLeast('window (s)', $windowSeconds, 60);
+        self::atLeast(parameter: 'threshold', value: $threshold, minimum: 1);
+        self::atLeast(parameter: 'base', value: $base, minimum: 2);
+        self::atLeast(parameter: 'maximum lock (s)', value: $maxLockSeconds, minimum: 60);
+        self::atLeast(parameter: 'window (s)', value: $windowSeconds, minimum: 60);
     }
 
     /** Seconds of lock after $failures consecutive failures; 0 below the threshold. */

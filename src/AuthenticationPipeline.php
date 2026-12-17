@@ -8,9 +8,9 @@ use KaririCode\Authenticator\Contract\Authenticator;
 use KaririCode\Authenticator\Contract\CredentialExtractor;
 use KaririCode\Authenticator\Contract\IdentityProvider;
 use KaririCode\Authenticator\Contract\TokenValidator;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\DiagnosticText;
-use KaririCode\Authenticator\Result\AuthenticationResult;
 
 /**
  * The authentication flow: extract → validate → resolve.
@@ -80,15 +80,15 @@ final readonly class AuthenticationPipeline implements Authenticator
             $validation = $this->validator->validate($credential);
             if (!$validation->valid) {
                 return AuthenticationResult::failure(
-                    $validation->reason ?? FailureReason::InvalidCredentials,
-                    $validation->detail,
-                    $scheme,
+                    reason: $validation->reason ?? FailureReason::InvalidCredentials,
+                    detail: $validation->detail,
+                    scheme: $scheme,
                 );
             }
 
             $identity = $this->identityProvider->resolve($validation->claims, $scheme);
         } catch (\Throwable $e) {
-            return AuthenticationResult::failure(FailureReason::InternalError, 'Pipeline error: ' . $e->getMessage(), $scheme);
+            return AuthenticationResult::failure(reason: FailureReason::InternalError, detail: 'Pipeline error: ' . $e->getMessage(), scheme: $scheme);
         }
 
         if ($identity === null) {
@@ -96,9 +96,9 @@ final readonly class AuthenticationPipeline implements Authenticator
             $subject = $validation->claims['sub'] ?? null;
 
             return AuthenticationResult::failure(
-                FailureReason::SubjectNotFound,
-                'No identity for subject ' . (is_string($subject) ? DiagnosticText::quote($subject) : '(missing)'),
-                $scheme,
+                reason: FailureReason::SubjectNotFound,
+                detail: 'No identity for subject ' . (is_string($subject) ? DiagnosticText::quote($subject) : '(missing)'),
+                scheme: $scheme,
             );
         }
 

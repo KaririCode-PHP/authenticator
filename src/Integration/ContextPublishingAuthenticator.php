@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Integration;
 
 use KaririCode\Authenticator\Contract\Authenticator;
-use KaririCode\Authenticator\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Contract\Context\ContextStorage;
 use KaririCode\Contract\Security\Identity;
 

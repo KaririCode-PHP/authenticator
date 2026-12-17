@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
-use KaririCode\Authenticator\Bridge\InMemoryCounterStore;
-use KaririCode\Authenticator\Bridge\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\SecondFactor;
+use KaririCode\Authenticator\Core\Security\AccountLockout;
+use KaririCode\Authenticator\Core\Session\TrustedDevices;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
@@ -14,14 +18,10 @@ use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\MfaFailedException;
-use KaririCode\Authenticator\Identity\Identity;
-use KaririCode\Authenticator\Mfa\MfaChallenges;
-use KaririCode\Authenticator\Mfa\MfaProviders;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Security\AccountLockout;
-use KaririCode\Authenticator\Session\TrustedDevices;
-use KaririCode\Authenticator\Tests\Fixtures\FakeMfaProvider;
-use KaririCode\Authenticator\Tests\Fixtures\SteppingClock;
+use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
+use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use PHPUnit\Framework\TestCase;
 

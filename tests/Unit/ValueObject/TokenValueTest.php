@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\ValueObject;
 
+use KaririCode\Authenticator\Core\Result\RefreshResult;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Result\RefreshResult;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPair;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;

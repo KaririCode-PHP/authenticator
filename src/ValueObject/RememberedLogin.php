@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Identity\Identity;
+use KaririCode\Authenticator\Core\Identity\Identity;
 
 /**
  * A login restored from a remember-me token: the identity and the token

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Result\ValidationResult;
+use KaririCode\Authenticator\Core\Result\ValidationResult;
 
 /**
  * Proves that a credential is genuine and currently valid.

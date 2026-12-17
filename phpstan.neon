@@ -10,9 +10,10 @@ parameters:
     paths:
         - src
     # kariricode/grpc is not a dependency: analyse the gRPC adapter against
-    # the API mirror the tests use (tests/Stubs/Grpc).
+    # the API mirror the tests use (tests/Support/Grpc).
     scanDirectories:
-        - tests/Stubs/Grpc
+        - tests/Support/Grpc
+        - .kcode/vendor/nikic/php-parser/lib
     cognitive_complexity:
         function: 15
         class: 1000

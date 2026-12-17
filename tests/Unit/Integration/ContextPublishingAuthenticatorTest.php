@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Integration;
 
 use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Identity\Identity;
 use KaririCode\Authenticator\Integration\ContextPublishingAuthenticator;
-use KaririCode\Authenticator\Result\AuthenticationResult;
-use KaririCode\Authenticator\Tests\Fixtures\InMemoryContextStorage;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryContextStorage;
 use KaririCode\Contract\Security\Identity as SecurityIdentity;
 use PHPUnit\Framework\TestCase;
 

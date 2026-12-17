@@ -3,6 +3,63 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [6.0.0] - 2026-12-17
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  folders of the domain move under `Core/` and `Bridge` becomes
+  `Integration`. Update the imports:
+
+  | 5.x | 6.0 |
+  |---|---|
+  | `KaririCode\Authenticator\Bridge\` | `KaririCode\Authenticator\Integration\` |
+  | `KaririCode\Authenticator\Credential\` | `KaririCode\Authenticator\Core\Credential\` |
+  | `KaririCode\Authenticator\Extractor\` | `KaririCode\Authenticator\Core\Extractor\` |
+  | `KaririCode\Authenticator\Identity\` | `KaririCode\Authenticator\Core\Identity\` |
+  | `KaririCode\Authenticator\Mfa\` | `KaririCode\Authenticator\Core\Mfa\` |
+  | `KaririCode\Authenticator\Observability\` | `KaririCode\Authenticator\Core\Observability\` |
+  | `KaririCode\Authenticator\Result\` | `KaririCode\Authenticator\Core\Result\` |
+  | `KaririCode\Authenticator\Security\` | `KaririCode\Authenticator\Core\Security\` |
+  | `KaririCode\Authenticator\Session\` | `KaririCode\Authenticator\Core\Session\` |
+  | `KaririCode\Authenticator\Token\` | `KaririCode\Authenticator\Core\Token\` |
+  | `KaririCode\Authenticator\Validator\` | `KaririCode\Authenticator\Core\Validator\` |
+
+- The tests mirror the new folders and `tests/` keeps only the three
+  suites of §31 with the prelude of the examples and the fixtures and
+  support they share (`Fixtures` becomes `Fixture`, `Stubs` becomes
+  `Support`).
+- Every method call, static call and `new` with three or more arguments
+  in `src/` names them (§30): 80 calls.
+- **Breaking for implementations:** a class that implements an interface
+  of the package keeps the parameter names the interface declares. The
+  package calls
+  `KaririCode\Authenticator\Contract\CounterStore::increment()`,
+  `KaririCode\Authenticator\Contract\CounterStore::put()`,
+  `KaririCode\Authenticator\Contract\OpaqueTokenStorage::store()`,
+  `KaririCode\Authenticator\Contract\RevocationList::isRevoked()` and
+  `KaririCode\Authenticator\Contract\SocialProvider::authorizationUrl()`
+  with named arguments (§30), and PHP binds a named argument by the name
+  the implementation gives. The calls to phpredis in `RedisCounterStore` and
+  `RedisOpaqueTokenStorage` stay positional: the extension does not
+  promise the names of its parameters.
+- `GrpcAuthenticationInterceptor` follows kariricode/grpc 5.0, which moved
+  its messages to `KaririCode\Grpc\Core\Message\`; the suggestion names
+  kariricode/grpc ^5.0, and the stand-ins the tests load move with it.
+- The lock moves to kariricode/contract 2.16.1.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [5.2.0] - 2026-12-12
 
 ### Fixed

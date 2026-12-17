@@ -17,6 +17,6 @@
     <!-- kariricode/grpc is not on Packagist yet: analyse the adapter against
          the API mirror the tests use. -->
     <extraFiles>
-        <directory name="tests/Stubs/Grpc"/>
+        <directory name="tests/Support/Grpc"/>
     </extraFiles>
 </psalm>

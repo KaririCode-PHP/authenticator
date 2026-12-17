@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
+use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Identity\Identity;
 
 /**
  * An account as the application stores it, before anyone logged in to it.

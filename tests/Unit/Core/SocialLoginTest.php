@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\SocialLogin;
+use KaririCode\Authenticator\Core\Token\Base64Url;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Tests\Fixtures\FakeSocialProvider;
-use KaririCode\Authenticator\Tests\Fixtures\FrozenClock;
-use KaririCode\Authenticator\Tests\Fixtures\InMemoryExternalAccounts;
-use KaririCode\Authenticator\Token\Base64Url;
+use KaririCode\Authenticator\Tests\Fixture\FakeSocialProvider;
+use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryExternalAccounts;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\SocialAuthorization;
 use KaririCode\Authenticator\ValueObject\UserAccount;

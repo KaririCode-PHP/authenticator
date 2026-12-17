@@ -6,11 +6,11 @@ namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\ExternalAccounts;
 use KaririCode\Authenticator\Contract\SocialProvider;
+use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Token\Base64Url;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Token\Base64Url;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\SocialAuthorization;
 use KaririCode\Authenticator\ValueObject\UserAccount;
@@ -94,7 +94,7 @@ final readonly class SocialLogin
         $state = Base64Url::encode(random_bytes(32));
         $verifier = Base64Url::encode(random_bytes(32));
 
-        return new SocialAuthorization($provider, $social->authorizationUrl($state, Base64Url::encode(hash('sha256', $verifier, true)), $scopes), $state, $verifier);
+        return new SocialAuthorization(provider: $provider, url: $social->authorizationUrl(state: $state, codeChallenge: Base64Url::encode(hash('sha256', $verifier, true)), scopes: $scopes), state: $state, codeVerifier: $verifier);
     }
 
     /**
@@ -108,12 +108,12 @@ final readonly class SocialLogin
             return LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($pending->provider));
         }
 
-        $refusal = $this->refusal($pending, $state, $callbackProvider);
+        $refusal = $this->refusal(pending: $pending, state: $state, callbackProvider: $callbackProvider);
         if ($refusal !== null) {
             return $refusal;
         }
 
-        $external = $this->exchange($social, $code, $pending->codeVerifier);
+        $external = $this->exchange(social: $social, code: $code, verifier: $pending->codeVerifier);
         if ($external instanceof LoginFailedException) {
             return LoginResult::failed($external);
         }

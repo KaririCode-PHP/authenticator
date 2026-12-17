@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Session\TrustedDevices;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\MfaFailedException;
-use KaririCode\Authenticator\Identity\Identity;
-use KaririCode\Authenticator\Mfa\MfaChallenges;
-use KaririCode\Authenticator\Mfa\MfaProviders;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Session\TrustedDevices;
 
 /**
  * The second step of a login: asks for a second factor when the subject has

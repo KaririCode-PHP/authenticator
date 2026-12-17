@@ -25,7 +25,7 @@ Every pull request must pass `composer check` and `composer security`.
 | Complexity | `composer complexity` | `kcode complexity` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
 | Tests | `composer test` | `phpunit.xml.dist` — unit, integration, conformance |
 | Mutation | `composer mutation` | `infection.json5` — MSI and covered MSI ≥ 80 % |
-| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan` |
+| Core\Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan` |
 | SBOM | `composer sbom` | `kcode sbom` → `sbom.cdx.json` (CycloneDX 1.5) |
 
 ## Code Standards
@@ -41,7 +41,7 @@ Every pull request must pass `composer check` and `composer security`.
 5. Security paths fail closed; a new `catch` in `src/` must be listed in
    `ArfaConformanceTest::REVIEWED_CATCHES`.
 6. Budgets: cyclomatic ≤ 10, cognitive ≤ 15, nesting ≤ 3, parameters ≤ 4.
-7. Shared types come from kariricode/contract (`Security\Identity`,
+7. Shared types come from kariricode/contract (`Core\Security\Identity`,
    `Context\ContextStorage`, exception families); clocks from PSR-20.
 
 ### Documentation (Spec v4.3.3 §17)
@@ -58,7 +58,7 @@ Section markers are exactly 72 characters.
   `tests/Conformance/FailClosedTest.php`.
 - Doubles only at non-deterministic or I/O boundaries (PSR-20 clocks,
   `ContextStorage`, `RevocationList`).
-- `tests/Stubs/Grpc` mirrors the kariricode/grpc 4.0 API until that package
+- `tests/Support/Grpc` mirrors the kariricode/grpc 4.0 API until that package
   is on Packagist.
 
 ## Architecture Decisions

@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Integration;
 
 use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Identity\Identity;
 use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
-use KaririCode\Authenticator\Result\AuthenticationResult;
 use KaririCode\Grpc\Contract\Interceptor;
+use KaririCode\Grpc\Core\Message\GrpcRequest;
+use KaririCode\Grpc\Core\Message\GrpcResponse;
+use KaririCode\Grpc\Core\Message\Metadata;
 use KaririCode\Grpc\Enum\StatusCode;
-use KaririCode\Grpc\Message\GrpcRequest;
-use KaririCode\Grpc\Message\GrpcResponse;
-use KaririCode\Grpc\Message\Metadata;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Runs against tests/Stubs/Grpc, a mirror of the kariricode/grpc 4.0 API.
+ * Runs against tests/Support/Grpc, a mirror of the kariricode/grpc 4.0 API.
  */
 final class GrpcAuthenticationInterceptorTest extends TestCase
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 
 /**
  * Receives the outcome of every authentication attempt for telemetry.
@@ -15,7 +15,7 @@ use KaririCode\Authenticator\Result\AuthenticationResult;
  *
  * Spec v4.3.3: Contract. Called once per attempt, after the decision is
  * made. Implementations must not throw; {@see
- * \KaririCode\Authenticator\Observability\ObservedAuthenticator}
+ * \KaririCode\Authenticator\Core\Observability\ObservedAuthenticator}
  * discards observer errors so telemetry can never change an outcome.
  * The result's `detail` may contain internal diagnostics — log it, never
  * send it to clients.

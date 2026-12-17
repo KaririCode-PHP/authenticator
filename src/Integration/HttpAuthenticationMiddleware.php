@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Integration;
 
 use KaririCode\Authenticator\Contract\Authenticator;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Result\AuthenticationResult;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

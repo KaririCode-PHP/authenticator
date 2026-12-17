@@ -78,24 +78,24 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | Directory | Types |
 |---|---|
 | `src/` | AuthenticationPipeline |
-| `Bridge/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, PsrAuditLogger, RedisCounterStore, RedisOpaqueTokenStorage |
+| `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, PsrAuditLogger, RedisCounterStore, RedisOpaqueTokenStorage |
 | `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
 | `Core/` | LoginGuard, LoginOrchestrator, ProviderRegistry, SecondFactor, SocialLogin |
-| `Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
+| `Core/Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
 | `Enum/` | AuthenticationLevel, AuthenticationScheme, FailureReason, HashAlgorithm, LoginStatus, MfaMethod, TokenType |
 | `Event/` | EventSink, LoginFailed, LoginSucceeded, SecondFactorRequested |
 | `Exception/` | AccountLockedException, AuthenticationException, AuthenticatorException, ConfigurationException, DiagnosticText, LoginFailedException, MfaFailedException, PasswordPolicyViolationException, RateLimitExceededException, TokenRevokedException |
-| `Extractor/` | ChainExtractor, HandshakeCredentialExtractor, HttpCredentialExtractor, MetadataCredentialExtractor |
-| `Identity/` | AnonymousIdentity, ClaimsIdentityProvider, Identity |
+| `Core/Extractor/` | ChainExtractor, HandshakeCredentialExtractor, HttpCredentialExtractor, MetadataCredentialExtractor |
+| `Core/Identity/` | AnonymousIdentity, ClaimsIdentityProvider, Identity |
 | `Integration/` | ContextPublishingAuthenticator, GrpcAuthenticationInterceptor, HttpAuthenticationMiddleware |
-| `Mfa/` | BackupCodeMfaProvider, Base32, MfaChallenges, MfaProviders, Totp, TotpEnroller, TotpMfaProvider, TotpVerifier |
-| `Observability/` | AuthenticationMetrics, ObservedAuthenticator |
+| `Core/Mfa/` | BackupCodeMfaProvider, Base32, MfaChallenges, MfaProviders, Totp, TotpEnroller, TotpMfaProvider, TotpVerifier |
+| `Core/Observability/` | AuthenticationMetrics, ObservedAuthenticator |
 | `Provider/` | PasswordProvider |
-| `Result/` | AuthenticationResult, LoginResult, RefreshResult, ValidationResult |
-| `Security/` | AccountLockout, Argon2idHasher, BcryptHasher, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
-| `Session/` | RememberMe, Sessions, TrustedDevices |
-| `Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens |
-| `Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
+| `Core/Result/` | AuthenticationResult, LoginResult, RefreshResult, ValidationResult |
+| `Core/Security/` | AccountLockout, Argon2idHasher, BcryptHasher, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
+| `Core/Session/` | RememberMe, Sessions, TrustedDevices |
+| `Core/Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens |
+| `Core/Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
 | `ValueObject/` | AuthToken, AuthenticationContext, BackupCodeSet, Credentials, ExternalIdentity, HashedPassword, LockoutPolicy, PasswordPolicy, RememberMePolicy, RememberedLogin, SessionPolicy, SocialAuthorization, TokenPair, TokenPolicy, TotpEnrollment, UserAccount |
 
 ## 4. Type Taxonomy (Spec v4.3.3 §5)
@@ -103,7 +103,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | Kind | Types |
 |---|---|
 | Value Object (`final readonly`) | credentials, identities, results, policies, tokens, `UserAccount`, `HashedPassword`, `ExternalIdentity`, `SocialAuthorization`, `RememberedLogin`, `TotpEnrollment`, `BackupCodeSet`, events |
-| Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Session/`, `Token/`, `Security/`, `Mfa/` services, storage bridges over PDO or Redis, `PsrAuditLogger` |
+| Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Core/Session/`, `Core/Token/`, `Core/Security/`, `Core/Mfa/` services, storage bridges over PDO or Redis, `PsrAuditLogger` |
 | Entity (private state) | `InMemoryReplayGuard`, `AuthenticationMetrics`, `InMemoryCounterStore`, `InMemoryOpaqueTokenStorage`, `PasswordProvider` (decoy hash) |
 | Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec` |
 | Contract (local) | 22 interfaces in `Contract/` |
@@ -115,17 +115,17 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 
 ```php
 // illustrative — a fragment of a larger file
-use KaririCode\Authenticator\ValueObject\AuthenticationContext;
-use KaririCode\Authenticator\Result\AuthenticationResult;
-use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Contract\Credential;
+use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Result\ValidationResult;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use KaririCode\Authenticator\Enum\MfaMethod;
+use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\ValueObject\UserAccount;
-use KaririCode\Authenticator\Result\ValidationResult;
 
 // Verification
 interface Authenticator       { public function authenticate(mixed $source): AuthenticationResult; }

@@ -20,17 +20,17 @@ final class ArfaConformanceTest extends TestCase
 {
     /** Value-object/parameter-object constructors whose parameters ARE the fields (named arguments at call sites). */
     private const array PARAMETER_BUDGET_EXCEPTIONS = [
-        'KaririCode\Authenticator\Identity\Identity::__construct' => 5,
-        'KaririCode\Authenticator\Validator\JwtValidationPolicy::__construct' => 6,
-        'KaririCode\Authenticator\Result\LoginResult::__construct' => 5,           // private; built by its named constructors
+        'KaririCode\Authenticator\Core\Identity\Identity::__construct' => 5,
+        'KaririCode\Authenticator\Core\Validator\JwtValidationPolicy::__construct' => 6,
+        'KaririCode\Authenticator\Core\Result\LoginResult::__construct' => 5,           // private; built by its named constructors
     ];
 
     /** Every catch in src/ was reviewed; a new one must be reviewed and listed here. */
     private const array REVIEWED_CATCHES = [
         'KaririCode\Authenticator\AuthenticationPipeline::authenticate' => 2,          // → InternalError result (fail closed)
-        'KaririCode\Authenticator\Validator\JwtValidator::decodeSegment' => 1,         // → null → MalformedCredential
-        'KaririCode\Authenticator\Observability\ObservedAuthenticator::authenticate' => 1, // telemetry isolation, result unchanged
-        'KaririCode\Authenticator\Security\HibpBreachedPasswordChecker::fetch' => 1,  // transport failure → 8892, the password is refused (fail closed)
+        'KaririCode\Authenticator\Core\Validator\JwtValidator::decodeSegment' => 1,         // → null → MalformedCredential
+        'KaririCode\Authenticator\Core\Observability\ObservedAuthenticator::authenticate' => 1, // telemetry isolation, result unchanged
+        'KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker::fetch' => 1,  // transport failure → 8892, the password is refused (fail closed)
         'KaririCode\Authenticator\Core\LoginOrchestrator::verify' => 1,             // provider failure → ProviderUnavailable, cause attached (fail closed)
         'KaririCode\Authenticator\Core\SocialLogin::exchange' => 1,                 // adapter failure → 8805, the login is refused (fail closed)
         'KaririCode\Authenticator\Event\EventSink::emit' => 1,                      // listener isolation, outcome unchanged

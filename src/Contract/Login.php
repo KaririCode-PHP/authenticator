@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\MfaMethod;
-use KaririCode\Authenticator\Result\LoginResult;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 

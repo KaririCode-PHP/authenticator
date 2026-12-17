@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Identity\Identity;
-use KaririCode\Authenticator\Result\RefreshResult;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Result\RefreshResult;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPair;
 

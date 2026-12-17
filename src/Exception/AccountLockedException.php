@@ -50,14 +50,14 @@ final class AccountLockedException extends AuthenticatorException implements Una
     public static function temporarily(\DateTimeImmutable $until): self
     {
         return new self(
-            sprintf('The account is locked until %s', $until->format(\DateTimeInterface::ATOM)),
-            self::TEMPORARILY,
-            $until,
+            message: sprintf('The account is locked until %s', $until->format(\DateTimeInterface::ATOM)),
+            code: self::TEMPORARILY,
+            lockedUntil: $until,
         );
     }
 
     public static function permanently(): self
     {
-        return new self('The account is locked until an administrator unlocks it', self::PERMANENTLY, null);
+        return new self(message: 'The account is locked until an administrator unlocks it', code: self::PERMANENTLY, lockedUntil: null);
     }
 }

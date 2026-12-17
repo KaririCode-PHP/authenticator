@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Event;
 
+use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
-use KaririCode\Authenticator\Identity\Identity;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 
 /**

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Event;
 
-use KaririCode\Authenticator\Bridge\PsrAuditLogger;
+use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Event\EventSink;
@@ -13,9 +14,8 @@ use KaririCode\Authenticator\Event\LoginSucceeded;
 use KaririCode\Authenticator\Event\SecondFactorRequested;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Identity\Identity;
-use KaririCode\Authenticator\Result\LoginResult;
-use KaririCode\Authenticator\Tests\Fixtures\RecordingLogger;
+use KaririCode\Authenticator\Integration\PsrAuditLogger;
+use KaririCode\Authenticator\Tests\Fixture\RecordingLogger;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
