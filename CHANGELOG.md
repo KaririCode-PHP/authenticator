@@ -52,6 +52,7 @@ names and their code, and only their namespaces change.
 - `GrpcAuthenticationInterceptor` follows kariricode/grpc 5.0, which moved
   its messages to `KaririCode\Grpc\Core\Message\`; the suggestion names
   kariricode/grpc ^5.0, and the stand-ins the tests load move with it.
+- The lock moves to kariricode/contract 2.16.1.
 
 ### Added
 
