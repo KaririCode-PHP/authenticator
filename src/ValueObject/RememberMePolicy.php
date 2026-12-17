@@ -42,17 +42,12 @@ final readonly class RememberMePolicy
         public int $lifetimeSeconds = TokenPolicy::MAX_LIFETIME_SECONDS,
         public int $graceSeconds = 30,
     ) {
-        if ($lifetimeSeconds < 60 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS || $graceSeconds < 0 || $graceSeconds > self::MAX_GRACE_SECONDS) {
-            throw ConfigurationException::invalidPolicy(
-                'RememberMePolicy',
-                sprintf(
-                    'the lifetime must be between 60 and %d seconds and the grace period between 0 and %d, %d and %d given',
-                    TokenPolicy::MAX_LIFETIME_SECONDS,
-                    self::MAX_GRACE_SECONDS,
-                    $lifetimeSeconds,
-                    $graceSeconds,
-                ),
-            );
+        if ($lifetimeSeconds < 60 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
+            throw ConfigurationException::policyOutsideRange(policy: 'RememberMePolicy', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
+        }
+
+        if ($graceSeconds < 0 || $graceSeconds > self::MAX_GRACE_SECONDS) {
+            throw ConfigurationException::policyOutsideRange(policy: 'RememberMePolicy', setting: 'grace period (s)', minimum: 0, maximum: self::MAX_GRACE_SECONDS);
         }
     }
 }

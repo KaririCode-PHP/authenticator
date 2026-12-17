@@ -74,10 +74,7 @@ final readonly class Argon2idHasher implements PasswordHasher
     private static function bounded(string $parameter, int $value, int $minimum, int $maximum): void
     {
         if ($value < $minimum || $value > $maximum) {
-            throw ConfigurationException::invalidPolicy(
-                'Argon2idHasher',
-                sprintf('the %s must be between %d and %d, %d given', $parameter, $minimum, $maximum, $value),
-            );
+            throw ConfigurationException::policyOutsideRange(policy: 'Argon2idHasher', setting: $parameter, minimum: $minimum, maximum: $maximum);
         }
     }
 }

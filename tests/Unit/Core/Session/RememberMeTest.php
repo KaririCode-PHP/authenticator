@@ -18,6 +18,7 @@ use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\RememberMePolicy;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RememberMeTest extends TestCase
@@ -40,7 +41,8 @@ final class RememberMeTest extends TestCase
         $this->rememberMe = new RememberMe($this->storage, $this->revocations, new RememberMePolicy(lifetimeSeconds: 3600, graceSeconds: 30), $this->clock);
     }
 
-    public function testIssueStoresAFamilyTokenByHash(): void
+    #[Test]
+    public function issueStoresAFamilyTokenByHash(): void
     {
         $storage = new LaxStorage();
         $token = (new RememberMe($storage, $this->revocations, new RememberMePolicy(3600, 30), $this->clock))->issue(self::identity());
@@ -51,7 +53,8 @@ final class RememberMeTest extends TestCase
         self::assertEquals([hash('sha256', $token->value) => [self::identity(), self::at(3600)]], $storage->tokens);
     }
 
-    public function testRestoreHandsOutTheNextTokenOfTheFamily(): void
+    #[Test]
+    public function restoreHandsOutTheNextTokenOfTheFamily(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
 
@@ -65,7 +68,8 @@ final class RememberMeTest extends TestCase
         self::assertNotNull($this->rememberMe->restore($restored->token->value));
     }
 
-    public function testReplacedTokenServesRequestsInFlightDuringTheGracePeriod(): void
+    #[Test]
+    public function replacedTokenServesRequestsInFlightDuringTheGracePeriod(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
         $next = $this->rememberMe->restore($first)?->token->value ?? '';
@@ -78,7 +82,8 @@ final class RememberMeTest extends TestCase
         self::assertNotNull($this->rememberMe->restore($next));
     }
 
-    public function testGracePeriodEndsAtTheFirstUse(): void
+    #[Test]
+    public function gracePeriodEndsAtTheFirstUse(): void
     {
         $storage = new LaxStorage();
         $rememberMe = new RememberMe($storage, $this->revocations, new RememberMePolicy(3600, 30), $this->clock);
@@ -91,7 +96,8 @@ final class RememberMeTest extends TestCase
         self::assertEquals(self::at(30), $storage->tokens[hash('sha256', $first)][1]);
     }
 
-    public function testReplacedTokenComingBackAfterTheGracePeriodRevokesTheFamily(): void
+    #[Test]
+    public function replacedTokenComingBackAfterTheGracePeriodRevokesTheFamily(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
         $next = $this->rememberMe->restore($first)?->token->value ?? '';
@@ -103,7 +109,8 @@ final class RememberMeTest extends TestCase
         self::assertNull($this->rememberMe->restore($next));
     }
 
-    public function testRepeatedReplaysCannotStretchTheGracePeriod(): void
+    #[Test]
+    public function repeatedReplaysCannotStretchTheGracePeriod(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
         $next = $this->rememberMe->restore($first)?->token->value ?? '';
@@ -116,7 +123,8 @@ final class RememberMeTest extends TestCase
         self::assertNull($this->rememberMe->restore($next));
     }
 
-    public function testWithoutAGracePeriodTheReplacedTokenStopsAtOnce(): void
+    #[Test]
+    public function withoutAGracePeriodTheReplacedTokenStopsAtOnce(): void
     {
         $rememberMe = new RememberMe($this->storage, $this->revocations, new RememberMePolicy(3600, 0), $this->clock);
         $first = $rememberMe->issue(self::identity())->value;
@@ -126,7 +134,8 @@ final class RememberMeTest extends TestCase
         self::assertNull($rememberMe->restore($next));
     }
 
-    public function testUsedTokenIsRememberedForTheWholeLifetime(): void
+    #[Test]
+    public function usedTokenIsRememberedForTheWholeLifetime(): void
     {
         $counters = new RecordingCounterStore($this->clock);
         $rememberMe = new RememberMe(new LaxStorage(), new RevocationStore($counters, $this->clock), new RememberMePolicy(3600, 30), $this->clock);
@@ -137,7 +146,8 @@ final class RememberMeTest extends TestCase
         self::assertSame([3600], $counters->ttls);
     }
 
-    public function testUnknownTokenOfALiveFamilyLeavesTheFamilyAlone(): void
+    #[Test]
+    public function unknownTokenOfALiveFamilyLeavesTheFamilyAlone(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
 
@@ -147,7 +157,8 @@ final class RememberMeTest extends TestCase
     }
 
     #[DataProvider('malformed')]
-    public function testMalformedTokenIsRefusedBeforeAnyLookup(string $token): void
+    #[Test]
+    public function malformedTokenIsRefusedBeforeAnyLookup(string $token): void
     {
         $storage = new LaxStorage();
         $storage->store(hash('sha256', $token), self::identity(), self::at(3600));
@@ -174,7 +185,8 @@ final class RememberMeTest extends TestCase
         yield 'leading text' => ["x krm_{$family}.{$secret}"];
     }
 
-    public function testRevokedFamilyRefusesEvenALiveToken(): void
+    #[Test]
+    public function revokedFamilyRefusesEvenALiveToken(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
         $next = $this->rememberMe->restore($first)?->token->value ?? '';
@@ -186,7 +198,8 @@ final class RememberMeTest extends TestCase
         self::assertNull($this->rememberMe->restore($first));
     }
 
-    public function testForgettingAMalformedTokenOnlyDeletesIt(): void
+    #[Test]
+    public function forgettingAMalformedTokenOnlyDeletesIt(): void
     {
         $storage = new LaxStorage();
         $storage->store(hash('sha256', 'krm_bad'), self::identity(), self::at(3600));
@@ -196,7 +209,8 @@ final class RememberMeTest extends TestCase
         self::assertSame([], $storage->tokens);
     }
 
-    public function testForgetAllRemovesTheSubjectsTokens(): void
+    #[Test]
+    public function forgetAllRemovesTheSubjectsTokens(): void
     {
         $mine = $this->rememberMe->issue(self::identity())->value;
         $theirs = $this->rememberMe->issue(new Identity('u-2', AuthenticationScheme::Password))->value;
@@ -207,7 +221,8 @@ final class RememberMeTest extends TestCase
         self::assertNotNull($this->rememberMe->restore($theirs));
     }
 
-    public function testDefaultsUseThePolicyDefaultsAndTheSystemClock(): void
+    #[Test]
+    public function defaultsUseThePolicyDefaultsAndTheSystemClock(): void
     {
         $storage = new LaxStorage();
         $before = time();
@@ -219,7 +234,8 @@ final class RememberMeTest extends TestCase
     }
 
     #[DataProvider('validPolicies')]
-    public function testPolicyAcceptsItsBounds(int $lifetime, int $grace): void
+    #[Test]
+    public function policyAcceptsItsBounds(int $lifetime, int $grace): void
     {
         $policy = new RememberMePolicy($lifetime, $grace);
 
@@ -236,24 +252,29 @@ final class RememberMeTest extends TestCase
     }
 
     #[DataProvider('invalidPolicies')]
-    public function testPolicyRefusesValuesOutOfBounds(int $lifetime, int $grace): void
+    #[Test]
+    public function policyRefusesValuesOutOfBounds(int $lifetime, int $grace, string $setting, int $minimum, int $maximum): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
-        $this->expectExceptionMessage(sprintf('RememberMePolicy: the lifetime must be between 60 and 2592000 seconds and the grace period between 0 and 60, %d and %d given', $lifetime, $grace));
-
-        new RememberMePolicy($lifetime, $grace);
+        try {
+            new RememberMePolicy($lifetime, $grace);
+            self::fail('expected a refusal');
+        } catch (ConfigurationException $refused) {
+            self::assertSame(
+                [ConfigurationException::INVALID_POLICY, "RememberMePolicy: the {$setting} must be between {$minimum} and {$maximum}", 'RememberMePolicy', $setting, $minimum, $maximum],
+                [$refused->getCode(), $refused->getMessage(), $refused->subject, $refused->setting, $refused->minimum, $refused->maximum],
+            );
+        }
     }
 
     /**
-     * @return iterable<string, array{int, int}>
+     * @return iterable<string, array{int, int, string, int, int}>
      */
     public static function invalidPolicies(): iterable
     {
-        yield 'lifetime too short' => [59, 30];
-        yield 'lifetime too long' => [2_592_001, 30];
-        yield 'negative grace' => [3600, -1];
-        yield 'grace too long' => [3600, 61];
+        yield 'lifetime too short' => [59, 30, 'lifetime (s)', 60, 2_592_000];
+        yield 'lifetime too long' => [2_592_001, 30, 'lifetime (s)', 60, 2_592_000];
+        yield 'negative grace' => [3600, -1, 'grace period (s)', 0, 60];
+        yield 'grace too long' => [3600, 61, 'grace period (s)', 0, 60];
     }
 
     private static function family(string $token): string

@@ -23,6 +23,7 @@ use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SecondFactorTest extends TestCase
@@ -49,7 +50,8 @@ final class SecondFactorTest extends TestCase
         $this->secondFactor = new SecondFactor(new MfaProviders($this->totp, new FakeMfaProvider(MfaMethod::Sms)), $this->challenges, $this->failures, $this->devices);
     }
 
-    public function testSubjectWithoutASecondFactorPassesAtPasswordLevel(): void
+    #[Test]
+    public function subjectWithoutASecondFactorPassesAtPasswordLevel(): void
     {
         $result = $this->secondFactor->begin(self::identity('u-2'));
 
@@ -58,7 +60,8 @@ final class SecondFactorTest extends TestCase
         self::assertEquals(self::identity('u-2'), $result->identity);
     }
 
-    public function testEnrolledSubjectGetsAChallenge(): void
+    #[Test]
+    public function enrolledSubjectGetsAChallenge(): void
     {
         $result = $this->secondFactor->begin(self::identity('u-1'));
 
@@ -68,7 +71,8 @@ final class SecondFactorTest extends TestCase
         self::assertSame([MfaMethod::Totp], $this->secondFactor->methods($result->challengeToken ?? ''));
     }
 
-    public function testTrustedDeviceSkipsThePromptButNotTheLevel(): void
+    #[Test]
+    public function trustedDeviceSkipsThePromptButNotTheLevel(): void
     {
         $device = $this->devices->trust(self::identity('u-1'))->value;
         $theirs = $this->devices->trust(self::identity('u-9'))->value;
@@ -83,7 +87,8 @@ final class SecondFactorTest extends TestCase
         self::assertSame(LoginStatus::MfaRequired, $withoutDevices->begin(self::identity('u-1'), $device)->status);
     }
 
-    public function testRightCodeFinishesTheLoginAtMfaLevelOnce(): void
+    #[Test]
+    public function rightCodeFinishesTheLoginAtMfaLevelOnce(): void
     {
         $token = $this->challenge();
 
@@ -97,7 +102,8 @@ final class SecondFactorTest extends TestCase
         self::assertNull($this->secondFactor->subject($token));
     }
 
-    public function testUnknownChallengeIsRefused(): void
+    #[Test]
+    public function unknownChallengeIsRefused(): void
     {
         self::assertContextExpired($this->secondFactor->complete('kmc_' . str_repeat('0', 64), MfaMethod::Totp, '123456'));
         self::assertSame([], $this->secondFactor->methods('kmc_unknown'));
@@ -105,7 +111,8 @@ final class SecondFactorTest extends TestCase
         self::assertSame([], $this->totp->verified);
     }
 
-    public function testMethodMustBeOfferedAndEnrolled(): void
+    #[Test]
+    public function methodMustBeOfferedAndEnrolled(): void
     {
         $token = $this->challenge();
 
@@ -114,7 +121,8 @@ final class SecondFactorTest extends TestCase
         self::assertNotNull($this->secondFactor->subject($token), 'the challenge stays open');
     }
 
-    public function testWrongCodesLockTheSecondFactor(): void
+    #[Test]
+    public function wrongCodesLockTheSecondFactor(): void
     {
         $token = $this->challenge();
 
@@ -129,7 +137,8 @@ final class SecondFactorTest extends TestCase
         self::assertNull($this->failures->lockedUntil('u-1'), 'apart from the password lockout');
     }
 
-    public function testRightCodeClearsEarlierWrongOnes(): void
+    #[Test]
+    public function rightCodeClearsEarlierWrongOnes(): void
     {
         $first = $this->challenge();
         $this->secondFactor->complete($first, MfaMethod::Totp, '000000');
@@ -141,7 +150,8 @@ final class SecondFactorTest extends TestCase
         self::assertWrongCode($this->secondFactor->complete($second, MfaMethod::Totp, '000000'));
     }
 
-    public function testChallengeFinishedConcurrentlyIsRefused(): void
+    #[Test]
+    public function challengeFinishedConcurrentlyIsRefused(): void
     {
         $token = '';
         $racing = new FakeMfaProvider(MfaMethod::Totp, ['u-1'], onVerify: function () use (&$token): void {
@@ -153,7 +163,8 @@ final class SecondFactorTest extends TestCase
         self::assertContextExpired($secondFactor->complete($token, MfaMethod::Totp, '123456'));
     }
 
-    public function testChallengeAsksAnEnrolledMethodToDeliverACode(): void
+    #[Test]
+    public function challengeAsksAnEnrolledMethodToDeliverACode(): void
     {
         $token = $this->challenge();
 

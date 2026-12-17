@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Request verification over HTTP, gRPC and WebSocket, and login with passwords, MFA, sessions and tokens.
 
@@ -295,13 +296,15 @@ try {
 } catch (AuthenticationException $e) {
     $e->getCode();          // 8413 for FailureReason::Expired
     $e->httpStatusCode();   // 401
-    $e->clientMessage();    // safe to show
+    $e->clientMessage();    // safe to show; getMessage() returns the same text
+    $e->diagnostic;         // the internal detail, for logs only
 }
 ```
 
-`getMessage()` and a result's `detail` are for logs: control and
-bidirectional characters in them are escaped and they stop after 512
-characters, so text copied from a request cannot forge a log line, and a
+The message of a failure states its rule and never repeats a value from the
+request (ADR-014). `$diagnostic` and a result's `detail` are for logs:
+control and bidirectional characters in them are escaped and they stop after
+512 characters, so text copied from a request cannot forge a log line, and a
 rejected `alg` or `kid` header is never repeated.
 
 ### Revocation
@@ -605,12 +608,13 @@ Package range: AU **8400–8499** (verification) and **8800–8899** (login),
 registered in CODE-BLOCKS.md of kariricode/exception. Families: the login
 failures and `AuthenticationException` are `Unauthenticated`, the login rate
 limit `ResourceExhausted`, the password policy `Validation`, the configuration
-`Configuration` (ADR-013). A login code from 4.1
+`Configuration` (ADR-013). Three failures of a dependency move to `Runtime` in
+7.0.0, with a class for each failure ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)). A login code from 4.1
 maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | ARFA 1.3 principle | How |
 |---|---|
@@ -632,17 +636,17 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 Requirement by requirement, with what stays with the application and the
 tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
-`composer.json` declares the levels as Spec v4.3.3 §4 requires:
+`composer.json` declares the levels as KaririCode Specification 4.8.1 §4 requires:
 
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.3.3",
+                           "spec": "4.8.1",
                            "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
 kariricode/contract 2.11: `Identity` and `AnonymousIdentity` implement
-`Core\Security\Identity` (including its semantics: a present `null` claim reads as
+`KaririCode\Contract\Security\Identity` (including its semantics: a present `null` claim reads as
 `null`, roles and scopes without duplicates); `ConfigurationException`
 implements the `Configuration` family (ADR-009). Secrets come from
 `random_bytes()` rather than an injected engine — a declared exception to Spec
@@ -656,7 +660,7 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 129 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 129 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md) lists those of 6.1.0). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -666,19 +670,32 @@ kcode init                  # the toolchain pinned in devkit.php, into .kcode/
 composer check              # cs-check + phpstan + psalm + complexity + the three suites + mutation
 composer test-conformance   # Spec rules (AST), fail-closed security suite, error codes
 composer security           # validate, audit of both locks, secret scan
+composer perf-cachegrind    # instruction lanes of a JWT validation and of the pipeline (needs Valgrind)
 composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 with the configs committed at the root (ADR-011). CI also runs `kcode spec:check`,
 `kcode perf:audit` and `kcode docs:examples:run`. The measured results of this
-revision are in [docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md);
+revision are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
+those of 6.0.0 in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and
 those of 5.0.0 and 5.1.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
+An application authenticates every request it serves, so `composer
+perf-cachegrind` keeps the speed of a JWT validation and of the whole
+pipeline: it counts the instructions of the lanes in
+[tools/quality](tools/quality), with OPcache and with the JIT, and fails when
+one grows more than 1% over the baseline committed in
+`tools/quality/devkit-instructions.json` (KaririCode Specification 4.8.1
+§13.4). With Devkit 1.9.0, run it with `opcache.file_update_protection=0`
+in a file of `PHP_INI_SCAN_DIR`, or the first lane can count about 240,000
+instructions more ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
 ## Documentation
 
 - [SPEC-001: KaririCode Authenticator — Verification and Login Layers](docs/spec/SPEC-001-authenticator-architecture.md)
-- [Architecture decision records](docs/adr) (13)
+- [Architecture decision records](docs/adr) (14)
+- [QD-V480-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433 Compliance — kariricode/authenticator 5.0.0 and 5.1.0](docs/quality/QD-V433-COMPLIANCE.md)
 

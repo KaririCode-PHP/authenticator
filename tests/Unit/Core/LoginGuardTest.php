@@ -19,6 +19,7 @@ use KaririCode\Authenticator\Tests\Fixture\FixedLoginProvider;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryRateLimiter;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LoginGuardTest extends TestCase
@@ -39,12 +40,14 @@ final class LoginGuardTest extends TestCase
         $this->lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 3), $clock);
     }
 
-    public function testFreshAttemptGoesThrough(): void
+    #[Test]
+    public function freshAttemptGoesThrough(): void
     {
         self::assertNull($this->guard()->refusal('ana@example.com', self::IP));
     }
 
-    public function testExhaustedAddressRefusesFirst(): void
+    #[Test]
+    public function exhaustedAddressRefusesFirst(): void
     {
         $guard = new LoginGuard(new InMemoryRateLimiter(0), $this->principals, $this->lockout);
 
@@ -52,12 +55,14 @@ final class LoginGuardTest extends TestCase
         self::assertNull($guard->refusal('ana@example.com', ''), 'no address, no address check');
     }
 
-    public function testExhaustedPrincipalRefuses(): void
+    #[Test]
+    public function exhaustedPrincipalRefuses(): void
     {
         self::assertRateLimited((new LoginGuard($this->addresses, new InMemoryRateLimiter(0), $this->lockout))->refusal('ana@example.com', self::IP));
     }
 
-    public function testSuspectedStuffingRefuses(): void
+    #[Test]
+    public function suspectedStuffingRefuses(): void
     {
         $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));
         $guard = new LoginGuard($this->addresses, $this->principals, $this->lockout, $detector);
@@ -68,7 +73,8 @@ final class LoginGuardTest extends TestCase
         self::assertNull($guard->refusal('bob@example.com', '198.51.100.1'));
     }
 
-    public function testLockedAccountIsRefusedUntilTheLockEnds(): void
+    #[Test]
+    public function lockedAccountIsRefusedUntilTheLockEnds(): void
     {
         $guard = $this->guard();
         $guard->failed('ana@example.com', self::IP, self::failure());
@@ -84,7 +90,8 @@ final class LoginGuardTest extends TestCase
         self::assertEquals($this->lockout->lockedUntil('ana@example.com'), $refusal->failure->lockedUntil);
     }
 
-    public function testFailureChargesTheAddressAndThePrincipalByDigest(): void
+    #[Test]
+    public function failureChargesTheAddressAndThePrincipalByDigest(): void
     {
         $failure = self::failure();
 
@@ -93,7 +100,8 @@ final class LoginGuardTest extends TestCase
         self::assertSame(['auth.login.principal.' . hash('sha256', 'ana@example.com') => 1], $this->principals->used);
     }
 
-    public function testFailureWithoutAnAddressChargesThePrincipalOnly(): void
+    #[Test]
+    public function failureWithoutAnAddressChargesThePrincipalOnly(): void
     {
         $pairs = new InMemoryRateLimiter(5);
         $guard = new LoginGuard($this->addresses, $this->principals, $this->lockout, new CredentialStuffingDetector($pairs, new InMemoryRateLimiter(5)));
@@ -105,7 +113,8 @@ final class LoginGuardTest extends TestCase
         self::assertCount(1, $this->principals->used);
     }
 
-    public function testSuccessClearsThePrincipalButNotTheAddress(): void
+    #[Test]
+    public function successClearsThePrincipalButNotTheAddress(): void
     {
         $guard = $this->guard();
         $guard->failed('ana@example.com', self::IP, self::failure());
@@ -119,7 +128,8 @@ final class LoginGuardTest extends TestCase
         self::assertNull($this->lockout->lockedUntil('ana@example.com'), 'the success reset the lockout count');
     }
 
-    public function testRegistryFindsProvidersByKeyAndRefusesDuplicates(): void
+    #[Test]
+    public function registryFindsProvidersByKeyAndRefusesDuplicates(): void
     {
         $password = new FixedLoginProvider('password', self::failure());
         $registry = new ProviderRegistry($password, new FixedLoginProvider('ldap', self::failure()));
@@ -129,7 +139,7 @@ final class LoginGuardTest extends TestCase
 
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
-        $this->expectExceptionMessage('ProviderRegistry: two providers serve the key "password"');
+        $this->expectExceptionMessage('ProviderRegistry: two providers serve the same key');
 
         new ProviderRegistry($password, new FixedLoginProvider('password', self::failure()));
     }

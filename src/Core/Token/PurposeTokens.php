@@ -79,6 +79,6 @@ final readonly class PurposeTokens
     {
         return $type->isSingleUse()
             ? $type
-            : throw ConfigurationException::invalidValue('PurposeTokens', sprintf('%s is not a single-use purpose', $type->name));
+            : throw ConfigurationException::notASingleUsePurpose();
     }
 }

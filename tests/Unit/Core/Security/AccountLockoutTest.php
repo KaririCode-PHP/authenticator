@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AccountLockoutTest extends TestCase
@@ -21,7 +22,8 @@ final class AccountLockoutTest extends TestCase
 
     // ── LockoutPolicy ────────────────────────────────────────────────────
 
-    public function testDefaultsLockAfterFiveFailuresForUpToAnHour(): void
+    #[Test]
+    public function defaultsLockAfterFiveFailuresForUpToAnHour(): void
     {
         $policy = new LockoutPolicy();
 
@@ -43,7 +45,8 @@ final class AccountLockoutTest extends TestCase
     }
 
     #[DataProvider('lockLengths')]
-    public function testLockGrowsExponentiallyUpToTheCap(int $threshold, int $base, int $failures, int $seconds): void
+    #[Test]
+    public function lockGrowsExponentiallyUpToTheCap(int $threshold, int $base, int $failures, int $seconds): void
     {
         self::assertSame($seconds, (new LockoutPolicy($threshold, $base))->lockSeconds($failures));
     }
@@ -53,14 +56,15 @@ final class AccountLockoutTest extends TestCase
      */
     public static function invalidPolicies(): iterable
     {
-        yield 'threshold' => [0, 2, 3600, 86400, 'the threshold must be at least 1, 0 given'];
-        yield 'base' => [5, 1, 3600, 86400, 'the base must be at least 2, 1 given'];
-        yield 'maximum lock' => [5, 2, 59, 86400, 'the maximum lock (s) must be at least 60, 59 given'];
-        yield 'window' => [5, 2, 3600, 59, 'the window (s) must be at least 60, 59 given'];
+        yield 'threshold' => [0, 2, 3600, 86400, 'the threshold must be at least 1'];
+        yield 'base' => [5, 1, 3600, 86400, 'the base must be at least 2'];
+        yield 'maximum lock' => [5, 2, 59, 86400, 'the maximum lock (s) must be at least 60'];
+        yield 'window' => [5, 2, 3600, 59, 'the window (s) must be at least 60'];
     }
 
     #[DataProvider('invalidPolicies')]
-    public function testPolicyValuesHaveFloors(int $threshold, int $base, int $max, int $window, string $problem): void
+    #[Test]
+    public function policyValuesHaveFloors(int $threshold, int $base, int $max, int $window, string $problem): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('LockoutPolicy: ' . $problem);
@@ -68,7 +72,8 @@ final class AccountLockoutTest extends TestCase
         new LockoutPolicy($threshold, $base, $max, $window);
     }
 
-    public function testFloorsThemselvesAreAccepted(): void
+    #[Test]
+    public function floorsThemselvesAreAccepted(): void
     {
         $policy = new LockoutPolicy(1, 2, 60, 60);
 
@@ -77,7 +82,8 @@ final class AccountLockoutTest extends TestCase
 
     // ── AccountLockout ───────────────────────────────────────────────────
 
-    public function testAccountLocksAtTheThresholdAndUnlocksWhenTheLockEnds(): void
+    #[Test]
+    public function accountLocksAtTheThresholdAndUnlocksWhenTheLockEnds(): void
     {
         $clock = new SteppingClock(self::NOW);
         $lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 3), $clock);
@@ -95,7 +101,8 @@ final class AccountLockoutTest extends TestCase
         self::assertEquals(new \DateTimeImmutable('@' . (self::NOW + 3)), $lockout->recordFailure('ana'), 'the fourth failure locks for 2 s');
     }
 
-    public function testResetForgetsFailuresAndLock(): void
+    #[Test]
+    public function resetForgetsFailuresAndLock(): void
     {
         $clock = new SteppingClock(self::NOW);
         $lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 1), $clock);
@@ -106,7 +113,8 @@ final class AccountLockoutTest extends TestCase
         self::assertEquals(new \DateTimeImmutable('@' . (self::NOW + 1)), $lockout->recordFailure('ana'), 'the count started over');
     }
 
-    public function testFailuresAreForgottenAfterTheWindow(): void
+    #[Test]
+    public function failuresAreForgottenAfterTheWindow(): void
     {
         $clock = new SteppingClock(self::NOW);
         $lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 2, windowSeconds: 60), $clock);
@@ -116,7 +124,8 @@ final class AccountLockoutTest extends TestCase
         self::assertNull($lockout->recordFailure('ana'));
     }
 
-    public function testStoreNeverSeesThePrincipal(): void
+    #[Test]
+    public function storeNeverSeesThePrincipal(): void
     {
         $store = new RecordingCounterStore(new SteppingClock(self::NOW));
         $lockout = new AccountLockout($store, new LockoutPolicy(threshold: 1), new SteppingClock(self::NOW));
@@ -131,7 +140,8 @@ final class AccountLockoutTest extends TestCase
         );
     }
 
-    public function testLockEndingNowIsOver(): void
+    #[Test]
+    public function lockEndingNowIsOver(): void
     {
         $store = new class implements \KaririCode\Authenticator\Contract\CounterStore {
             public function increment(string $key, int $by, int $ttlSeconds): int
@@ -153,7 +163,8 @@ final class AccountLockoutTest extends TestCase
         self::assertNotNull((new AccountLockout($store, clock: new SteppingClock(self::NOW - 1)))->lockedUntil('ana'));
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $lockout = new AccountLockout(new InMemoryCounterStore(), new LockoutPolicy(threshold: 1, maxLockSeconds: 60));
         $until = $lockout->recordFailure('ana');
@@ -164,7 +175,8 @@ final class AccountLockoutTest extends TestCase
 
     // ── CredentialStuffingDetector ───────────────────────────────────────
 
-    public function testManyDistinctPrincipalsFromOneAddressAreSuspicious(): void
+    #[Test]
+    public function manyDistinctPrincipalsFromOneAddressAreSuspicious(): void
     {
         $distinct = new InMemoryRateLimiter(3);
         $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), $distinct);
@@ -183,7 +195,8 @@ final class AccountLockoutTest extends TestCase
         self::assertArrayNotHasKey('auth.stuffing.address.' . hash('sha256', '203.0.113.9'), $distinct->used);
     }
 
-    public function testEmptyAddressIsNeverCountedOrFlagged(): void
+    #[Test]
+    public function emptyAddressIsNeverCountedOrFlagged(): void
     {
         $pairs = new InMemoryRateLimiter(1);
         $distinct = new InMemoryRateLimiter(1);
@@ -198,7 +211,8 @@ final class AccountLockoutTest extends TestCase
         self::assertFalse($detector->isSuspicious(''));
     }
 
-    public function testVerdictIsARateLimitDecision(): void
+    #[Test]
+    public function verdictIsARateLimitDecision(): void
     {
         $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));
 
@@ -212,7 +226,8 @@ final class AccountLockoutTest extends TestCase
         self::assertSame(60, $verdict->retryAfter);
     }
 
-    public function testRateLimiterKeysHoldNoAddressOrPrincipal(): void
+    #[Test]
+    public function rateLimiterKeysHoldNoAddressOrPrincipal(): void
     {
         $pairs = new InMemoryRateLimiter(1);
         $distinct = new InMemoryRateLimiter(5);

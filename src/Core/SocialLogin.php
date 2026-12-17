@@ -74,7 +74,7 @@ final readonly class SocialLogin
         $byName = [];
         foreach ($providers as $provider) {
             if (isset($byName[$provider->name()])) {
-                throw ConfigurationException::invalidValue('SocialLogin', sprintf('two providers are named "%s"', $provider->name()));
+                throw ConfigurationException::duplicateProvider(subject: 'SocialLogin', provider: $provider->name());
             }
 
             $byName[$provider->name()] = $provider;
@@ -129,10 +129,7 @@ final readonly class SocialLogin
     private function refusal(SocialAuthorization $pending, string $state, ?string $callbackProvider): ?LoginResult
     {
         if ($callbackProvider === null && count($this->providers) > 1) {
-            return LoginResult::providerUnavailable(ConfigurationException::invalidValue(
-                'SocialLogin',
-                'with more than one provider, complete() needs the provider whose redirect URI received the response (RFC 9700 §4.4.2)',
-            ));
+            return LoginResult::providerUnavailable(ConfigurationException::callbackProviderRequired());
         }
 
         $sameProvider = $callbackProvider === null || $callbackProvider === $pending->provider;

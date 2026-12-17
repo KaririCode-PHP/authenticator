@@ -17,6 +17,7 @@ use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Integration\PsrAuditLogger;
 use KaririCode\Authenticator\Tests\Fixture\RecordingLogger;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
@@ -24,7 +25,8 @@ final class AuditTest extends TestCase
 {
     private const array CONTEXT = ['ip' => '203.0.113.7', 'user_agent' => 'Firefox', 'request_id' => 'req-1', 'tenant' => 't-1'];
 
-    public function testSinkHandsEveryEventToTheListener(): void
+    #[Test]
+    public function sinkHandsEveryEventToTheListener(): void
     {
         $seen = [];
         $event = new \stdClass();
@@ -36,7 +38,8 @@ final class AuditTest extends TestCase
         self::assertSame([$event], $seen);
     }
 
-    public function testListenerFailureNeverEscapes(): void
+    #[Test]
+    public function listenerFailureNeverEscapes(): void
     {
         (new EventSink(static function (object $event): void {
             throw new \RuntimeException('the log disk is full');
@@ -45,7 +48,8 @@ final class AuditTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    public function testSuccessIsLoggedAtInfo(): void
+    #[Test]
+    public function successIsLoggedAtInfo(): void
     {
         $logger = new RecordingLogger();
 
@@ -54,7 +58,8 @@ final class AuditTest extends TestCase
         self::assertSame([[LogLevel::INFO, 'login succeeded', ['event' => 'login.succeeded', 'subject' => 'u-1', 'provider' => 'mfa:totp', 'level' => 'Mfa', ...self::CONTEXT]]], $logger->records);
     }
 
-    public function testFailureIsLoggedAtWarningWithItsCodeAndNoMessage(): void
+    #[Test]
+    public function failureIsLoggedAtWarningWithItsCodeAndNoMessage(): void
     {
         $logger = new RecordingLogger();
 
@@ -66,7 +71,8 @@ final class AuditTest extends TestCase
         ]]], $logger->records);
     }
 
-    public function testFailureWithoutAnExceptionLogsNoCode(): void
+    #[Test]
+    public function failureWithoutAnExceptionLogsNoCode(): void
     {
         $logger = new RecordingLogger();
 
@@ -76,7 +82,8 @@ final class AuditTest extends TestCase
         self::assertSame('MfaRequired', $logger->records[0][2]['status']);
     }
 
-    public function testLockRecordsWhenItEnds(): void
+    #[Test]
+    public function lockRecordsWhenItEnds(): void
     {
         $logger = new RecordingLogger();
         $until = new \DateTimeImmutable('2027-01-01T10:00:00+00:00');
@@ -89,7 +96,8 @@ final class AuditTest extends TestCase
         self::assertNull($logger->records[1][2]['locked_until']);
     }
 
-    public function testSecondFactorRequestIsLoggedAtInfo(): void
+    #[Test]
+    public function secondFactorRequestIsLoggedAtInfo(): void
     {
         $logger = new RecordingLogger();
 
@@ -98,7 +106,8 @@ final class AuditTest extends TestCase
         self::assertSame([[LogLevel::INFO, 'second factor requested', ['event' => 'login.second_factor', 'subject' => 'u-1', 'provider' => 'password', ...self::CONTEXT]]], $logger->records);
     }
 
-    public function testOtherEventsAreIgnored(): void
+    #[Test]
+    public function otherEventsAreIgnored(): void
     {
         $logger = new RecordingLogger();
 

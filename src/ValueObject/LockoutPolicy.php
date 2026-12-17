@@ -66,10 +66,7 @@ final readonly class LockoutPolicy
     private static function atLeast(string $parameter, int $value, int $minimum): void
     {
         if ($value < $minimum) {
-            throw ConfigurationException::invalidPolicy(
-                'LockoutPolicy',
-                sprintf('the %s must be at least %d, %d given', $parameter, $minimum, $value),
-            );
+            throw ConfigurationException::policyBelowMinimum(policy: 'LockoutPolicy', setting: $parameter, minimum: $minimum);
         }
     }
 }

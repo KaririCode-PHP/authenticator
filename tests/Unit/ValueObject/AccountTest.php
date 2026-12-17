@@ -12,6 +12,7 @@ use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\UserAccount;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AccountTest extends TestCase
@@ -33,12 +34,14 @@ final class AccountTest extends TestCase
     }
 
     #[DataProvider('credentialSizes')]
-    public function testCredentialsAreWellFormedWithinTheirLimits(string $principal, string $secret, bool $expected): void
+    #[Test]
+    public function credentialsAreWellFormedWithinTheirLimits(string $principal, string $secret, bool $expected): void
     {
         self::assertSame($expected, (new Credentials($principal, $secret))->isWellFormed());
     }
 
-    public function testCredentialsDefaultToThePasswordProviderAndHideTheSecret(): void
+    #[Test]
+    public function credentialsDefaultToThePasswordProviderAndHideTheSecret(): void
     {
         $credentials = new Credentials('ana', 'correct horse', metadata: ['device' => 'phone']);
 
@@ -50,7 +53,8 @@ final class AccountTest extends TestCase
         self::assertStringNotContainsString('correct horse', print_r($credentials, true));
     }
 
-    public function testContextDefaultsToUnknownValues(): void
+    #[Test]
+    public function contextDefaultsToUnknownValues(): void
     {
         $context = new AuthenticationContext();
 
@@ -59,7 +63,8 @@ final class AccountTest extends TestCase
 
     // ── HashedPassword ───────────────────────────────────────────────────
 
-    public function testHashedPasswordReadsItsAlgorithm(): void
+    #[Test]
+    public function hashedPasswordReadsItsAlgorithm(): void
     {
         $bcrypt = new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]));
         $argon2i = new HashedPassword(password_hash('secret', PASSWORD_ARGON2I, ['memory_cost' => 1024, 'time_cost' => 1]));
@@ -70,7 +75,8 @@ final class AccountTest extends TestCase
         self::assertSame(['algorithm' => 'other', 'hash' => '[REDACTED]'], $argon2i->__debugInfo());
     }
 
-    public function testHashedPasswordRefusesAValueThatIsNotAHash(): void
+    #[Test]
+    public function hashedPasswordRefusesAValueThatIsNotAHash(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
@@ -80,7 +86,8 @@ final class AccountTest extends TestCase
 
     // ── UserAccount ──────────────────────────────────────────────────────
 
-    public function testAccountBecomesAnIdentityWithoutItsHash(): void
+    #[Test]
+    public function accountBecomesAnIdentityWithoutItsHash(): void
     {
         $account = new UserAccount(
             subject: 'u-42',
@@ -99,7 +106,8 @@ final class AccountTest extends TestCase
         self::assertSame(['tid' => 't-1', 'email' => 'ana@example.com', 'auth_time' => 1800000000], $identity->claims);
     }
 
-    public function testAccountHidesItsHashInDumps(): void
+    #[Test]
+    public function accountHidesItsHashInDumps(): void
     {
         $withHash = new UserAccount('u-42', new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4])));
         $withoutHash = new UserAccount('u-43');
@@ -109,7 +117,8 @@ final class AccountTest extends TestCase
         self::assertSame(['subject' => 'u-43', 'roles' => [], 'claims' => [], 'passwordHash' => null], $withoutHash->__debugInfo());
     }
 
-    public function testAccountNeedsASubject(): void
+    #[Test]
+    public function accountNeedsASubject(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('UserAccount: the subject must not be empty');

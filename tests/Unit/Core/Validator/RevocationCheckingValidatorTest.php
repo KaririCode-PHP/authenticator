@@ -15,13 +15,15 @@ use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RevocationCheckingValidatorTest extends TestCase
 {
     private const int NOW = 1_800_000_000;
 
-    public function testRevokedTokenIsRejected(): void
+    #[Test]
+    public function revokedTokenIsRejected(): void
     {
         $result = $this->validator(revokedIds: ['jti-1'])->validate($this->token(['jti' => 'jti-1']));
 
@@ -29,7 +31,8 @@ final class RevocationCheckingValidatorTest extends TestCase
         self::assertSame(8426, FailureReason::Revoked->errorCode());
     }
 
-    public function testTokensIssuedBeforeASubjectCutOffAreRejected(): void
+    #[Test]
+    public function tokensIssuedBeforeASubjectCutOffAreRejected(): void
     {
         $validator = $this->validator(cutOffs: ['user-1' => self::NOW - 10]);
 
@@ -37,21 +40,24 @@ final class RevocationCheckingValidatorTest extends TestCase
         self::assertTrue($validator->validate($this->token(['jti' => 'b', 'iat' => self::NOW]))->valid);
     }
 
-    public function testRevocationChecksNeedJtiAndIat(): void
+    #[Test]
+    public function revocationChecksNeedJtiAndIat(): void
     {
         $result = $this->validator()->validate($this->token(['jti' => null, 'iat' => null]));
 
         self::assertSame(FailureReason::MalformedCredential, $result->reason);
     }
 
-    public function testFailuresOfTheInnerValidatorPassThrough(): void
+    #[Test]
+    public function failuresOfTheInnerValidatorPassThrough(): void
     {
         $forged = new BearerToken(Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], str_repeat('z', 64)));
 
         self::assertSame(FailureReason::InvalidSignature, $this->validator()->validate($forged)->reason);
     }
 
-    public function testOtherCredentialTypesAreNotChecked(): void
+    #[Test]
+    public function otherCredentialTypesAreNotChecked(): void
     {
         $chain = new RevocationCheckingValidator(
             new ChainValidator(ApiKeyValidator::fromPlaintext(['svc' => 'machine-key-123456']), $this->jwt()),

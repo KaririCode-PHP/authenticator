@@ -7,13 +7,15 @@ namespace KaririCode\Authenticator\Tests\Unit\Enum;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class EnumTest extends TestCase
 {
     // ── AuthenticationScheme ─────────────────────────────────────────────
 
-    public function testSchemeValues(): void
+    #[Test]
+    public function schemeValues(): void
     {
         self::assertSame('Bearer', AuthenticationScheme::Bearer->value);
         self::assertSame('Basic', AuthenticationScheme::Basic->value);
@@ -21,13 +23,15 @@ final class EnumTest extends TestCase
         self::assertSame('ClientCert', AuthenticationScheme::ClientCert->value);
     }
 
-    public function testAuthorizationPrefixForBearerAndBasic(): void
+    #[Test]
+    public function authorizationPrefixForBearerAndBasic(): void
     {
         self::assertSame('Bearer ', AuthenticationScheme::Bearer->authorizationPrefix());
         self::assertSame('Basic ', AuthenticationScheme::Basic->authorizationPrefix());
     }
 
-    public function testAuthorizationPrefixNullForApiKeyAndCert(): void
+    #[Test]
+    public function authorizationPrefixNullForApiKeyAndCert(): void
     {
         self::assertNull(AuthenticationScheme::ApiKey->authorizationPrefix());
         self::assertNull(AuthenticationScheme::ClientCert->authorizationPrefix());
@@ -35,7 +39,8 @@ final class EnumTest extends TestCase
 
     // ── FailureReason ────────────────────────────────────────────────────
 
-    public function testFailureReasonValues(): void
+    #[Test]
+    public function failureReasonValues(): void
     {
         self::assertSame('missing_credential', FailureReason::MissingCredential->value);
         self::assertSame('invalid_signature', FailureReason::InvalidSignature->value);
@@ -43,7 +48,8 @@ final class EnumTest extends TestCase
         self::assertSame('replay_detected', FailureReason::ReplayDetected->value);
     }
 
-    public function testClientMessageIsVague(): void
+    #[Test]
+    public function clientMessageIsVague(): void
     {
         // Should NOT reveal specific failure details
         self::assertSame('Authentication failed', FailureReason::InvalidSignature->clientMessage());
@@ -51,12 +57,14 @@ final class EnumTest extends TestCase
         self::assertSame('Authentication failed', FailureReason::ReplayDetected->clientMessage());
     }
 
-    public function testClientMessageForMissingIsSpecific(): void
+    #[Test]
+    public function clientMessageForMissingIsSpecific(): void
     {
         self::assertSame('Authentication required', FailureReason::MissingCredential->clientMessage());
     }
 
-    public function testHttpStatusCodes(): void
+    #[Test]
+    public function httpStatusCodes(): void
     {
         self::assertSame(401, FailureReason::MissingCredential->httpStatusCode());
         self::assertSame(401, FailureReason::InvalidSignature->httpStatusCode());
@@ -66,7 +74,8 @@ final class EnumTest extends TestCase
     // ── Authorization parsing (RFC 9110 §11.1) ───────────────────────────
 
     #[DataProvider('authorizationValues')]
-    public function testCredentialsFromIsCaseInsensitiveOnTheScheme(string $value, ?string $expected): void
+    #[Test]
+    public function credentialsFromIsCaseInsensitiveOnTheScheme(string $value, ?string $expected): void
     {
         self::assertSame($expected, AuthenticationScheme::Bearer->credentialsFrom($value));
     }
@@ -83,7 +92,8 @@ final class EnumTest extends TestCase
         yield 'no separator' => ['Bearerabc', null];
     }
 
-    public function testSchemesWithoutAuthorizationHeaderNeverMatch(): void
+    #[Test]
+    public function schemesWithoutAuthorizationHeaderNeverMatch(): void
     {
         self::assertNull(AuthenticationScheme::ApiKey->credentialsFrom('ApiKey abc'));
         self::assertNull(AuthenticationScheme::ClientCert->credentialsFrom('ClientCert abc'));
@@ -91,7 +101,8 @@ final class EnumTest extends TestCase
 
     // ── Error codes ──────────────────────────────────────────────────────
 
-    public function testEveryFailureReasonHasAUniqueCodeInItsRange(): void
+    #[Test]
+    public function everyFailureReasonHasAUniqueCodeInItsRange(): void
     {
         $codes = array_map(static fn(FailureReason $r): int => $r->errorCode(), FailureReason::cases());
 
@@ -102,7 +113,8 @@ final class EnumTest extends TestCase
         }
     }
 
-    public function testOnlyInternalErrorMapsTo503(): void
+    #[Test]
+    public function onlyInternalErrorMapsTo503(): void
     {
         foreach (FailureReason::cases() as $reason) {
             self::assertSame($reason === FailureReason::InternalError ? 503 : 401, $reason->httpStatusCode(), $reason->name);

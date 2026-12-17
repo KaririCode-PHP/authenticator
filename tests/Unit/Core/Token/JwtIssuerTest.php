@@ -14,13 +14,15 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class JwtIssuerTest extends TestCase
 {
     private const int NOW = 1_800_000_000;
 
-    public function testTokenCarriesTheRegisteredClaimsAndItsType(): void
+    #[Test]
+    public function tokenCarriesTheRegisteredClaimsAndItsType(): void
     {
         $token = self::issuer()->issue(TokenType::PasswordReset, 'u-42', ['purpose' => 'x', 'sub' => 'forged', 'name' => 'Ana Ç'], 600);
         [$header, $payload] = self::decode($token->value);
@@ -51,11 +53,12 @@ final class JwtIssuerTest extends TestCase
     }
 
     #[DataProvider('lifetimes')]
-    public function testLifetimeIsBounded(int $seconds, bool $accepted): void
+    #[Test]
+    public function lifetimeIsBounded(int $seconds, bool $accepted): void
     {
         if (!$accepted) {
             $this->expectException(ConfigurationException::class);
-            $this->expectExceptionMessage(sprintf('JwtIssuer: the lifetime must be between 1 and 2592000 seconds, %d given', $seconds));
+            $this->expectExceptionMessage('JwtIssuer: the lifetime (s) must be between 1 and 2592000');
         }
 
         $token = self::issuer()->issue(TokenType::Jwt, 'u-42', [], $seconds);
@@ -63,7 +66,8 @@ final class JwtIssuerTest extends TestCase
         self::assertEquals(new \DateTimeImmutable('@' . (self::NOW + $seconds)), $token->expiresAt);
     }
 
-    public function testOpaqueTypeIsNotAJwt(): void
+    #[Test]
+    public function opaqueTypeIsNotAJwt(): void
     {
         foreach ([static fn(): mixed => self::issuer()->issue(TokenType::Opaque, 'u-42', [], 60), static fn(): mixed => self::issuer()->validator(TokenType::Opaque)] as $call) {
             try {
@@ -75,21 +79,25 @@ final class JwtIssuerTest extends TestCase
         }
     }
 
-    public function testIssuerAndAudienceAreRequired(): void
+    #[Test]
+    public function issuerAndAudienceAreRequired(): void
     {
-        $this->expectExceptionMessage('JwtIssuer: the issuer and the audience must not be empty (RFC 8725 §3.8, §3.9)');
+        $this->expectExceptionMessage('JwtIssuer: the audience (RFC 8725 §3.9) must not be empty');
 
         new JwtIssuer(new HmacJwtSigner(str_repeat('k', 32)), 'https://auth.example.com', '');
     }
 
-    public function testEmptyIssuerIsRefusedToo(): void
+    #[Test]
+    public function emptyIssuerIsRefusedToo(): void
     {
         $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('JwtIssuer: the issuer (RFC 8725 §3.8) must not be empty');
 
         new JwtIssuer(new HmacJwtSigner(str_repeat('k', 32)), '', 'https://api.example.com');
     }
 
-    public function testValidatorAcceptsItsOwnTypeOnly(): void
+    #[Test]
+    public function validatorAcceptsItsOwnTypeOnly(): void
     {
         $issuer = self::issuer();
         $reset = $issuer->issue(TokenType::PasswordReset, 'u-42', [], 600)->value;
@@ -100,7 +108,8 @@ final class JwtIssuerTest extends TestCase
         }
     }
 
-    public function testValidatorDemandsTheIssuerTheAudienceAndTheKey(): void
+    #[Test]
+    public function validatorDemandsTheIssuerTheAudienceAndTheKey(): void
     {
         $token = self::issuer()->issue(TokenType::Jwt, 'u-42', [], 600)->value;
         $signer = new HmacJwtSigner(str_repeat('k', 32), keyId: 'k1');
@@ -110,7 +119,8 @@ final class JwtIssuerTest extends TestCase
         self::assertSame(FailureReason::InvalidSignature, (new JwtIssuer(new HmacJwtSigner(str_repeat('x', 32), keyId: 'k1'), 'https://auth.example.com', 'https://api.example.com', new SteppingClock(self::NOW)))->validator(TokenType::Jwt)->validate(new BearerToken($token))->reason);
     }
 
-    public function testValidatorFollowsTheClockAndTheReplayGuard(): void
+    #[Test]
+    public function validatorFollowsTheClockAndTheReplayGuard(): void
     {
         $clock = new SteppingClock(self::NOW);
         $issuer = new JwtIssuer(new HmacJwtSigner(str_repeat('k', 32), keyId: 'k1'), 'https://auth.example.com', 'https://api.example.com', $clock);

@@ -65,14 +65,22 @@ final readonly class OpenSslJwtSigner implements JwtSigner
 
         $key = openssl_pkey_get_private($privateKeyPem, $passphrase);
         if ($key === false) {
-            throw ConfigurationException::unusableSigningKey($algorithm, 'the private key is not a readable PEM key');
+            throw ConfigurationException::unreadablePrivateKey($algorithm);
         }
 
         $details = self::arrayOf(openssl_pkey_get_details($key));
 
-        $problem = $keyId === '' ? 'the key id must not be empty' : self::problem($algorithm, $details);
-        if ($problem !== null) {
-            throw ConfigurationException::unusableSigningKey($algorithm, $problem);
+        if ($keyId === '') {
+            throw ConfigurationException::emptyKeyId($algorithm);
+        }
+
+        $curve = self::CURVES[$algorithm] ?? null;
+        if ($curve === null && !self::isStrongRsaKey($details)) {
+            throw ConfigurationException::rsaKeyTooWeak($algorithm);
+        }
+
+        if ($curve !== null && !self::isOnCurve($curve, $details)) {
+            throw ConfigurationException::wrongCurve(algorithm: $algorithm, curve: $curve[1]);
         }
 
         $this->key = $key;
@@ -96,7 +104,7 @@ final readonly class OpenSslJwtSigner implements JwtSigner
     {
         $signature = '';
         if (!openssl_sign($signingInput, $signature, $this->key, 'sha' . substr($this->algorithm, 2))) {
-            throw ConfigurationException::unusableSigningKey($this->algorithm, 'OpenSSL could not sign with the key');
+            throw ConfigurationException::keyCannotSign($this->algorithm);
         }
 
         $bytes = self::text($signature);
@@ -135,32 +143,18 @@ final readonly class OpenSslJwtSigner implements JwtSigner
     /**
      * @param array<mixed> $details
      */
-    private static function problem(string $algorithm, array $details): ?string
+    private static function isStrongRsaKey(array $details): bool
     {
-        $curve = self::CURVES[$algorithm] ?? null;
-
-        return $curve === null ? self::rsaProblem($details) : self::ecProblem($curve, $details);
-    }
-
-    /**
-     * @param array<mixed> $details
-     */
-    private static function rsaProblem(array $details): ?string
-    {
-        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_RSA && self::integerOf($details['bits'] ?? null) >= 2048
-            ? null
-            : 'an RSA key of at least 2048 bits is required (RFC 7518 §3.3)';
+        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_RSA && self::integerOf($details['bits'] ?? null) >= 2048;
     }
 
     /**
      * @param array{string, string, int} $curve
      * @param array<mixed>               $details
      */
-    private static function ecProblem(array $curve, array $details): ?string
+    private static function isOnCurve(array $curve, array $details): bool
     {
-        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_EC && (self::arrayOf($details['ec'] ?? null)['curve_name'] ?? null) === $curve[0]
-            ? null
-            : sprintf('an EC key on curve %s is required (RFC 7518 §3.4)', $curve[1]);
+        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_EC && (self::arrayOf($details['ec'] ?? null)['curve_name'] ?? null) === $curve[0];
     }
 
     /** The bytes of a key component. */

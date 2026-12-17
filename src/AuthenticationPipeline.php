@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Contract\CredentialExtractor;
 use KaririCode\Authenticator\Contract\IdentityProvider;
 use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+use KaririCode\Authenticator\Core\Token\ClaimReader;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\DiagnosticText;
 
@@ -92,12 +93,11 @@ final readonly class AuthenticationPipeline implements Authenticator
         }
 
         if ($identity === null) {
-            /** @var mixed $subject */
-            $subject = $validation->claims['sub'] ?? null;
+            $subject = ClaimReader::string($validation->claims, 'sub');
 
             return AuthenticationResult::failure(
                 reason: FailureReason::SubjectNotFound,
-                detail: 'No identity for subject ' . (is_string($subject) ? DiagnosticText::quote($subject) : '(missing)'),
+                detail: 'No identity for subject ' . ($subject !== '' ? DiagnosticText::quote($subject) : '(missing)'),
                 scheme: $scheme,
             );
         }

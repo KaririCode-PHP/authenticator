@@ -12,11 +12,13 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Integration\ContextPublishingAuthenticator;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryContextStorage;
 use KaririCode\Contract\Security\Identity as SecurityIdentity;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContextPublishingAuthenticatorTest extends TestCase
 {
-    public function testAuthenticatedIdentityIsReadableByContract(): void
+    #[Test]
+    public function authenticatedIdentityIsReadableByContract(): void
     {
         $identity = new Identity('user-7', AuthenticationScheme::Bearer, roles: ['admin']);
         $context = new InMemoryContextStorage();
@@ -27,7 +29,8 @@ final class ContextPublishingAuthenticatorTest extends TestCase
         self::assertSame($identity, $context->find(SecurityIdentity::class));
     }
 
-    public function testFailedAttemptsPublishTheAnonymousIdentityNeverNull(): void
+    #[Test]
+    public function failedAttemptsPublishTheAnonymousIdentityNeverNull(): void
     {
         $context = new InMemoryContextStorage();
         $context->store(SecurityIdentity::class, new Identity('stale', AuthenticationScheme::Bearer));

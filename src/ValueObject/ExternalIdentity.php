@@ -46,8 +46,12 @@ final readonly class ExternalIdentity
         public ?string $verifiedEmail = null,
         public array $claims = [],
     ) {
-        if ($provider === '' || $externalId === '') {
-            throw ConfigurationException::invalidValue('ExternalIdentity', 'the provider and the external identifier must not be empty');
+        if ($provider === '') {
+            throw ConfigurationException::emptyValue(subject: 'ExternalIdentity', setting: 'provider');
+        }
+
+        if ($externalId === '') {
+            throw ConfigurationException::emptyValue(subject: 'ExternalIdentity', setting: 'external identifier');
         }
     }
 }

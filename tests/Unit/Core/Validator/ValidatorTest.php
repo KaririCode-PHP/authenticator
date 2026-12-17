@@ -17,13 +17,15 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ValidatorTest extends TestCase
 {
     // ── BasicValidator ───────────────────────────────────────────────────
 
-    public function testBasicValidatesCorrectCredentials(): void
+    #[Test]
+    public function basicValidatesCorrectCredentials(): void
     {
         $hash = password_hash('secret123', PASSWORD_BCRYPT);
         $validator = BasicValidator::fromHashMap([
@@ -38,7 +40,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(['all'], $result->claims['scopes']);
     }
 
-    public function testBasicRejectsWrongPassword(): void
+    #[Test]
+    public function basicRejectsWrongPassword(): void
     {
         $hash = password_hash('correct', PASSWORD_BCRYPT);
         $validator = BasicValidator::fromHashMap([
@@ -51,7 +54,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::InvalidCredentials, $result->reason);
     }
 
-    public function testBasicRejectsUnknownUser(): void
+    #[Test]
+    public function basicRejectsUnknownUser(): void
     {
         $validator = BasicValidator::fromHashMap([
             'admin' => ['hash' => password_hash('x', PASSWORD_BCRYPT)],
@@ -63,7 +67,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::InvalidCredentials, $result->reason);
     }
 
-    public function testBasicRejectsEmptyUsername(): void
+    #[Test]
+    public function basicRejectsEmptyUsername(): void
     {
         $validator = BasicValidator::fromHashMap([]);
 
@@ -73,7 +78,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, $result->reason);
     }
 
-    public function testBasicRejectsEmptyPassword(): void
+    #[Test]
+    public function basicRejectsEmptyPassword(): void
     {
         $validator = BasicValidator::fromHashMap([]);
 
@@ -83,7 +89,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, $result->reason);
     }
 
-    public function testBasicSupportsOnlyBasicCredential(): void
+    #[Test]
+    public function basicSupportsOnlyBasicCredential(): void
     {
         $validator = BasicValidator::fromHashMap([]);
 
@@ -91,7 +98,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($validator->supports(new BearerToken('t')));
     }
 
-    public function testBasicCustomVerifier(): void
+    #[Test]
+    public function basicCustomVerifier(): void
     {
         $validator = new BasicValidator(static function (string $user, string $pass): ?array {
             if ($user === 'svc' && $pass === 'token') {
@@ -107,7 +115,8 @@ final class ValidatorTest extends TestCase
 
     // ── ApiKeyValidator ──────────────────────────────────────────────────
 
-    public function testApiKeyValidatesCorrectKey(): void
+    #[Test]
+    public function apiKeyValidatesCorrectKey(): void
     {
         $validator = ApiKeyValidator::fromPlaintext([
             'client-a' => 'sk_live_secret123',
@@ -119,7 +128,8 @@ final class ValidatorTest extends TestCase
         self::assertSame('client-a', $result->claims['sub']);
     }
 
-    public function testApiKeyRejectsWrongKey(): void
+    #[Test]
+    public function apiKeyRejectsWrongKey(): void
     {
         $validator = ApiKeyValidator::fromPlaintext([
             'client-a' => 'sk_live_secret123',
@@ -131,7 +141,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::InvalidApiKey, $result->reason);
     }
 
-    public function testApiKeyFromPlaintextWithRolesAndScopes(): void
+    #[Test]
+    public function apiKeyFromPlaintextWithRolesAndScopes(): void
     {
         $validator = ApiKeyValidator::fromPlaintext([
             'svc-billing' => [
@@ -149,7 +160,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(['invoice.read', 'invoice.write'], $result->claims['scopes']);
     }
 
-    public function testApiKeyFromHashedKeys(): void
+    #[Test]
+    public function apiKeyFromHashedKeys(): void
     {
         $hash = hash('sha256', 'my-secret-key');
         $validator = new ApiKeyValidator([
@@ -161,7 +173,8 @@ final class ValidatorTest extends TestCase
         self::assertTrue($result->valid);
     }
 
-    public function testApiKeySupportsOnlyApiKeyCredential(): void
+    #[Test]
+    public function apiKeySupportsOnlyApiKeyCredential(): void
     {
         $validator = ApiKeyValidator::fromPlaintext(['x' => 'y']);
 
@@ -169,7 +182,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($validator->supports(new BearerToken('t')));
     }
 
-    public function testApiKeyRotationBothKeysWork(): void
+    #[Test]
+    public function apiKeyRotationBothKeysWork(): void
     {
         $validator = ApiKeyValidator::fromPlaintext([
             'old-key' => 'old-secret',
@@ -182,7 +196,8 @@ final class ValidatorTest extends TestCase
 
     // ── ClientCertValidator ──────────────────────────────────────────────
 
-    public function testCertValidatesWithoutRestrictions(): void
+    #[Test]
+    public function certValidatesWithoutRestrictions(): void
     {
         $validator = new ClientCertValidator();
 
@@ -193,7 +208,8 @@ final class ValidatorTest extends TestCase
         self::assertSame('svc-a', $result->claims['cn']);
     }
 
-    public function testCertRejectsEmptyDn(): void
+    #[Test]
+    public function certRejectsEmptyDn(): void
     {
         $validator = new ClientCertValidator();
 
@@ -203,7 +219,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::CertificateRejected, $result->reason);
     }
 
-    public function testCertDnAllowlist(): void
+    #[Test]
+    public function certDnAllowlist(): void
     {
         $validator = new ClientCertValidator(
             allowedDns: ['CN=svc-a,O=Corp', 'CN=svc-b,O=Corp'],
@@ -213,7 +230,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($validator->validate(new ClientCertCredential('CN=evil,O=Hacker'))->valid);
     }
 
-    public function testCertFingerprintPinning(): void
+    #[Test]
+    public function certFingerprintPinning(): void
     {
         $validator = new ClientCertValidator(
             allowedFingerprints: ['aa:bb:cc:dd'],
@@ -226,7 +244,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($validator->validate($bad)->valid);
     }
 
-    public function testCertCnRoleMapping(): void
+    #[Test]
+    public function certCnRoleMapping(): void
     {
         $validator = new ClientCertValidator(
             cnRoleMapping: [
@@ -241,7 +260,8 @@ final class ValidatorTest extends TestCase
         self::assertSame(['proxy'], $result->claims['scopes']);
     }
 
-    public function testCertSupportsOnlyCertCredential(): void
+    #[Test]
+    public function certSupportsOnlyCertCredential(): void
     {
         $validator = new ClientCertValidator();
 
@@ -251,7 +271,8 @@ final class ValidatorTest extends TestCase
 
     // ── ChainValidator ───────────────────────────────────────────────────
 
-    public function testChainDelegatesToFirstSupportingValidator(): void
+    #[Test]
+    public function chainDelegatesToFirstSupportingValidator(): void
     {
         $apiValidator = ApiKeyValidator::fromPlaintext(['k' => 'secret']);
         $certValidator = new ClientCertValidator();
@@ -274,7 +295,8 @@ final class ValidatorTest extends TestCase
         self::assertTrue($chain->validate(new BasicCredential('admin', 'pass'))->valid);
     }
 
-    public function testChainReturnsFalseWhenNoValidatorSupports(): void
+    #[Test]
+    public function chainReturnsFalseWhenNoValidatorSupports(): void
     {
         $apiValidator = ApiKeyValidator::fromPlaintext(['k' => 'secret']);
         $chain = new ChainValidator($apiValidator);
@@ -282,7 +304,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($chain->supports(new BearerToken('jwt.token.here')));
     }
 
-    public function testChainValidateUnsupportedReturnsMalformed(): void
+    #[Test]
+    public function chainValidateUnsupportedReturnsMalformed(): void
     {
         $chain = new ChainValidator(ApiKeyValidator::fromPlaintext(['k' => 's']));
 
@@ -290,18 +313,21 @@ final class ValidatorTest extends TestCase
 
         self::assertFalse($result->valid);
         self::assertSame(FailureReason::MalformedCredential, $result->reason);
+        self::assertSame('No validator supports ' . BearerToken::class, $result->detail);
     }
 
     // ── InMemoryReplayGuard ──────────────────────────────────────────────
 
-    public function testReplayGuardConsumesFirstTime(): void
+    #[Test]
+    public function replayGuardConsumesFirstTime(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
 
         self::assertTrue($guard->consume('jti-1', 3600));
     }
 
-    public function testReplayGuardRejectsSecondConsume(): void
+    #[Test]
+    public function replayGuardRejectsSecondConsume(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
 
@@ -309,7 +335,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($guard->consume('jti-1', 3600));
     }
 
-    public function testReplayGuardDifferentJtisAreIndependent(): void
+    #[Test]
+    public function replayGuardDifferentJtisAreIndependent(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
 
@@ -317,7 +344,8 @@ final class ValidatorTest extends TestCase
         self::assertTrue($guard->consume('jti-2', 3600));
     }
 
-    public function testReplayGuardSizeTracksActive(): void
+    #[Test]
+    public function replayGuardSizeTracksActive(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
 
@@ -329,7 +357,8 @@ final class ValidatorTest extends TestCase
 
     // ── 4.1.0 hardening ──────────────────────────────────────────────────
 
-    public function testCertPinningFailsClosedWithoutFingerprint(): void
+    #[Test]
+    public function certPinningFailsClosedWithoutFingerprint(): void
     {
         $validator = new ClientCertValidator(allowedFingerprints: ['aa:bb:cc:dd']);
 
@@ -338,14 +367,16 @@ final class ValidatorTest extends TestCase
         self::assertSame(FailureReason::CertificateRejected, $result->reason);
     }
 
-    public function testCertFingerprintIgnoresCaseAndSeparators(): void
+    #[Test]
+    public function certFingerprintIgnoresCaseAndSeparators(): void
     {
         $validator = new ClientCertValidator(allowedFingerprints: ['AA:BB:CC:DD']);
 
         self::assertTrue($validator->validate(new ClientCertCredential('CN=svc', fingerprint: 'aa bb cc dd'))->valid);
     }
 
-    public function testApiKeyConstructorRejectsMalformedHash(): void
+    #[Test]
+    public function apiKeyConstructorRejectsMalformedHash(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_API_KEY_ENTRY);
@@ -353,14 +384,16 @@ final class ValidatorTest extends TestCase
         new ApiKeyValidator(['k' => ['hash' => 'not-a-sha256']]);
     }
 
-    public function testApiKeyFromPlaintextRejectsEmptyKey(): void
+    #[Test]
+    public function apiKeyFromPlaintextRejectsEmptyKey(): void
     {
         $this->expectExceptionCode(ConfigurationException::INVALID_API_KEY_ENTRY);
 
         ApiKeyValidator::fromPlaintext(['k' => '']);
     }
 
-    public function testApiKeyAcceptsUppercaseDigestAndStringifiesNumericIds(): void
+    #[Test]
+    public function apiKeyAcceptsUppercaseDigestAndStringifiesNumericIds(): void
     {
         $validator = new ApiKeyValidator([123 => ['hash' => strtoupper(hash('sha256', 'secret'))]]);
 
@@ -370,21 +403,24 @@ final class ValidatorTest extends TestCase
         self::assertSame('123', $result->claims['sub']);
     }
 
-    public function testBasicFromHashMapRejectsEntryWithoutHash(): void
+    #[Test]
+    public function basicFromHashMapRejectsEntryWithoutHash(): void
     {
         $this->expectExceptionCode(ConfigurationException::INVALID_USER_ENTRY);
 
         BasicValidator::fromHashMap(['alice' => ['hash' => 'plaintext-password']]);
     }
 
-    public function testBasicVerifierMustReturnClaimsArray(): void
+    #[Test]
+    public function basicVerifierMustReturnClaimsArray(): void
     {
         $validator = new BasicValidator(static fn(string $u, string $p): bool => true);
 
         self::assertSame(FailureReason::InvalidCredentials, $validator->validate(new BasicCredential('a', 'b'))->reason);
     }
 
-    public function testReplayGuardNeverStoresAZeroTtl(): void
+    #[Test]
+    public function replayGuardNeverStoresAZeroTtl(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
 
@@ -392,7 +428,8 @@ final class ValidatorTest extends TestCase
         self::assertFalse($guard->consume('edge', 0));
     }
 
-    public function testReplayGuardEvictsExpiredEntriesEveryHundredCalls(): void
+    #[Test]
+    public function replayGuardEvictsExpiredEntriesEveryHundredCalls(): void
     {
         $clock = new SteppingClock(1000);
         $guard = new InMemoryReplayGuard($clock);
@@ -407,7 +444,8 @@ final class ValidatorTest extends TestCase
         self::assertTrue($guard->consume('old', 60), 'an expired jti may be consumed again');
     }
 
-    public function testReplayGuardRemembersUntilTheTtlEnds(): void
+    #[Test]
+    public function replayGuardRemembersUntilTheTtlEnds(): void
     {
         $clock = new SteppingClock(1000);
         $guard = new InMemoryReplayGuard($clock);
@@ -419,7 +457,8 @@ final class ValidatorTest extends TestCase
         self::assertTrue($guard->consume('jti', 10));
     }
 
-    public function testApiKeyDigestMustBeExactly64HexCharacters(): void
+    #[Test]
+    public function apiKeyDigestMustBeExactly64HexCharacters(): void
     {
         $digest = hash('sha256', 'secret');
 
@@ -433,7 +472,8 @@ final class ValidatorTest extends TestCase
         }
     }
 
-    public function testPinningRejectionExplainsTheMissingFingerprint(): void
+    #[Test]
+    public function pinningRejectionExplainsTheMissingFingerprint(): void
     {
         $result = (new ClientCertValidator(allowedFingerprints: ['aa:bb']))->validate(new ClientCertCredential('CN=svc'));
 

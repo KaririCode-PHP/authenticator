@@ -97,10 +97,11 @@ final readonly class HttpCredentialExtractor implements CredentialExtractor
             return null;
         }
 
-        /** @var mixed $query */
-        $query = $request->getQueryParams()[$this->apiKeyQueryParam] ?? null;
+        $query = $request->getQueryParams();
 
-        return is_string($query) && $query !== '' ? new ApiKeyCredential($query, 'query') : null;
+        return isset($query[$this->apiKeyQueryParam]) && is_string($query[$this->apiKeyQueryParam]) && $query[$this->apiKeyQueryParam] !== ''
+            ? new ApiKeyCredential($query[$this->apiKeyQueryParam], 'query')
+            : null;
     }
 
     private static function clientCertificate(mixed $certificate): ?ClientCertCredential
@@ -121,9 +122,8 @@ final readonly class HttpCredentialExtractor implements CredentialExtractor
     /** Public string property of a duck-typed object; '' when absent or not a string. */
     private static function stringProperty(mixed $object, string $name): string
     {
-        /** @var mixed $value */
-        $value = is_object($object) ? (get_object_vars($object)[$name] ?? null) : null;
+        $properties = is_object($object) ? get_object_vars($object) : [];
 
-        return is_string($value) ? $value : '';
+        return isset($properties[$name]) && is_string($properties[$name]) ? $properties[$name] : '';
     }
 }

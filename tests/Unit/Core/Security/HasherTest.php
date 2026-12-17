@@ -10,13 +10,15 @@ use KaririCode\Authenticator\Enum\HashAlgorithm;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class HasherTest extends TestCase
 {
     // ── Argon2idHasher ───────────────────────────────────────────────────
 
-    public function testArgon2idHashesAndVerifies(): void
+    #[Test]
+    public function argon2idHashesAndVerifies(): void
     {
         $hasher = new Argon2idHasher(memoryCost: 15360, timeCost: 2, threads: 1);
         $hash = $hasher->hash('correct horse battery staple');
@@ -29,7 +31,8 @@ final class HasherTest extends TestCase
         self::assertTrue((new Argon2idHasher(memoryCost: 16384, timeCost: 2, threads: 1))->needsRehash($hash));
     }
 
-    public function testArgon2idDefaultsAreOwaspsFirstOption(): void
+    #[Test]
+    public function argon2idDefaultsAreOwaspsFirstOption(): void
     {
         $hash = new HashedPassword(password_hash('secret', PASSWORD_ARGON2ID, ['memory_cost' => 19456, 'time_cost' => 2, 'threads' => 1]));
 
@@ -41,16 +44,17 @@ final class HasherTest extends TestCase
      */
     public static function argon2idOutOfBounds(): iterable
     {
-        yield 'memory too low' => [15359, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288, 15359 given'];
-        yield 'memory too high' => [524289, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288, 524289 given'];
-        yield 'time too low' => [15360, 1, 1, 'the time cost must be between 2 and 20, 1 given'];
-        yield 'time too high' => [15360, 21, 1, 'the time cost must be between 2 and 20, 21 given'];
-        yield 'threads too low' => [15360, 2, 0, 'the threads must be between 1 and 64, 0 given'];
-        yield 'threads too high' => [15360, 2, 65, 'the threads must be between 1 and 64, 65 given'];
+        yield 'memory too low' => [15359, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288'];
+        yield 'memory too high' => [524289, 2, 1, 'the memory cost (KiB) must be between 15360 and 524288'];
+        yield 'time too low' => [15360, 1, 1, 'the time cost must be between 2 and 20'];
+        yield 'time too high' => [15360, 21, 1, 'the time cost must be between 2 and 20'];
+        yield 'threads too low' => [15360, 2, 0, 'the threads must be between 1 and 64'];
+        yield 'threads too high' => [15360, 2, 65, 'the threads must be between 1 and 64'];
     }
 
     #[DataProvider('argon2idOutOfBounds')]
-    public function testArgon2idRefusesParametersOutOfBounds(int $memory, int $time, int $threads, string $problem): void
+    #[Test]
+    public function argon2idRefusesParametersOutOfBounds(int $memory, int $time, int $threads, string $problem): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
@@ -59,7 +63,8 @@ final class HasherTest extends TestCase
         new Argon2idHasher($memory, $time, $threads);
     }
 
-    public function testArgon2idAcceptsTheBoundsThemselves(): void
+    #[Test]
+    public function argon2idAcceptsTheBoundsThemselves(): void
     {
         $hash = new HashedPassword(password_hash('secret', PASSWORD_ARGON2ID, ['memory_cost' => 524288, 'time_cost' => 20, 'threads' => 64]));
 
@@ -69,7 +74,8 @@ final class HasherTest extends TestCase
 
     // ── BcryptHasher ─────────────────────────────────────────────────────
 
-    public function testBcryptHashesAndVerifiesWithoutPrehash(): void
+    #[Test]
+    public function bcryptHashesAndVerifiesWithoutPrehash(): void
     {
         $hasher = new BcryptHasher(cost: 10);
         $hash = $hasher->hash('correct horse battery staple');
@@ -83,7 +89,8 @@ final class HasherTest extends TestCase
         self::assertTrue((new BcryptHasher(cost: 11))->needsRehash($hash));
     }
 
-    public function testBcryptDefaultCostIsTwelve(): void
+    #[Test]
+    public function bcryptDefaultCostIsTwelve(): void
     {
         $hash = new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 12]));
 
@@ -102,11 +109,12 @@ final class HasherTest extends TestCase
     }
 
     #[DataProvider('bcryptCosts')]
-    public function testBcryptCostIsBounded(int $cost, bool $accepted): void
+    #[Test]
+    public function bcryptCostIsBounded(int $cost, bool $accepted): void
     {
         if (!$accepted) {
             $this->expectException(ConfigurationException::class);
-            $this->expectExceptionMessage(sprintf('BcryptHasher: the cost must be between 10 and 16, %d given', $cost));
+            $this->expectExceptionMessage('BcryptHasher: the cost must be between 10 and 16');
         }
 
         $hasher = new BcryptHasher($cost);
@@ -116,7 +124,8 @@ final class HasherTest extends TestCase
 
     // ── Moving between hashers ───────────────────────────────────────────
 
-    public function testEachHasherVerifiesTheOthersHashesAndAsksForARehash(): void
+    #[Test]
+    public function eachHasherVerifiesTheOthersHashesAndAsksForARehash(): void
     {
         $argon2id = new Argon2idHasher(memoryCost: 15360, timeCost: 2, threads: 1);
         $bcrypt = new BcryptHasher(cost: 10);

@@ -60,7 +60,7 @@ final readonly class UserAccount
         public array $claims = [],
     ) {
         if ($subject === '') {
-            throw ConfigurationException::invalidValue('UserAccount', 'the subject must not be empty');
+            throw ConfigurationException::emptyValue(subject: 'UserAccount', setting: 'subject');
         }
 
         $this->roles = array_values(array_unique($roles));

@@ -7,11 +7,13 @@ namespace KaririCode\Authenticator\Tests\Unit\Exception;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Exception\AuthenticatorException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AuthenticationExceptionTest extends TestCase
 {
-    public function testFactoryMissingCredential(): void
+    #[Test]
+    public function factoryMissingCredential(): void
     {
         $ex = AuthenticationException::missingCredential();
 
@@ -21,16 +23,18 @@ final class AuthenticationExceptionTest extends TestCase
         self::assertSame('Authentication required', $ex->clientMessage());
     }
 
-    public function testFactoryExpired(): void
+    #[Test]
+    public function factoryExpired(): void
     {
         $ex = AuthenticationException::expired('Token exp=1700000000');
 
         self::assertSame(FailureReason::Expired, $ex->reason);
-        self::assertStringContainsString('1700000000', $ex->getMessage());
+        self::assertSame(['Token has expired', 'Token exp=1700000000'], [$ex->getMessage(), $ex->diagnostic]);
         self::assertSame('Token has expired', $ex->clientMessage());
     }
 
-    public function testFactoryInvalidSignature(): void
+    #[Test]
+    public function factoryInvalidSignature(): void
     {
         $ex = AuthenticationException::invalidSignature();
 
@@ -38,38 +42,54 @@ final class AuthenticationExceptionTest extends TestCase
         self::assertSame('Authentication failed', $ex->clientMessage());
     }
 
-    public function testFactoryReplayDetected(): void
+    #[Test]
+    public function factoryReplayDetected(): void
     {
         $ex = AuthenticationException::replayDetected('jti-abc');
 
         self::assertSame(FailureReason::ReplayDetected, $ex->reason);
-        self::assertStringContainsString('jti-abc', $ex->getMessage());
+        self::assertSame('jti-abc', $ex->tokenId);
+        self::assertStringNotContainsString('jti-abc', $ex->getMessage());
     }
 
-    public function testFactoryUnsupportedAlgorithm(): void
+    #[Test]
+    public function factoryUnsupportedAlgorithm(): void
     {
         $ex = AuthenticationException::unsupportedAlgorithm('none');
 
         self::assertSame(FailureReason::UnsupportedAlgorithm, $ex->reason);
-        self::assertStringContainsString('none', $ex->getMessage());
+        self::assertSame('none', $ex->algorithm);
+        self::assertSame(FailureReason::UnsupportedAlgorithm->clientMessage(), $ex->getMessage());
     }
 
-    public function testFactoryInvalidApiKey(): void
+    #[Test]
+    public function factoryInvalidApiKey(): void
     {
         $ex = AuthenticationException::invalidApiKey();
 
         self::assertSame(FailureReason::InvalidApiKey, $ex->reason);
     }
 
-    public function testFromReasonGeneric(): void
+    #[Test]
+    public function forFailureKeepsTheDetailOutOfTheMessage(): void
+    {
+        $cause = new \RuntimeException('DB down');
+        $ex = AuthenticationException::forFailure(FailureReason::SubjectNotFound, 'user-99', $cause);
+
+        self::assertSame(FailureReason::SubjectNotFound, $ex->reason);
+        self::assertSame([FailureReason::SubjectNotFound->clientMessage(), 'user-99', $cause], [$ex->getMessage(), $ex->diagnostic, $ex->getPrevious()]);
+    }
+
+    #[Test]
+    public function theDeprecatedFactoryStillBuildsTheFailure(): void
     {
         $ex = AuthenticationException::fromReason(FailureReason::SubjectNotFound, 'user-99');
 
-        self::assertSame(FailureReason::SubjectNotFound, $ex->reason);
-        self::assertStringContainsString('user-99', $ex->getMessage());
+        self::assertSame([FailureReason::SubjectNotFound, 'user-99', null], [$ex->reason, $ex->diagnostic, $ex->getPrevious()]);
     }
 
-    public function testPreviousExceptionChaining(): void
+    #[Test]
+    public function previousExceptionChaining(): void
     {
         $cause = new \RuntimeException('DB down');
         $ex = new AuthenticationException(FailureReason::InternalError, 'Lookup failed', $cause);
@@ -79,26 +99,29 @@ final class AuthenticationExceptionTest extends TestCase
         self::assertSame(503, $ex->httpStatusCode());
     }
 
-    public function testClientMessageNeverRevealsInternalDetail(): void
+    #[Test]
+    public function clientMessageNeverRevealsInternalDetail(): void
     {
         $ex = new AuthenticationException(FailureReason::InvalidSignature, 'Key mismatch on kid=abc');
 
-        // Internal detail is in getMessage()
-        self::assertStringContainsString('kid=abc', $ex->getMessage());
-        // Client message is generic
+        // The internal detail is data for logs, never the message
+        self::assertSame('Key mismatch on kid=abc', $ex->diagnostic);
+        self::assertSame('Authentication failed', $ex->getMessage());
         self::assertSame('Authentication failed', $ex->clientMessage());
     }
 
-    public function testBelongsToThePackageHierarchy(): void
+    #[Test]
+    public function belongsToThePackageHierarchy(): void
     {
         self::assertInstanceOf(AuthenticatorException::class, AuthenticationException::invalidApiKey());
         self::assertInstanceOf(\RuntimeException::class, AuthenticationException::invalidApiKey());
     }
 
-    public function testCodeComesFromTheReasonNotFromHttp(): void
+    #[Test]
+    public function codeComesFromTheReasonNotFromHttp(): void
     {
         foreach (FailureReason::cases() as $reason) {
-            self::assertSame($reason->errorCode(), AuthenticationException::fromReason($reason)->getCode());
+            self::assertSame($reason->errorCode(), AuthenticationException::forFailure($reason)->getCode());
         }
     }
 }

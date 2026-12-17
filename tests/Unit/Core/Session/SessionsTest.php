@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\SessionPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SessionsTest extends TestCase
@@ -32,7 +33,8 @@ final class SessionsTest extends TestCase
         $this->sessions = new Sessions($this->storage, new SessionPolicy(idleSeconds: 600, absoluteSeconds: 1000), $this->clock);
     }
 
-    public function testStartStoresTheIdentityByHashWithItsStartTime(): void
+    #[Test]
+    public function startStoresTheIdentityByHashWithItsStartTime(): void
     {
         $token = $this->sessions->start(self::identity([Sessions::STARTED_CLAIM => 5]));
 
@@ -46,7 +48,8 @@ final class SessionsTest extends TestCase
         self::assertNotSame($token->value, $this->sessions->start(self::identity())->value);
     }
 
-    public function testResumeRenewsTheIdleTimeoutUpToTheAbsoluteOne(): void
+    #[Test]
+    public function resumeRenewsTheIdleTimeoutUpToTheAbsoluteOne(): void
     {
         $token = $this->sessions->start(self::identity())->value;
         $hash = hash('sha256', $token);
@@ -60,7 +63,8 @@ final class SessionsTest extends TestCase
         self::assertEquals(self::at(1000), $this->storage->tokens[$hash][1]);
     }
 
-    public function testSessionEndsAtTheAbsoluteTimeout(): void
+    #[Test]
+    public function sessionEndsAtTheAbsoluteTimeout(): void
     {
         $token = $this->sessions->start(self::identity())->value;
 
@@ -72,7 +76,8 @@ final class SessionsTest extends TestCase
         self::assertSame([], $this->storage->tokens);
     }
 
-    public function testResumeAcceptsSessionTokensOnly(): void
+    #[Test]
+    public function resumeAcceptsSessionTokensOnly(): void
     {
         $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));
 
@@ -81,7 +86,8 @@ final class SessionsTest extends TestCase
         self::assertEquals(self::at(600), $this->storage->tokens[hash('sha256', 'krm_other')][1]);
     }
 
-    public function testRegenerateMovesTheSessionToANewToken(): void
+    #[Test]
+    public function regenerateMovesTheSessionToANewToken(): void
     {
         $old = $this->sessions->start(self::identity())->value;
         $this->clock->advance(500);
@@ -97,7 +103,8 @@ final class SessionsTest extends TestCase
         self::assertNull($this->sessions->regenerate($old));
     }
 
-    public function testRegenerateAcceptsSessionTokensOnly(): void
+    #[Test]
+    public function regenerateAcceptsSessionTokensOnly(): void
     {
         $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));
 
@@ -105,7 +112,8 @@ final class SessionsTest extends TestCase
         self::assertArrayHasKey(hash('sha256', 'krm_other'), $this->storage->tokens);
     }
 
-    public function testEndAndEndAll(): void
+    #[Test]
+    public function endAndEndAll(): void
     {
         $first = $this->sessions->start(self::identity())->value;
         $second = $this->sessions->start(self::identity())->value;
@@ -120,7 +128,8 @@ final class SessionsTest extends TestCase
         self::assertSame('u-2', $this->sessions->resume($other)?->subject);
     }
 
-    public function testDefaultsUseThePolicyDefaultsAndTheSystemClock(): void
+    #[Test]
+    public function defaultsUseThePolicyDefaultsAndTheSystemClock(): void
     {
         $storage = new InMemoryOpaqueTokenStorage();
         $before = time();
@@ -134,7 +143,8 @@ final class SessionsTest extends TestCase
     }
 
     #[DataProvider('validPolicies')]
-    public function testPolicyAcceptsItsBounds(int $idle, int $absolute): void
+    #[Test]
+    public function policyAcceptsItsBounds(int $idle, int $absolute): void
     {
         $policy = new SessionPolicy($idle, $absolute);
 
@@ -151,11 +161,12 @@ final class SessionsTest extends TestCase
     }
 
     #[DataProvider('invalidPolicies')]
-    public function testPolicyRefusesTimeoutsOutOfBounds(int $idle, int $absolute): void
+    #[Test]
+    public function policyRefusesTimeoutsOutOfBounds(int $idle, int $absolute): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
-        $this->expectExceptionMessage(sprintf('SessionPolicy: timeouts need 60 <= idle <= absolute <= 2592000 seconds, %d and %d given', $idle, $absolute));
+        $this->expectExceptionMessage('SessionPolicy: the timeouts need 60 <= idle <= absolute <= 2592000 seconds');
 
         new SessionPolicy($idle, $absolute);
     }

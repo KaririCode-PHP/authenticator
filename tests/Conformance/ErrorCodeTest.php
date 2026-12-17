@@ -15,6 +15,7 @@ use KaririCode\Contract\Exception\Protocol;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,7 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ErrorCodeTest extends TestCase
 {
-    public function testConfigurationCodesAreUniqueAndInRange(): void
+    #[Test]
+    public function configurationCodesAreUniqueAndInRange(): void
     {
         $codes = (new \ReflectionClass(ConfigurationException::class))->getConstants();
 
@@ -36,7 +38,8 @@ final class ErrorCodeTest extends TestCase
         }
     }
 
-    public function testFactoriesUseTheirDeclaredCodes(): void
+    #[Test]
+    public function factoriesUseTheirDeclaredCodes(): void
     {
         $cases = [
             ConfigurationException::NO_SIGNING_KEYS => ConfigurationException::noSigningKeys(),
@@ -60,7 +63,8 @@ final class ErrorCodeTest extends TestCase
         self::assertCount(count((new \ReflectionClass(ConfigurationException::class))->getConstants()), $cases);
     }
 
-    public function testAuthenticationCodesDoNotOverlapConfigurationCodes(): void
+    #[Test]
+    public function authenticationCodesDoNotOverlapConfigurationCodes(): void
     {
         $failureCodes = array_map(static fn(FailureReason $reason): int => $reason->errorCode(), FailureReason::cases());
         $configurationCodes = array_values((new \ReflectionClass(ConfigurationException::class))->getConstants());
@@ -70,7 +74,8 @@ final class ErrorCodeTest extends TestCase
         self::assertGreaterThanOrEqual(8410, min($failureCodes));
     }
 
-    public function testExceptionsJoinTheEcosystemFamilies(): void
+    #[Test]
+    public function exceptionsJoinTheEcosystemFamilies(): void
     {
         $configuration = ConfigurationException::noSigningKeys();
         $authentication = \KaririCode\Authenticator\Exception\AuthenticationException::invalidSignature();

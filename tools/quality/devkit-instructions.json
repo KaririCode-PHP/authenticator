@@ -1,0 +1,22 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "authenticator-jwt/jit": {
+            "instructions": 7936968,
+            "ratio": null
+        },
+        "authenticator-jwt/opcache": {
+            "instructions": 8846900,
+            "ratio": null
+        },
+        "authenticator-pipeline/jit": {
+            "instructions": 9030429,
+            "ratio": null
+        },
+        "authenticator-pipeline/opcache": {
+            "instructions": 10386398,
+            "ratio": null
+        }
+    }
+}

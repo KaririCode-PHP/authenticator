@@ -7,11 +7,13 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Identity;
 use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Contract\Security\Identity as IdentityContract;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ClaimsIdentityProviderTest extends TestCase
 {
-    public function testResolvesIdentityFromStandardClaims(): void
+    #[Test]
+    public function resolvesIdentityFromStandardClaims(): void
     {
         $provider = new ClaimsIdentityProvider();
         $identity = $provider->resolve([
@@ -30,21 +32,24 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame('auth.example.com', $identity->claims['iss']);
     }
 
-    public function testReturnsNullWhenSubjectMissing(): void
+    #[Test]
+    public function returnsNullWhenSubjectMissing(): void
     {
         $provider = new ClaimsIdentityProvider();
 
         self::assertNull($provider->resolve(['iss' => 'test'], AuthenticationScheme::Bearer));
     }
 
-    public function testReturnsNullWhenSubjectIsEmpty(): void
+    #[Test]
+    public function returnsNullWhenSubjectIsEmpty(): void
     {
         $provider = new ClaimsIdentityProvider();
 
         self::assertNull($provider->resolve(['sub' => ''], AuthenticationScheme::Bearer));
     }
 
-    public function testCustomClaimKeys(): void
+    #[Test]
+    public function customClaimKeys(): void
     {
         $provider = new ClaimsIdentityProvider(
             subjectClaim: 'user_id',
@@ -65,7 +70,8 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame(['invoice.read'], $identity->scopes);
     }
 
-    public function testOAuth2SpaceSeparatedScopeFallback(): void
+    #[Test]
+    public function OAuth2SpaceSeparatedScopeFallback(): void
     {
         $provider = new ClaimsIdentityProvider();
         $identity = $provider->resolve([
@@ -77,7 +83,8 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame(['openid', 'profile', 'email'], $identity->scopes);
     }
 
-    public function testNonArrayRolesIgnored(): void
+    #[Test]
+    public function nonArrayRolesIgnored(): void
     {
         $provider = new ClaimsIdentityProvider();
         $identity = $provider->resolve([
@@ -89,14 +96,16 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame([], $identity->roles);
     }
 
-    public function testNonStringSubjectIgnored(): void
+    #[Test]
+    public function nonStringSubjectIgnored(): void
     {
         $provider = new ClaimsIdentityProvider();
 
         self::assertNull($provider->resolve(['sub' => 42], AuthenticationScheme::Bearer));
     }
 
-    public function testMixedTypeRolesFiltered(): void
+    #[Test]
+    public function mixedTypeRolesFiltered(): void
     {
         $provider = new ClaimsIdentityProvider();
         $identity = $provider->resolve([
@@ -108,7 +117,8 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame(['admin', 'editor'], $identity->roles);
     }
 
-    public function testSchemeComesFromThePipelineNotFromConfiguration(): void
+    #[Test]
+    public function schemeComesFromThePipelineNotFromConfiguration(): void
     {
         $provider = new ClaimsIdentityProvider();
 
@@ -116,7 +126,8 @@ final class ClaimsIdentityProviderTest extends TestCase
         self::assertSame(AuthenticationScheme::Bearer, $provider->resolve(['sub' => 'u'], AuthenticationScheme::Bearer)?->scheme);
     }
 
-    public function testEmptyScopeEntriesAreDropped(): void
+    #[Test]
+    public function emptyScopeEntriesAreDropped(): void
     {
         $identity = (new ClaimsIdentityProvider())->resolve(['sub' => 'u', 'scope' => 'read  write '], AuthenticationScheme::Bearer);
 

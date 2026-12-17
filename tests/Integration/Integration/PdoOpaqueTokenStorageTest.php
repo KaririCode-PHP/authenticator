@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[RequiresPhpExtension('pdo_sqlite')]
@@ -33,7 +34,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         $this->storage = new PdoOpaqueTokenStorage($this->pdo, 'auth_sessions', $this->clock);
     }
 
-    public function testIdentityRoundTripsThroughTheTable(): void
+    #[Test]
+    public function identityRoundTripsThroughTheTable(): void
     {
         $identity = new Identity('u-1', AuthenticationScheme::Password, ['admin'], ['read'], ['tid' => 't-1', 'session_start' => self::NOW]);
         $this->storage->store(str_repeat('a', 64), $identity, self::at(60));
@@ -45,7 +47,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         );
     }
 
-    public function testTokenLivesUntilItsExpiry(): void
+    #[Test]
+    public function tokenLivesUntilItsExpiry(): void
     {
         $this->storage->store('h1', self::identity('u-1'), self::at(60));
 
@@ -57,7 +60,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->consume('h1'));
     }
 
-    public function testConsumeHandsTheIdentityOutOnce(): void
+    #[Test]
+    public function consumeHandsTheIdentityOutOnce(): void
     {
         $this->storage->store('h1', self::identity('u-1'), self::at(60));
         $other = new PdoOpaqueTokenStorage($this->pdo, 'auth_sessions', $this->clock);
@@ -67,7 +71,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->find('h1'));
     }
 
-    public function testExtendMovesALiveExpiryAndNeverRevives(): void
+    #[Test]
+    public function extendMovesALiveExpiryAndNeverRevives(): void
     {
         $this->storage->store('live', self::identity('u-1'), self::at(60));
         $this->storage->store('expired', self::identity('u-1'), self::at(10));
@@ -81,7 +86,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertNull($this->storage->find('expired'));
     }
 
-    public function testDeleteAllRemovesOneSubjectOnly(): void
+    #[Test]
+    public function deleteAllRemovesOneSubjectOnly(): void
     {
         $this->storage->store('a1', self::identity('u-1'), self::at(60));
         $this->storage->store('a2', self::identity('u-1'), self::at(60));
@@ -96,7 +102,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertSame('u-2', $this->storage->find('b1')?->subject);
     }
 
-    public function testPurgeRemovesExpiredRowsOnly(): void
+    #[Test]
+    public function purgeRemovesExpiredRowsOnly(): void
     {
         $this->storage->store('old', self::identity('u-1'), self::at(10));
         $this->storage->store('due', self::identity('u-1'), self::at(20));
@@ -107,14 +114,16 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertSame(['live'], $this->pdo->query('SELECT token_hash FROM auth_sessions')?->fetchAll(\PDO::FETCH_COLUMN));
     }
 
-    public function testUnreadableRowReadsAsAbsent(): void
+    #[Test]
+    public function unreadableRowReadsAsAbsent(): void
     {
         $this->pdo->exec("INSERT INTO auth_sessions VALUES ('h1', 'u-1', '{\"sub\":1}', " . (self::NOW + 60) . ')');
 
         self::assertNull($this->storage->find('h1'));
     }
 
-    public function testDefaultTableAndSystemClock(): void
+    #[Test]
+    public function defaultTableAndSystemClock(): void
     {
         foreach (PdoOpaqueTokenStorage::createTableStatements() as $statement) {
             $this->pdo->exec($statement);

@@ -45,11 +45,11 @@ final readonly class HmacJwtSigner implements JwtSigner
     ) {
         $minimum = self::MIN_KEY_BYTES[$algorithm] ?? throw ConfigurationException::unsupportedAlgorithm($algorithm, array_keys(self::MIN_KEY_BYTES));
         if (strlen($secret) < $minimum) {
-            throw ConfigurationException::unusableSigningKey($algorithm, sprintf('the secret needs at least %d bytes (RFC 7518 §3.2)', $minimum));
+            throw ConfigurationException::secretTooShort(algorithm: $algorithm, minimumBytes: $minimum);
         }
 
         if ($keyId === '') {
-            throw ConfigurationException::unusableSigningKey($algorithm, 'the key id must not be empty');
+            throw ConfigurationException::emptyKeyId($algorithm);
         }
     }
 

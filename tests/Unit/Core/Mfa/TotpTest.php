@@ -7,6 +7,7 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Mfa;
 use KaririCode\Authenticator\Core\Mfa\Base32;
 use KaririCode\Authenticator\Core\Mfa\Totp;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class TotpTest extends TestCase
@@ -27,7 +28,8 @@ final class TotpTest extends TestCase
     }
 
     #[DataProvider('hotpVectors')]
-    public function testHotpMatchesRfc4226AppendixD(int $counter, string $code): void
+    #[Test]
+    public function hotpMatchesRfc4226AppendixD(int $counter, string $code): void
     {
         self::assertSame($code, Totp::hotp(self::RFC_SECRET, $counter));
     }
@@ -46,7 +48,8 @@ final class TotpTest extends TestCase
     }
 
     #[DataProvider('totpVectors')]
-    public function testTotpMatchesRfc6238AppendixBForSha1(int $unixTime, string $code): void
+    #[Test]
+    public function totpMatchesRfc6238AppendixBForSha1(int $unixTime, string $code): void
     {
         self::assertSame($code, Totp::at(self::RFC_SECRET, $unixTime, 8));
         self::assertSame(substr($code, 2), Totp::at(self::RFC_SECRET, $unixTime), 'six digits keep the low-order digits');
@@ -54,7 +57,8 @@ final class TotpTest extends TestCase
 
     // ── Window ───────────────────────────────────────────────────────────
 
-    public function testMatchAcceptsTheAdjacentStepsOnly(): void
+    #[Test]
+    public function matchAcceptsTheAdjacentStepsOnly(): void
     {
         $now = 1_800_000_015; // inside step 60000000
         $step = intdiv($now, 30);
@@ -68,7 +72,8 @@ final class TotpTest extends TestCase
         self::assertNull(Totp::match(self::RFC_SECRET, '000000', $now, 1));
     }
 
-    public function testWiderWindowsReachFurther(): void
+    #[Test]
+    public function widerWindowsReachFurther(): void
     {
         $now = 1_800_000_015;
 
@@ -77,7 +82,8 @@ final class TotpTest extends TestCase
 
     // ── Provisioning URI ─────────────────────────────────────────────────
 
-    public function testProvisioningUriFollowsTheKeyUriFormat(): void
+    #[Test]
+    public function provisioningUriFollowsTheKeyUriFormat(): void
     {
         self::assertSame(
             'otpauth://totp/Acme%20Corp:ana%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Acme%20Corp&algorithm=SHA1&digits=6&period=30',
@@ -102,14 +108,16 @@ final class TotpTest extends TestCase
     }
 
     #[DataProvider('base32Vectors')]
-    public function testBase32MatchesRfc4648(string $plain, string $encoded): void
+    #[Test]
+    public function base32MatchesRfc4648(string $plain, string $encoded): void
     {
         self::assertSame($encoded, Base32::encode($plain));
         self::assertSame($plain, Base32::decode($encoded));
         self::assertSame($plain, Base32::decode(strtolower($encoded) . '======'), 'lower case and padding are accepted');
     }
 
-    public function testBase32RefusesCharactersOutsideTheAlphabet(): void
+    #[Test]
+    public function base32RefusesCharactersOutsideTheAlphabet(): void
     {
         self::assertNull(Base32::decode('MZ1W'));
         self::assertNull(Base32::decode('MZ W6'));

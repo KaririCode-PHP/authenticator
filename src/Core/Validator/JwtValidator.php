@@ -283,10 +283,7 @@ final readonly class JwtValidator implements TokenValidator
             return 'RS* algorithms need an RSA key';
         }
 
-        /** @var mixed $bits */
-        $bits = $details['bits'] ?? 0;
-
-        return is_int($bits) && $bits >= self::RSA_MIN_BITS ? null : 'RSA keys need at least 2048 bits (RFC 7518 §3.3)';
+        return isset($details['bits']) && is_int($details['bits']) && $details['bits'] >= self::RSA_MIN_BITS ? null : 'RSA keys need at least 2048 bits (RFC 7518 §3.3)';
     }
 
     /**
@@ -294,12 +291,10 @@ final readonly class JwtValidator implements TokenValidator
      */
     private static function ecKeyProblem(string $algorithm, array $details): ?string
     {
-        /** @var mixed $ec */
-        $ec = $details['ec'] ?? null;
-        /** @var mixed $curve */
-        $curve = is_array($ec) ? ($ec['curve_name'] ?? null) : null;
-
-        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_EC && $curve === self::EC_CURVES[$algorithm]
+        return ($details['type'] ?? null) === OPENSSL_KEYTYPE_EC
+            && isset($details['ec'])
+            && is_array($details['ec'])
+            && ($details['ec']['curve_name'] ?? null) === self::EC_CURVES[$algorithm]
             ? null
             : sprintf('%s needs an EC key on curve %s (RFC 7518 §3.4)', $algorithm, self::EC_CURVES[$algorithm]);
     }
@@ -327,7 +322,6 @@ final readonly class JwtValidator implements TokenValidator
      */
     private function checkExpiration(array $claims, int $now): ?ValidationResult
     {
-        /** @var mixed $expiration */
         $expiration = $claims['exp'] ?? null;
 
         if ($expiration === null) {
@@ -349,7 +343,6 @@ final readonly class JwtValidator implements TokenValidator
      */
     private function checkNotBefore(array $claims, int $now): ?ValidationResult
     {
-        /** @var mixed $notBefore */
         $notBefore = $claims['nbf'] ?? null;
 
         if ($notBefore === null) {
@@ -379,11 +372,9 @@ final readonly class JwtValidator implements TokenValidator
             return null;
         }
 
-        /** @var mixed $audience */
-        $audience = $claims['aud'] ?? null;
-        $presented = is_array($audience) ? $audience : [$audience];
+        // RFC 7519 §4.1.3: "aud" is one string or an array of them.
         $accepted = array_any(
-            $presented,
+            (array) ($claims['aud'] ?? null),
             fn(mixed $value): bool => is_string($value) && in_array($value, $this->policy->audiences, true),
         );
 
@@ -404,10 +395,8 @@ final readonly class JwtValidator implements TokenValidator
             return self::malformed('jti must be a non-empty string (RFC 7519 §4.1.7)');
         }
 
-        /** @var mixed $expiration */
-        $expiration = $claims['exp'] ?? null;
-        $ttl = is_int($expiration) || is_float($expiration)
-            ? (int) ceil((float) $expiration + (float) $this->policy->clockSkew - (float) $now)
+        $ttl = isset($claims['exp']) && (is_int($claims['exp']) || is_float($claims['exp']))
+            ? (int) ceil((float) $claims['exp'] + (float) $this->policy->clockSkew - (float) $now)
             : self::DEFAULT_REPLAY_TTL;
 
         return $this->replayGuard->consume($tokenId, max(1, $ttl))
@@ -428,7 +417,6 @@ final readonly class JwtValidator implements TokenValidator
         }
 
         try {
-            /** @var mixed $data */
             $data = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
             return null;
@@ -440,7 +428,7 @@ final readonly class JwtValidator implements TokenValidator
             return null;
         }
 
-        /** @var array<string, mixed> $data */
+        /** @var array<string, mixed> $data a JSON object; neither PHPStan nor Psalm types the names json_decode() gives an object, and PHP turns a numeric name into an integer key that no claim check reads (E-077) */
         return $data;
     }
 

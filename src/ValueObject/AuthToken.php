@@ -45,11 +45,11 @@ final readonly class AuthToken
         public ?string $jti = null,
     ) {
         if ($value === '') {
-            throw ConfigurationException::invalidValue('AuthToken', 'the value must not be empty');
+            throw ConfigurationException::emptyValue(subject: 'AuthToken', setting: 'value');
         }
 
         if ($type->requiresJti() && ($jti === null || $jti === '')) {
-            throw ConfigurationException::invalidValue('AuthToken', sprintf('a %s token needs a jti (ADR-003)', $type->name));
+            throw ConfigurationException::jtiRequired('AuthToken');
         }
     }
 

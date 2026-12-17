@@ -9,11 +9,13 @@ use KaririCode\Authenticator\Contract\Authenticator;
 use KaririCode\Authenticator\Core\Observability\ObservedAuthenticator;
 use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ObservedAuthenticatorTest extends TestCase
 {
-    public function testEveryObserverSeesTheResultAndADuration(): void
+    #[Test]
+    public function everyObserverSeesTheResultAndADuration(): void
     {
         $result = AuthenticationResult::failure(FailureReason::Expired);
         $first = $this->recorder();
@@ -28,7 +30,8 @@ final class ObservedAuthenticatorTest extends TestCase
         self::assertLessThan(1.0, $first->durations[0], 'durations are seconds, not nanoseconds');
     }
 
-    public function testObserverFailureDoesNotChangeTheOutcome(): void
+    #[Test]
+    public function observerFailureDoesNotChangeTheOutcome(): void
     {
         $result = AuthenticationResult::failure(FailureReason::InvalidSignature);
         $throwing = new class implements AuthenticationObserver {

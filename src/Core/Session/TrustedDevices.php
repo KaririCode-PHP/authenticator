@@ -58,10 +58,7 @@ final readonly class TrustedDevices
         private ?ClockInterface $clock = null,
     ) {
         if ($lifetimeSeconds < 60 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::invalidPolicy(
-                'TrustedDevices',
-                sprintf('the lifetime must be between 60 and %d seconds, %d given', TokenPolicy::MAX_LIFETIME_SECONDS, $lifetimeSeconds),
-            );
+            throw ConfigurationException::policyOutsideRange(policy: 'TrustedDevices', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
         }
     }
 

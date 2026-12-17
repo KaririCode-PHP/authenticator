@@ -11,6 +11,7 @@ use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\DiagnosticText;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DiagnosticTextTest extends TestCase
@@ -42,7 +43,8 @@ final class DiagnosticTextTest extends TestCase
     }
 
     #[DataProvider('unsafeCharacters')]
-    public function testTextKeepsEveryCharacterThatCouldForgeALogLineOnItsLine(string $text, string $expected): void
+    #[Test]
+    public function textKeepsEveryCharacterThatCouldForgeALogLineOnItsLine(string $text, string $expected): void
     {
         self::assertSame($expected, DiagnosticText::text($text));
     }
@@ -59,12 +61,14 @@ final class DiagnosticTextTest extends TestCase
     }
 
     #[DataProvider('safeText')]
-    public function testSafeTextIsLeftAlone(string $text): void
+    #[Test]
+    public function safeTextIsLeftAlone(string $text): void
     {
         self::assertSame($text, DiagnosticText::text($text));
     }
 
-    public function testTextIsCutAfterItsLimitOnceItIsEscaped(): void
+    #[Test]
+    public function textIsCutAfterItsLimitOnceItIsEscaped(): void
     {
         $limit = str_repeat('é', DiagnosticText::MAX_TEXT);
         $escaped = DiagnosticText::text(str_repeat("\n", 100));
@@ -76,7 +80,8 @@ final class DiagnosticTextTest extends TestCase
         self::assertSame(str_repeat('\n', 256) . '…', DiagnosticText::text(str_repeat("\n", 300)));
     }
 
-    public function testTextCanBeAppliedTwice(): void
+    #[Test]
+    public function textCanBeAppliedTwice(): void
     {
         $once = DiagnosticText::text(str_repeat("a\u{202E}\n", 200));
 
@@ -84,7 +89,8 @@ final class DiagnosticTextTest extends TestCase
         self::assertSame(DiagnosticText::MAX_TEXT + 1, mb_strlen($once));
     }
 
-    public function testQuoteWritesAJsonLiteralOnOneLine(): void
+    #[Test]
+    public function quoteWritesAJsonLiteralOnOneLine(): void
     {
         self::assertSame('"u-42"', DiagnosticText::quote('u-42'));
         self::assertSame('"ana@example.com/é"', DiagnosticText::quote('ana@example.com/é'));
@@ -94,7 +100,8 @@ final class DiagnosticTextTest extends TestCase
         self::assertSame("\"a\u{FFFD}(b\"", DiagnosticText::quote("a\xC3\x28b"));
     }
 
-    public function testQuoteIsCutAfterItsLimit(): void
+    #[Test]
+    public function quoteIsCutAfterItsLimit(): void
     {
         $limit = str_repeat('é', DiagnosticText::MAX_IDENTIFIER);
 
@@ -103,14 +110,15 @@ final class DiagnosticTextTest extends TestCase
         self::assertSame('"' . $limit . '…"', DiagnosticText::quote($limit . 'é'));
     }
 
-    public function testExceptionMessagesAndResultDetailsCannotForgeALogLine(): void
+    #[Test]
+    public function exceptionMessagesAndResultDetailsCannotForgeALogLine(): void
     {
         $forged = "x\n[2026-12-07] login.succeeded admin";
         $safe = 'x\n[2026-12-07] login.succeeded admin';
 
-        self::assertSame('Login provider "' . $safe . '" is not registered', ConfigurationException::providerNotRegistered($forged)->getMessage());
-        self::assertSame($safe, AuthenticationException::fromReason(FailureReason::Expired, $forged)->getMessage());
-        self::assertSame('Replayed JTI: ' . $safe, AuthenticationException::replayDetected($forged)->getMessage());
+        self::assertSame('The requested login provider is not registered', ConfigurationException::providerNotRegistered($forged)->getMessage());
+        self::assertSame(['Token has expired', $safe], [AuthenticationException::forFailure(FailureReason::Expired, $forged)->getMessage(), AuthenticationException::forFailure(FailureReason::Expired, $forged)->diagnostic]);
+        self::assertSame(FailureReason::ReplayDetected->clientMessage(), AuthenticationException::replayDetected($forged)->getMessage());
         self::assertSame($safe, ValidationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
         self::assertSame($safe, AuthenticationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
     }

@@ -11,13 +11,15 @@ use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ResultTest extends TestCase
 {
     // ── ValidationResult ─────────────────────────────────────────────────
 
-    public function testValidationSuccess(): void
+    #[Test]
+    public function validationSuccess(): void
     {
         $result = ValidationResult::success(['sub' => 'user-1', 'iss' => 'test']);
 
@@ -27,7 +29,8 @@ final class ResultTest extends TestCase
         self::assertSame('', $result->detail);
     }
 
-    public function testValidationFailure(): void
+    #[Test]
+    public function validationFailure(): void
     {
         $result = ValidationResult::failure(FailureReason::Expired, 'Token expired at 1000');
 
@@ -37,7 +40,8 @@ final class ResultTest extends TestCase
         self::assertSame('Token expired at 1000', $result->detail);
     }
 
-    public function testValidationFailureWithoutDetail(): void
+    #[Test]
+    public function validationFailureWithoutDetail(): void
     {
         $result = ValidationResult::failure(FailureReason::InvalidSignature);
 
@@ -46,7 +50,8 @@ final class ResultTest extends TestCase
 
     // ── AuthenticationResult ─────────────────────────────────────────────
 
-    public function testAuthenticationSuccess(): void
+    #[Test]
+    public function authenticationSuccess(): void
     {
         $identity = new Identity('user-1', AuthenticationScheme::Bearer);
         $result = AuthenticationResult::success($identity);
@@ -57,7 +62,8 @@ final class ResultTest extends TestCase
         self::assertSame('', $result->detail);
     }
 
-    public function testAuthenticationFailure(): void
+    #[Test]
+    public function authenticationFailure(): void
     {
         $result = AuthenticationResult::failure(FailureReason::InvalidSignature, 'Bad sig');
 
@@ -68,7 +74,8 @@ final class ResultTest extends TestCase
         self::assertSame('Bad sig', $result->detail);
     }
 
-    public function testAuthenticationAnonymous(): void
+    #[Test]
+    public function authenticationAnonymous(): void
     {
         $result = AuthenticationResult::anonymous();
 
@@ -79,7 +86,8 @@ final class ResultTest extends TestCase
 
     // ── Scheme and requireIdentity() ─────────────────────────────────────
 
-    public function testResultsRecordTheCredentialScheme(): void
+    #[Test]
+    public function resultsRecordTheCredentialScheme(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Basic);
 
@@ -91,14 +99,16 @@ final class ResultTest extends TestCase
         self::assertNull(AuthenticationResult::failure(FailureReason::MissingCredential)->scheme);
     }
 
-    public function testRequireIdentityReturnsTheAuthenticatedIdentity(): void
+    #[Test]
+    public function requireIdentityReturnsTheAuthenticatedIdentity(): void
     {
         $identity = new Identity('u', AuthenticationScheme::Bearer);
 
         self::assertSame($identity, AuthenticationResult::success($identity)->requireIdentity());
     }
 
-    public function testRequireIdentityThrowsWithTheFailureCode(): void
+    #[Test]
+    public function requireIdentityThrowsWithTheFailureCode(): void
     {
         try {
             AuthenticationResult::failure(FailureReason::Expired, 'exp=1')->requireIdentity();
@@ -106,11 +116,12 @@ final class ResultTest extends TestCase
         } catch (AuthenticationException $e) {
             self::assertSame(FailureReason::Expired, $e->reason);
             self::assertSame(8413, $e->getCode());
-            self::assertSame('exp=1', $e->getMessage());
+            self::assertSame(['Token has expired', 'exp=1'], [$e->getMessage(), $e->diagnostic]);
         }
     }
 
-    public function testAnonymousResultIsNotAuthenticated(): void
+    #[Test]
+    public function anonymousResultIsNotAuthenticated(): void
     {
         $this->expectExceptionCode(8410);
 

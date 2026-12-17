@@ -15,6 +15,7 @@ use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class OpaqueTokensTest extends TestCase
@@ -31,7 +32,8 @@ final class OpaqueTokensTest extends TestCase
         $this->tokens = new OpaqueTokens($this->storage, new TokenPolicy(accessSeconds: 900, refreshSeconds: 3600), new SteppingClock(self::NOW));
     }
 
-    public function testPairIsRandomPrefixedAndStoredByHashOnly(): void
+    #[Test]
+    public function pairIsRandomPrefixedAndStoredByHashOnly(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
 
@@ -46,7 +48,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertEquals(new \DateTimeImmutable('@' . (self::NOW + 900)), $this->storage->tokens[hash('sha256', $pair->accessToken->value)][1]);
     }
 
-    public function testRefreshConsumesTheTokenOnce(): void
+    #[Test]
+    public function refreshConsumesTheTokenOnce(): void
     {
         $refresh = $this->tokens->issuePair(self::identity())->refreshToken->value;
 
@@ -59,7 +62,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertSame(FailureReason::InvalidCredentials, $again->reason);
     }
 
-    public function testAccessTokenCannotRefresh(): void
+    #[Test]
+    public function accessTokenCannotRefresh(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
 
@@ -67,7 +71,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertArrayHasKey(hash('sha256', $pair->accessToken->value), $this->storage->tokens, 'a refused refresh consumes nothing');
     }
 
-    public function testRevokeAndRevokeAllRemoveTokens(): void
+    #[Test]
+    public function revokeAndRevokeAllRemoveTokens(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $other = $this->tokens->issuePair(new Identity('u-7', AuthenticationScheme::Password));
@@ -81,7 +86,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertNotNull($this->storage->find(hash('sha256', $other->accessToken->value)));
     }
 
-    public function testValidatorReadsTheStoredIdentity(): void
+    #[Test]
+    public function validatorReadsTheStoredIdentity(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
         $validator = $this->tokens->accessTokenValidator();
@@ -96,7 +102,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertSame(['tid' => 't-1', 'sub' => 'u-42', 'roles' => ['editor'], 'scopes' => ['read']], $result->claims);
     }
 
-    public function testValidatorRefusesUnknownAndForeignTokens(): void
+    #[Test]
+    public function validatorRefusesUnknownAndForeignTokens(): void
     {
         $validator = $this->tokens->accessTokenValidator();
 
@@ -106,7 +113,8 @@ final class OpaqueTokensTest extends TestCase
         self::assertSame(FailureReason::MalformedCredential, $validator->validate(new ApiKeyCredential('kat_x'))->reason);
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $pair = (new OpaqueTokens(new InMemoryOpaqueTokenStorage()))->issuePair(self::identity());
 

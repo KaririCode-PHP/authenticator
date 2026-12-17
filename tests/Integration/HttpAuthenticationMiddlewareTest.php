@@ -20,6 +20,7 @@ use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use KaririCode\Contract\Security\Identity as IdentityContract;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -40,7 +41,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         $this->factory = new Psr17Factory();
     }
 
-    public function testValidTokenReachesTheHandlerWithIdentity(): void
+    #[Test]
+    public function validTokenReachesTheHandlerWithIdentity(): void
     {
         $handler = $this->handler();
         $token = Jwt::hmac(['sub' => 'user-1', 'roles' => ['admin'], 'exp' => self::NOW + 60]);
@@ -55,7 +57,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertInstanceOf(AuthenticationResult::class, $handler->request?->getAttribute(HttpAuthenticationMiddleware::RESULT_ATTRIBUTE));
     }
 
-    public function testMissingCredentialGetsABearerChallengeWithoutErrorCode(): void
+    #[Test]
+    public function missingCredentialGetsABearerChallengeWithoutErrorCode(): void
     {
         $response = $this->middleware()->process($this->request(), $this->handler());
 
@@ -65,7 +68,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertSame('{"error":"unauthorized","message":"Authentication required"}', (string) $response->getBody());
     }
 
-    public function testInvalidTokenGetsInvalidTokenChallenge(): void
+    #[Test]
+    public function invalidTokenGetsInvalidTokenChallenge(): void
     {
         $forged = Jwt::hmac(['sub' => 'admin', 'exp' => self::NOW + 60], str_repeat('x', 64));
 
@@ -76,7 +80,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertSame('{"error":"unauthorized","message":"Authentication failed"}', (string) $response->getBody());
     }
 
-    public function testFailedBasicCredentialsGetABasicChallenge(): void
+    #[Test]
+    public function failedBasicCredentialsGetABasicChallenge(): void
     {
         $response = $this->middleware(realm: 'orders')->process(
             $this->request(['Authorization' => 'Basic ' . base64_encode('alice:wrong')]),
@@ -87,7 +92,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertSame('Basic realm="orders", charset="UTF-8"', $response->getHeaderLine('WWW-Authenticate'));
     }
 
-    public function testOptionalModeLetsAnonymousRequestsThrough(): void
+    #[Test]
+    public function optionalModeLetsAnonymousRequestsThrough(): void
     {
         $handler = $this->handler();
 
@@ -99,7 +105,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertTrue($identity->isAnonymous());
     }
 
-    public function testOptionalModeStillRejectsInvalidTokens(): void
+    #[Test]
+    public function optionalModeStillRejectsInvalidTokens(): void
     {
         $expired = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW - 3600]);
         $handler = $this->handler();
@@ -110,7 +117,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertNull($handler->request);
     }
 
-    public function testInternalErrorsAnswer503WithoutChallenge(): void
+    #[Test]
+    public function internalErrorsAnswer503WithoutChallenge(): void
     {
         $broken = new AuthenticationPipeline(
             new HttpCredentialExtractor(),
@@ -132,7 +140,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertSame('{"error":"unavailable","message":"Authentication service unavailable"}', (string) $response->getBody());
     }
 
-    public function testRealmIsValidatedAtConstruction(): void
+    #[Test]
+    public function realmIsValidatedAtConstruction(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_REALM);
@@ -186,7 +195,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         };
     }
 
-    public function testRequiredModeIsTheDefault(): void
+    #[Test]
+    public function requiredModeIsTheDefault(): void
     {
         $pipeline = new AuthenticationPipeline(
             new HttpCredentialExtractor(),

@@ -54,13 +54,13 @@ final readonly class ChainValidator implements TokenValidator
     #[\Override]
     public function validate(Credential $credential): ValidationResult
     {
-        /** @var TokenValidator|null $validator */
-        $validator = array_find(
-            $this->validators,
-            static fn(TokenValidator $candidate): bool => $candidate->supports($credential),
-        );
+        foreach ($this->validators as $validator) {
+            if ($validator->supports($credential)) {
+                return $validator->validate($credential);
+            }
+        }
 
-        return $validator?->validate($credential) ?? ValidationResult::failure(
+        return ValidationResult::failure(
             FailureReason::MalformedCredential,
             'No validator supports ' . $credential::class,
         );

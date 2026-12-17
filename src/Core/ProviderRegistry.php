@@ -43,7 +43,7 @@ final readonly class ProviderRegistry
         $byKey = [];
         foreach ($providers as $provider) {
             if (isset($byKey[$provider->key()])) {
-                throw ConfigurationException::invalidValue('ProviderRegistry', sprintf('two providers serve the key "%s"', $provider->key()));
+                throw ConfigurationException::duplicateProvider(subject: 'ProviderRegistry', provider: $provider->key());
             }
 
             $byKey[$provider->key()] = $provider;

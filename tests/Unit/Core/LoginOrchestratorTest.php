@@ -38,6 +38,7 @@ use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LoginOrchestratorTest extends TestCase
@@ -71,7 +72,8 @@ final class LoginOrchestratorTest extends TestCase
         $this->context = new AuthenticationContext('203.0.113.7', 'Firefox', 'req-1', 't-1');
     }
 
-    public function testPasswordLoginWithoutSecondFactor(): void
+    #[Test]
+    public function passwordLoginWithoutSecondFactor(): void
     {
         $result = $this->login()->login(new Credentials(" Ana@Example.COM\t", self::PASSWORD), $this->context);
 
@@ -84,7 +86,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame([$result->identity, AuthenticationLevel::Password, 'password', $this->context], [$this->events[0]->identity, $this->events[0]->level, $this->events[0]->provider, $this->events[0]->context]);
     }
 
-    public function testCredentialsReachTheProviderNormalizedAndWhole(): void
+    #[Test]
+    public function credentialsReachTheProviderNormalizedAndWhole(): void
     {
         $provider = new FixedLoginProvider('ldap', LoginResult::succeeded(self::identity()));
 
@@ -95,7 +98,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertEquals([new Credentials('ana@example.com', 's3cret', 'ldap', ['domain' => 'corp']), new Credentials('élodie@example.com', 's3cret', 'ldap')], $provider->received);
     }
 
-    public function testBlankPrincipalIsRefusedWithoutCountingAnything(): void
+    #[Test]
+    public function blankPrincipalIsRefusedWithoutCountingAnything(): void
     {
         $result = $this->login()->login(new Credentials("  \t", self::PASSWORD), $this->context);
 
@@ -106,7 +110,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('', 'password', LoginStatus::Failed);
     }
 
-    public function testWrongPasswordIsChargedAndAudited(): void
+    #[Test]
+    public function wrongPasswordIsChargedAndAudited(): void
     {
         $result = $this->login()->login(new Credentials('ana@example.com', 'wrong'), $this->context);
 
@@ -117,7 +122,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame($result, $this->failedEvent()->result);
     }
 
-    public function testFailureThatLocksAnswersWithTheLockAndRefusesTheNextTry(): void
+    #[Test]
+    public function failureThatLocksAnswersWithTheLockAndRefusesTheNextTry(): void
     {
         $login = $this->login();
         $login->login(new Credentials('ana@example.com', 'wrong'), $this->context);
@@ -129,7 +135,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('ana@example.com', 'password', LoginStatus::AccountLocked);
     }
 
-    public function testRateLimitRefusesBeforeTheProvider(): void
+    #[Test]
+    public function rateLimitRefusesBeforeTheProvider(): void
     {
         $guard = new LoginGuard($this->addresses, new InMemoryRateLimiter(1), new AccountLockout(new InMemoryCounterStore($this->clock), clock: $this->clock));
         $login = $this->login(guard: $guard);
@@ -141,7 +148,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('ana@example.com', 'password', LoginStatus::RateLimited);
     }
 
-    public function testUnknownProviderKeyIsAConfigurationProblemNotAGuess(): void
+    #[Test]
+    public function unknownProviderKeyIsAConfigurationProblemNotAGuess(): void
     {
         $result = $this->login()->login(new Credentials('ana@example.com', self::PASSWORD, 'radius'), $this->context);
 
@@ -152,7 +160,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('ana@example.com', 'radius', LoginStatus::ProviderUnavailable);
     }
 
-    public function testThrowingProviderIsReportedUnavailableWithItsCause(): void
+    #[Test]
+    public function throwingProviderIsReportedUnavailableWithItsCause(): void
     {
         $cause = new \PDOException('connection refused');
 
@@ -165,7 +174,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame([[], []], [$this->addresses->used, $this->principals->used]);
     }
 
-    public function testSuccessResetsThePrincipalBudget(): void
+    #[Test]
+    public function successResetsThePrincipalBudget(): void
     {
         $login = $this->login();
         $login->login(new Credentials('ana@example.com', 'wrong'), $this->context);
@@ -175,7 +185,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame(1, $this->addresses->used['auth.login.address.' . hash('sha256', '203.0.113.7')]);
     }
 
-    public function testEnrolledSubjectFinishesWithTheSecondFactor(): void
+    #[Test]
+    public function enrolledSubjectFinishesWithTheSecondFactor(): void
     {
         $login = $this->login(secondFactor: $this->secondFactor());
 
@@ -196,7 +207,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame([AuthenticationLevel::Mfa, 'mfa:totp'], [$event->level, $event->provider]);
     }
 
-    public function testUnknownChallengeIsAuditedWithoutAnAccount(): void
+    #[Test]
+    public function unknownChallengeIsAuditedWithoutAnAccount(): void
     {
         $result = $this->login(secondFactor: $this->secondFactor())->completeMfa('kmc_unknown', MfaMethod::Totp, '123456', $this->context);
 
@@ -204,17 +216,20 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('', 'mfa:totp', LoginStatus::Failed);
     }
 
-    public function testCompletingWithoutASecondStepIsAConfigurationProblem(): void
+    #[Test]
+    public function completingWithoutASecondStepIsAConfigurationProblem(): void
     {
         $result = $this->login()->completeMfa('kmc_any', MfaMethod::BackupCode, '1234', $this->context);
 
         self::assertSame(LoginStatus::ProviderUnavailable, $result->status);
         self::assertSame(ConfigurationException::PROVIDER_NOT_REGISTERED, $result->failure?->getCode());
-        self::assertStringContainsString('mfa:backupcode', $result->failure->getMessage());
+        self::assertInstanceOf(ConfigurationException::class, $result->failure);
+        self::assertSame('mfa:backupcode', $result->failure->provider);
         self::assertFailedEvent('', 'mfa:backupcode', LoginStatus::ProviderUnavailable);
     }
 
-    public function testTrustedDeviceSkipsThePromptAtPasswordLevel(): void
+    #[Test]
+    public function trustedDeviceSkipsThePromptAtPasswordLevel(): void
     {
         $devices = new TrustedDevices(new InMemoryOpaqueTokenStorage($this->clock), clock: $this->clock);
         $device = $devices->trust(self::identity())->value;
@@ -225,7 +240,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame(AuthenticationLevel::Password, $result->level);
     }
 
-    public function testFirstFactorCheckedElsewhereGoesThroughTheSameSecondStep(): void
+    #[Test]
+    public function firstFactorCheckedElsewhereGoesThroughTheSameSecondStep(): void
     {
         $login = $this->login(secondFactor: $this->secondFactor());
 
@@ -239,7 +255,8 @@ final class LoginOrchestratorTest extends TestCase
         self::assertFailedEvent('', 'social:google', LoginStatus::Failed);
     }
 
-    public function testWithoutASinkNothingIsEmitted(): void
+    #[Test]
+    public function withoutASinkNothingIsEmitted(): void
     {
         $login = new LoginOrchestrator(new ProviderRegistry(new PasswordProvider($this->users, new CheapHasher())), $this->guard);
 

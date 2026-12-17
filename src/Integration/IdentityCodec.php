@@ -110,7 +110,7 @@ final class IdentityCodec
             return null;
         }
 
-        /** @var array<string, mixed> $claims every name is a string, as checked above */
+        /** @var array<string, mixed> $claims every name is a string, as checked above; neither PHPStan nor Psalm narrows the key type of an array from a check of array_keys() (E-077) */
         $claims = $value;
 
         return $claims;

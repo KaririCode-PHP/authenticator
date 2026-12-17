@@ -18,6 +18,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryMfaStore;
 use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\BackupCodeSet;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class MfaTest extends TestCase
@@ -40,7 +41,8 @@ final class MfaTest extends TestCase
 
     // ── TotpVerifier ─────────────────────────────────────────────────────
 
-    public function testCodePassesOnceWithinTheWindow(): void
+    #[Test]
+    public function codePassesOnceWithinTheWindow(): void
     {
         $code = self::code(0);
 
@@ -53,7 +55,8 @@ final class MfaTest extends TestCase
         self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, self::code(-2)));
     }
 
-    public function testDriftCanBeTurnedOff(): void
+    #[Test]
+    public function driftCanBeTurnedOff(): void
     {
         $strict = new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock, driftSteps: 0);
 
@@ -62,7 +65,8 @@ final class MfaTest extends TestCase
         self::assertTrue($strict->verify('u-42', self::RFC_KEY, self::code(0)));
     }
 
-    public function testDriftIsZeroOrOneStep(): void
+    #[Test]
+    public function driftIsZeroOrOneStep(): void
     {
         foreach ([-1, 2] as $drift) {
             try {
@@ -70,12 +74,13 @@ final class MfaTest extends TestCase
                 self::fail("a drift of {$drift} steps must be refused");
             } catch (ConfigurationException $refused) {
                 self::assertSame(ConfigurationException::INVALID_POLICY, $refused->getCode());
-                self::assertSame("TotpVerifier: the drift must be 0 or 1 step, {$drift} given", $refused->getMessage());
+                self::assertSame(['TotpVerifier: the drift (steps) must be between 0 and 1', 'TotpVerifier', 'drift (steps)', 0, 1], [$refused->getMessage(), $refused->subject, $refused->setting, $refused->minimum, $refused->maximum]);
             }
         }
     }
 
-    public function testClaimOutlivesTheWindow(): void
+    #[Test]
+    public function claimOutlivesTheWindow(): void
     {
         $code = self::code(1);
         self::assertTrue($this->verifier->verify('u-42', self::RFC_KEY, $code));
@@ -84,7 +89,8 @@ final class MfaTest extends TestCase
         self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, $code));
     }
 
-    public function testMalformedCodesAndWeakSecretsFail(): void
+    #[Test]
+    public function malformedCodesAndWeakSecretsFail(): void
     {
         foreach (['12345', '1234567', 'abcdef', ' ' . self::code(0), self::code(0) . "\n", ''] as $code) {
             self::assertFalse($this->verifier->verify('u-42', self::RFC_KEY, $code), var_export($code, true));
@@ -99,7 +105,8 @@ final class MfaTest extends TestCase
         self::assertFalse(TotpVerifier::isUsableSecret('1'));
     }
 
-    public function testUsedStepsAreKeptUnderAHashOfTheSubject(): void
+    #[Test]
+    public function usedStepsAreKeptUnderAHashOfTheSubject(): void
     {
         $counters = new RecordingCounterStore($this->clock);
         (new TotpVerifier($counters, $this->clock))->verify('ana@example.com', self::RFC_KEY, self::code(0));
@@ -108,7 +115,8 @@ final class MfaTest extends TestCase
         self::assertSame([120], $counters->ttls, 'the claim outlives the 90-second window');
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $verifier = new TotpVerifier(new InMemoryCounterStore());
 
@@ -117,7 +125,8 @@ final class MfaTest extends TestCase
 
     // ── TotpMfaProvider ──────────────────────────────────────────────────
 
-    public function testTotpProviderReadsTheEnrolledSecret(): void
+    #[Test]
+    public function totpProviderReadsTheEnrolledSecret(): void
     {
         $provider = new TotpMfaProvider($this->store, $this->verifier);
 
@@ -136,7 +145,8 @@ final class MfaTest extends TestCase
 
     // ── BackupCodeMfaProvider and BackupCodeSet ──────────────────────────
 
-    public function testBackupCodePassesOnceWhateverItsFormatting(): void
+    #[Test]
+    public function backupCodePassesOnceWhateverItsFormatting(): void
     {
         $hasher = new CheapHasher();
         $codes = BackupCodeSet::generate($hasher, 3);
@@ -154,7 +164,8 @@ final class MfaTest extends TestCase
         self::assertFalse($provider->isEnrolled('u-42'), 'no codes left');
     }
 
-    public function testBackupCodeFailsWhenWrongMalformedOrLostInARace(): void
+    #[Test]
+    public function backupCodeFailsWhenWrongMalformedOrLostInARace(): void
     {
         $hasher = new CheapHasher();
         $codes = BackupCodeSet::generate($hasher, 1);
@@ -171,7 +182,8 @@ final class MfaTest extends TestCase
         self::assertFalse($provider->verify('u-42', $codes->revealPlain()[0]));
     }
 
-    public function testCodeSetHoldsSixtyFourBitCodesAndHidesThem(): void
+    #[Test]
+    public function codeSetHoldsSixtyFourBitCodesAndHidesThem(): void
     {
         $hasher = new CheapHasher();
         $codes = BackupCodeSet::generate($hasher);
@@ -187,7 +199,8 @@ final class MfaTest extends TestCase
         self::assertSame(['count' => 10, 'plain' => '[REDACTED]', 'hashes' => '[REDACTED]'], $codes->__debugInfo());
     }
 
-    public function testCodeSetSizeIsBounded(): void
+    #[Test]
+    public function codeSetSizeIsBounded(): void
     {
         self::assertCount(20, BackupCodeSet::generate(new CheapHasher(), 20)->hashes);
         self::assertCount(1, BackupCodeSet::generate(new CheapHasher(), 1)->hashes);
@@ -197,14 +210,15 @@ final class MfaTest extends TestCase
                 BackupCodeSet::generate(new CheapHasher(), $count);
                 self::fail('expected a refusal');
             } catch (ConfigurationException $refused) {
-                self::assertSame(sprintf('BackupCodeSet: the count must be between 1 and 20, %d given', $count), $refused->getMessage());
+                self::assertSame(['BackupCodeSet: the count must be between 1 and 20', 'count', 1, 20], [$refused->getMessage(), $refused->setting, $refused->minimum, $refused->maximum]);
             }
         }
     }
 
     // ── TotpEnroller ─────────────────────────────────────────────────────
 
-    public function testEnrolmentIsSavedOnlyAfterAValidCode(): void
+    #[Test]
+    public function enrolmentIsSavedOnlyAfterAValidCode(): void
     {
         $enroller = new TotpEnroller($this->store, $this->store, new CheapHasher(), $this->verifier);
         $pending = $enroller->begin('ana@example.com', 'Acme');
@@ -226,7 +240,8 @@ final class MfaTest extends TestCase
         self::assertFalse((new TotpMfaProvider($this->store, $this->verifier))->verify('u-42', $code), 'the confirming code cannot be replayed at login');
     }
 
-    public function testCodesCanBeRegeneratedAndTheFactorDisabled(): void
+    #[Test]
+    public function codesCanBeRegeneratedAndTheFactorDisabled(): void
     {
         $enroller = new TotpEnroller($this->store, $this->store, new CheapHasher(), $this->verifier);
         $this->store->secrets['u-42'] = self::RFC_KEY;

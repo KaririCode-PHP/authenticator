@@ -14,6 +14,7 @@ use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Tests\Fixture\Keys;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SignerTest extends TestCase
@@ -31,7 +32,8 @@ final class SignerTest extends TestCase
     }
 
     #[DataProvider('hmacAlgorithms')]
-    public function testHmacSignsWithItsHash(string $algorithm, int $minimum): void
+    #[Test]
+    public function hmacSignsWithItsHash(string $algorithm, int $minimum): void
     {
         $secret = str_repeat('k', $minimum);
         $signer = new HmacJwtSigner($secret, $algorithm, 'k1');
@@ -44,7 +46,8 @@ final class SignerTest extends TestCase
     }
 
     #[DataProvider('hmacAlgorithms')]
-    public function testHmacSecretShorterThanTheHashIsRefused(string $algorithm, int $minimum): void
+    #[Test]
+    public function hmacSecretShorterThanTheHashIsRefused(string $algorithm, int $minimum): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::UNUSABLE_SIGNING_KEY);
@@ -53,14 +56,15 @@ final class SignerTest extends TestCase
         new HmacJwtSigner(str_repeat('k', $minimum - 1), $algorithm);
     }
 
-    public function testHmacDefaultsAndRefusals(): void
+    #[Test]
+    public function hmacDefaultsAndRefusals(): void
     {
         $signer = new HmacJwtSigner(str_repeat('k', 32));
 
         self::assertSame(['HS256', 'default'], [$signer->algorithm(), $signer->keyId()]);
         self::assertSame(['algorithm' => 'HS256', 'keyId' => 'default', 'secret' => '[REDACTED]'], $signer->__debugInfo());
         self::assertStringNotContainsString(str_repeat('k', 32), print_r($signer, true));
-        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'RS256'), ConfigurationException::UNSUPPORTED_ALGORITHM, 'Unsupported JWT algorithm "RS256"; supported: HS256, HS384, HS512');
+        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'RS256'), ConfigurationException::UNSUPPORTED_ALGORITHM, 'The JWT algorithm is not supported; supported: HS256, HS384, HS512');
         self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'HS256', ''), ConfigurationException::UNUSABLE_SIGNING_KEY);
     }
 
@@ -80,7 +84,8 @@ final class SignerTest extends TestCase
     }
 
     #[DataProvider('asymmetricAlgorithms')]
-    public function testAsymmetricSignaturesVerifyWithThePublicKey(string $algorithm, string $key, int $signatureBytes): void
+    #[Test]
+    public function asymmetricSignaturesVerifyWithThePublicKey(string $algorithm, string $key, int $signatureBytes): void
     {
         $signer = new OpenSslJwtSigner($key === 'rsa' ? Keys::rsa() : Keys::ec($key), $algorithm, 'k1');
 
@@ -95,7 +100,8 @@ final class SignerTest extends TestCase
         }
     }
 
-    public function testRsaJwkCarriesModulusAndExponent(): void
+    #[Test]
+    public function rsaJwkCarriesModulusAndExponent(): void
     {
         $signer = new OpenSslJwtSigner(Keys::rsa(), 'RS256', 'rsa-1');
         $details = openssl_pkey_get_details(openssl_pkey_get_private(Keys::rsa()) ?: throw new \LogicException());
@@ -118,7 +124,8 @@ final class SignerTest extends TestCase
     }
 
     #[DataProvider('curves')]
-    public function testEcJwkCoordinatesHaveTheirFullWidth(string $algorithm, string $curve, string $crv, int $width): void
+    #[Test]
+    public function ecJwkCoordinatesHaveTheirFullWidth(string $algorithm, string $curve, string $crv, int $width): void
     {
         $jwk = (new OpenSslJwtSigner(Keys::ec($curve), $algorithm, 'ec-1'))->publicJwk();
 
@@ -128,7 +135,8 @@ final class SignerTest extends TestCase
         self::assertSame($width, strlen((string) base64_decode(strtr($jwk['y'], '-_', '+/'), true)));
     }
 
-    public function testEncryptedKeyNeedsItsPassphrase(): void
+    #[Test]
+    public function encryptedKeyNeedsItsPassphrase(): void
     {
         $signer = new OpenSslJwtSigner(Keys::encryptedRsa('s3cret'), 'RS256', 'k1', 's3cret');
 
@@ -150,7 +158,8 @@ final class SignerTest extends TestCase
     }
 
     #[DataProvider('unusableKeys')]
-    public function testUnusableKeysAreRefused(string $key, string $algorithm, string $keyId, string $message): void
+    #[Test]
+    public function unusableKeysAreRefused(string $key, string $algorithm, string $keyId, string $message): void
     {
         $pem = match ($key) {
             'rsa1024' => Keys::rsa(1024),
@@ -166,22 +175,31 @@ final class SignerTest extends TestCase
         new OpenSslJwtSigner($pem, $algorithm, $keyId);
     }
 
-    public function testUnsupportedAlgorithmIsRefused(): void
+    #[Test]
+    public function unsupportedAlgorithmIsRefused(): void
     {
         $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
-        $this->expectExceptionMessage('Unsupported JWT algorithm "PS256"; supported: RS256, RS384, RS512, ES256, ES384, ES512');
+        $this->expectExceptionMessage('The JWT algorithm is not supported; supported: RS256, RS384, RS512, ES256, ES384, ES512');
 
-        new OpenSslJwtSigner(Keys::rsa(), 'PS256', 'k1');
+        try {
+            new OpenSslJwtSigner(Keys::rsa(), 'PS256', 'k1');
+        } catch (ConfigurationException $refused) {
+            self::assertSame(['PS256', ['RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'ES512']], [$refused->algorithm, $refused->supported]);
+
+            throw $refused;
+        }
     }
 
-    public function testDumpHidesTheKey(): void
+    #[Test]
+    public function dumpHidesTheKey(): void
     {
         $signer = new OpenSslJwtSigner(Keys::rsa(), 'RS256', 'k1');
 
         self::assertSame(['algorithm' => 'RS256', 'keyId' => 'k1', 'key' => '[REDACTED]'], $signer->__debugInfo());
     }
 
-    public function testBase64UrlEncodingHasNoPadding(): void
+    #[Test]
+    public function base64UrlEncodingHasNoPadding(): void
     {
         self::assertSame('-_8', Base64Url::encode("\xfb\xff"));
         self::assertSame('YQ', Base64Url::encode('a'));

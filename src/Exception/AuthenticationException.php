@@ -11,8 +11,11 @@ use KaririCode\Contract\Exception\Unauthenticated;
  * A failed authentication, for callers that prefer exceptions to results.
  *
  * ARFA 1.3 P5 (Continuous Observability): the code is the reason's stable
- * package code (8410–8429), the message is the internal detail for logs;
- * {@see clientMessage()} is the only text meant for clients.
+ * package code (8410–8429), and the message is the fixed text of the reason,
+ * {@see clientMessage()}. The internal detail for logs is `$diagnostic`, and
+ * the token id and the algorithm a token named are `$tokenId` and
+ * `$algorithm`: no caller value reaches the message (Specification 4.8.1
+ * §8.4, E-047; ADR-014).
  *
  * Spec v4.3.3: final exception with semantic factories. The pipeline itself
  * returns {@see \KaririCode\Authenticator\Core\Result\AuthenticationResult};
@@ -20,8 +23,8 @@ use KaririCode\Contract\Exception\Unauthenticated;
  * {@see
  * \KaririCode\Authenticator\Core\Result\AuthenticationResult::requireIdentity()}.
  *
- * Preconditions: the code is the reason's (8410–8429); the message may hold
- * internal detail and must not reach clients — use clientMessage().
+ * Preconditions: the code is the reason's (8410–8429); `$diagnostic` holds
+ * internal detail and must not reach clients.
  *
  * Thread-safety: an exception belongs to the call that threw it.
  *
@@ -49,16 +52,25 @@ use KaririCode\Contract\Exception\Unauthenticated;
  */
 final class AuthenticationException extends AuthenticatorException implements Unauthenticated
 {
+    /** The internal detail of the failure, for logs; never part of the message. */
+    public private(set) string $diagnostic = '';
+
+    /** The jti of a replayed token. */
+    public private(set) ?string $tokenId = null;
+
+    /** The algorithm a token named outside the allowlist. */
+    public private(set) ?string $algorithm = null;
+
+    /**
+     * @deprecated 6.1.0 Private in 7.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-014).
+     */
     public function __construct(
         public readonly FailureReason $reason,
         string $internalDetail = '',
         ?\Throwable $previous = null,
     ) {
-        parent::__construct(
-            message: $internalDetail !== '' ? $internalDetail : $reason->clientMessage(),
-            code: $reason->errorCode(),
-            previous: $previous,
-        );
+        parent::__construct(message: $reason->clientMessage(), code: $reason->errorCode(), previous: $previous);
+        $this->diagnostic = DiagnosticText::text($internalDetail);
     }
 
     // ── Static Factories ─────────────────────────────────────────────────
@@ -68,6 +80,9 @@ final class AuthenticationException extends AuthenticatorException implements Un
         return new self(FailureReason::MissingCredential);
     }
 
+    /**
+     * @deprecated 6.1.0 Removed in 7.0.0: use forFailure(FailureReason::Expired), which keeps the detail out of the message (Specification 4.8.1 §8.4; ADR-014).
+     */
     public static function expired(string $detail = ''): self
     {
         return new self(FailureReason::Expired, $detail);
@@ -80,12 +95,18 @@ final class AuthenticationException extends AuthenticatorException implements Un
 
     public static function replayDetected(string $jti): self
     {
-        return new self(FailureReason::ReplayDetected, "Replayed JTI: {$jti}");
+        $replayed = new self(FailureReason::ReplayDetected);
+        $replayed->tokenId = $jti;
+
+        return $replayed;
     }
 
     public static function unsupportedAlgorithm(string $alg): self
     {
-        return new self(FailureReason::UnsupportedAlgorithm, "Algorithm: {$alg}");
+        $unsupported = new self(FailureReason::UnsupportedAlgorithm);
+        $unsupported->algorithm = $alg;
+
+        return $unsupported;
     }
 
     public static function invalidApiKey(): self
@@ -93,6 +114,17 @@ final class AuthenticationException extends AuthenticatorException implements Un
         return new self(FailureReason::InvalidApiKey);
     }
 
+    /**
+     * The failure of a reason, with the internal detail for logs.
+     */
+    public static function forFailure(FailureReason $failure, string $diagnostic = '', ?\Throwable $previous = null): self
+    {
+        return new self(reason: $failure, internalDetail: $diagnostic, previous: $previous);
+    }
+
+    /**
+     * @deprecated 6.1.0 Removed in 7.0.0: use forFailure(), which keeps the detail out of the message (Specification 4.8.1 §8.4; ADR-014).
+     */
     public static function fromReason(FailureReason $reason, string $detail = ''): self
     {
         return new self($reason, $detail);
@@ -100,7 +132,6 @@ final class AuthenticationException extends AuthenticatorException implements Un
 
     // ── Presentation ─────────────────────────────────────────────────────
 
-    /** Client-safe, intentionally vague message. */
     public function clientMessage(): string
     {
         return $this->reason->clientMessage();

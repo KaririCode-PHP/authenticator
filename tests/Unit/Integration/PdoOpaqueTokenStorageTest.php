@@ -8,11 +8,13 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PdoOpaqueTokenStorageTest extends TestCase
 {
-    public function testConsumeThatLosesTheDeleteGetsNothing(): void
+    #[Test]
+    public function consumeThatLosesTheDeleteGetsNothing(): void
     {
         $select = $this->createMock(\PDOStatement::class);
         $select->expects(self::once())->method('execute')->with(['h1', 1_800_000_000])->willReturn(true);
@@ -29,7 +31,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         self::assertNull((new PdoOpaqueTokenStorage($pdo, clock: new FrozenClock(1_800_000_000)))->consume('h1'));
     }
 
-    public function testStatementsCreateTheTableAndItsSubjectIndex(): void
+    #[Test]
+    public function statementsCreateTheTableAndItsSubjectIndex(): void
     {
         self::assertSame(
             [
@@ -42,17 +45,19 @@ final class PdoOpaqueTokenStorageTest extends TestCase
     }
 
     #[DataProvider('unsafeTables')]
-    public function testOnlyPlainTableNamesAreAccepted(string $table): void
+    #[Test]
+    public function onlyPlainTableNamesAreAccepted(string $table): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
-        $this->expectExceptionMessage(sprintf('PdoOpaqueTokenStorage: "%s" is not a plain table name of at most 55 characters', strtr($table, ["\n" => '\n'])));
+        $this->expectExceptionMessage('PdoOpaqueTokenStorage: the table must be a plain name of at most 55 characters');
 
         PdoOpaqueTokenStorage::createTableStatements($table);
     }
 
     #[DataProvider('unsafeTables')]
-    public function testConstructorRefusesUnsafeTableNames(string $table): void
+    #[Test]
+    public function constructorRefusesUnsafeTableNames(string $table): void
     {
         $this->expectException(ConfigurationException::class);
 

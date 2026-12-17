@@ -9,11 +9,13 @@ use KaririCode\Authenticator\Core\Observability\AuthenticationMetrics;
 use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AuthenticationMetricsTest extends TestCase
 {
-    public function testCountsOutcomesBySchemeAndReason(): void
+    #[Test]
+    public function countsOutcomesBySchemeAndReason(): void
     {
         $metrics = new AuthenticationMetrics();
 
@@ -30,7 +32,8 @@ final class AuthenticationMetricsTest extends TestCase
         self::assertEqualsWithDelta(0.005, $metrics->totalDurationSeconds, 1e-9);
     }
 
-    public function testCountersAreReadOnlyFromOutside(): void
+    #[Test]
+    public function countersAreReadOnlyFromOutside(): void
     {
         $metrics = new AuthenticationMetrics();
 

@@ -16,6 +16,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryUserProvider;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class PasswordProviderTest extends TestCase
@@ -40,13 +41,15 @@ final class PasswordProviderTest extends TestCase
         $this->provider = new PasswordProvider($this->users, $this->hasher, new FrozenClock(self::NOW));
     }
 
-    public function testServesThePasswordKey(): void
+    #[Test]
+    public function servesThePasswordKey(): void
     {
         self::assertSame('password', $this->provider->key());
         self::assertSame(PasswordProvider::KEY, $this->provider->key());
     }
 
-    public function testRightPasswordLogsTheAccountIn(): void
+    #[Test]
+    public function rightPasswordLogsTheAccountIn(): void
     {
         $result = $this->provider->login(new Credentials('ana@example.com', self::PASSWORD));
 
@@ -62,13 +65,15 @@ final class PasswordProviderTest extends TestCase
         self::assertSame([], $this->users->updatedHashes);
     }
 
-    public function testWrongPasswordIsRefused(): void
+    #[Test]
+    public function wrongPasswordIsRefused(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('ana@example.com', 'wrong password')));
         self::assertSame(1, $this->hasher->verified);
     }
 
-    public function testUnknownAccountCostsOneVerificationAgainstADecoy(): void
+    #[Test]
+    public function unknownAccountCostsOneVerificationAgainstADecoy(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('nobody@example.com', self::PASSWORD)));
         self::assertSame([1, 1], [$this->hasher->hashed, $this->hasher->verified]);
@@ -77,13 +82,15 @@ final class PasswordProviderTest extends TestCase
         self::assertSame([1, 2], [$this->hasher->hashed, $this->hasher->verified], 'the decoy is made once');
     }
 
-    public function testAccountWithoutPasswordAnswersLikeAnUnknownOne(): void
+    #[Test]
+    public function accountWithoutPasswordAnswersLikeAnUnknownOne(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('bob@example.com', self::PASSWORD)));
         self::assertSame([1, 1], [$this->hasher->hashed, $this->hasher->verified]);
     }
 
-    public function testMalformedCredentialsAreRefusedBeforeAnyLookup(): void
+    #[Test]
+    public function malformedCredentialsAreRefusedBeforeAnyLookup(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('ana@example.com', '')));
         self::assertInvalidCredentials($this->provider->login(new Credentials('', self::PASSWORD)));
@@ -91,7 +98,8 @@ final class PasswordProviderTest extends TestCase
         self::assertSame(0, $this->hasher->verified);
     }
 
-    public function testOutdatedHashIsReplacedAfterARightPassword(): void
+    #[Test]
+    public function outdatedHashIsReplacedAfterARightPassword(): void
     {
         $this->users->accounts['ana@example.com'] = new UserAccount('u-1', new HashedPassword(password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 5])));
 
@@ -103,7 +111,8 @@ final class PasswordProviderTest extends TestCase
         self::assertFalse(password_needs_rehash($this->users->updatedHashes['u-1'], PASSWORD_BCRYPT, ['cost' => 4]));
     }
 
-    public function testSystemClockIsTheDefault(): void
+    #[Test]
+    public function systemClockIsTheDefault(): void
     {
         $before = time();
         $identity = (new PasswordProvider($this->users, $this->hasher))->login(new Credentials('ana@example.com', self::PASSWORD))->identity;

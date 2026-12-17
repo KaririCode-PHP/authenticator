@@ -40,7 +40,7 @@ final readonly class TokenPair
         public AuthToken $refreshToken,
     ) {
         if ($accessToken->type === TokenType::Refresh || $refreshToken->type !== TokenType::Refresh) {
-            throw ConfigurationException::invalidValue('TokenPair', 'it needs an access token and a refresh token, in that order');
+            throw ConfigurationException::tokenPairOutOfOrder();
         }
     }
 }

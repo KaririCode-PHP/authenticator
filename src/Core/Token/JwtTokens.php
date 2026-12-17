@@ -16,7 +16,6 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\AuthenticationException;
-use KaririCode\Authenticator\Exception\AuthenticatorException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\TokenRevokedException;
@@ -79,13 +78,13 @@ final readonly class JwtTokens implements TokenIssuer
     {
         $result = $this->issuer->validator(TokenType::Refresh)->validate(new BearerToken($refreshToken));
         if (!$result->valid) {
-            return RefreshResult::failed(AuthenticationException::fromReason($result->reason ?? FailureReason::MalformedCredential, $result->detail));
+            return RefreshResult::failed(AuthenticationException::forFailure($result->reason ?? FailureReason::MalformedCredential, $result->detail));
         }
 
         $claims = $result->claims;
         $refusal = $this->refusal($claims);
         if ($refusal !== null) {
-            return RefreshResult::failed($refusal);
+            return $refusal;
         }
 
         $account = $this->users->findBySubject(ClaimReader::string($claims, 'sub'));
@@ -102,7 +101,7 @@ final readonly class JwtTokens implements TokenIssuer
     #[\Override]
     public function revoke(AuthToken $token): void
     {
-        $this->revocations->revoke($token->jti ?? throw ConfigurationException::invalidValue('JwtTokens', 'only a token with a jti can be revoked'), $token->expiresAt);
+        $this->revocations->revoke($token->jti ?? throw ConfigurationException::jtiRequired('JwtTokens'), $token->expiresAt);
     }
 
     #[\Override]
@@ -118,28 +117,30 @@ final readonly class JwtTokens implements TokenIssuer
     }
 
     /**
-     * Why a verified refresh token cannot be exchanged, or null when it can;
-     * the token is claimed on the way, so only one exchange succeeds.
+     * The failed exchange of a verified refresh token, or null when it can be
+     * exchanged; the token is claimed on the way, so only one exchange
+     * succeeds. Each failure is built at the line that found it (Specification
+     * 4.8.1 §8.4).
      *
      * @param array<string, mixed> $claims
      */
-    private function refusal(array $claims): ?AuthenticatorException
+    private function refusal(array $claims): ?RefreshResult
     {
         $tokenId = ClaimReader::string($claims, 'jti');
         $subject = ClaimReader::string($claims, 'sub');
         $family = ClaimReader::string($claims, 'fam');
         if ($tokenId === '' || $family === '' || $subject === '') {
-            return AuthenticationException::fromReason(FailureReason::MalformedCredential, 'A refresh token needs jti, sub and fam');
+            return RefreshResult::failed(AuthenticationException::forFailure(FailureReason::MalformedCredential, 'A refresh token needs jti, sub and fam'));
         }
 
         if ($this->revocations->isRevoked(tokenId: $tokenId, subject: $subject, issuedAt: ClaimReader::integer($claims, 'iat')) && !$this->revocations->isTokenRevoked($tokenId)) {
-            return AuthenticationException::fromReason(FailureReason::Revoked, 'The subject revoked every token');
+            return RefreshResult::failed(AuthenticationException::forFailure(FailureReason::Revoked, 'The subject revoked every token'));
         }
 
         if ($this->revocations->isFamilyRevoked($family) || !$this->revocations->claim($tokenId, self::instant(ClaimReader::integer($claims, 'exp')))) {
             $this->revocations->revokeFamily($family);
 
-            return TokenRevokedException::refreshReuse();
+            return RefreshResult::failed(TokenRevokedException::refreshReuse());
         }
 
         return null;
