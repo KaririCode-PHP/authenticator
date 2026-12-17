@@ -1,13 +1,12 @@
 # QD-V460-COMPLIANCE: kariricode/authenticator
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of pull request #7 at `8e33bde` (2026-12-12),
-[run 49043855005](https://github.com/KaririCode-PHP/authenticator/actions/runs/49043855005), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `28419cd12a15b88e682ab42283f0bb692bd8d0f4`
+(2026-12-17), [run 50012019010](https://github.com/KaririCode-PHP/authenticator/actions/runs/50012019010), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
-tools locked in `devkit.lock`. The component version is the next release
-from this revision (5.2.0); the release adds only documentation to that
-tree: the date in `CHANGELOG.md` and this record.
+tools locked in `devkit.lock`. The component version is 6.0.0, released
+from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -17,12 +16,12 @@ tree: the date in `CHANGELOG.md` and this record.
 
 | Check | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 211 files to fix | pass |
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 213 files to fix | pass |
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 534 methods within the §13 budgets of the Specification 4.6.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 129 file(s) in 212 ms, 0 finding(s), 0 accepted by the baseline | pass |
-| Unit tests | `composer test` | every suite passes; failOn* set | 1545 tests, 9324 assertions | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 129 file(s) in 127 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Unit tests | `composer test` | every suite passes; failOn* set | 1548 tests, 9327 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 96%, mutation code coverage 100%, 71 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (8 passed, 0 warning(s), 0 failed, 0 incomplete) | pass |
@@ -33,7 +32,7 @@ PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty
 ## Reproduction
 
 CI repeats every row above on each push to `main` and on each pull request
-([run 49043855005](https://github.com/KaririCode-PHP/authenticator/actions/runs/49043855005)).
+([run 50012019010](https://github.com/KaririCode-PHP/authenticator/actions/runs/50012019010)).
 
 ## Not automated
 
