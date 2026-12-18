@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Validator;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\EmptyAlgorithmAllowlistException;
+use KaririCode\Authenticator\Exception\InvalidClockSkewException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 
 /**
  * What a JWT must satisfy besides a valid signature.
@@ -14,8 +16,9 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  *
  * Spec v4.3.3: Value Object used as a Parameter Object (Spec v4.3.3 §13:
  * more than four parameters become a parameter object). Construct it
- * with named arguments. Invalid combinations fail fast with a
- * {@see ConfigurationException}.
+ * with named arguments. Invalid combinations fail fast with the
+ * configuration failure of their rule, such as
+ * {@see EmptyAlgorithmAllowlistException} or {@see InvalidClockSkewException}.
  *
  * | Field               | Default     | Standard
  * |
@@ -34,7 +37,7 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * |
  *
  * Preconditions: build it with named arguments; invalid combinations throw
- * ConfigurationException.
+ * the configuration failure of their rule.
  *
  * Thread-safety: immutable.
  *
@@ -75,7 +78,9 @@ final readonly class JwtValidationPolicy
      * @param string|null  $tokenType         Required "typ" (e.g. "at+jwt", RFC 9068);
      *                                        compared case-insensitively, "application/" optional
      *
-     * @throws ConfigurationException 8402, 8403 or 8404
+     * @throws EmptyAlgorithmAllowlistException      when the allowlist is empty
+     * @throws UnsupportedSigningAlgorithmException when an algorithm is not one the package verifies
+     * @throws InvalidClockSkewException             when the skew is outside 0 to MAX_CLOCK_SKEW seconds
      */
     public function __construct(
         public array $allowedAlgorithms = ['RS256'],
@@ -86,16 +91,16 @@ final readonly class JwtValidationPolicy
         public ?string $tokenType = null,
     ) {
         if ($allowedAlgorithms === []) {
-            throw ConfigurationException::emptyAlgorithmAllowlist();
+            throw EmptyAlgorithmAllowlistException::given();
         }
 
         $unsupported = array_values(array_diff($allowedAlgorithms, self::SUPPORTED_ALGORITHMS))[0] ?? null;
         if ($unsupported !== null) {
-            throw ConfigurationException::unsupportedAlgorithm($unsupported, self::SUPPORTED_ALGORITHMS);
+            throw UnsupportedSigningAlgorithmException::named($unsupported, self::SUPPORTED_ALGORITHMS);
         }
 
         if ($clockSkew < 0 || $clockSkew > self::MAX_CLOCK_SKEW) {
-            throw ConfigurationException::clockSkewOutOfRange();
+            throw InvalidClockSkewException::outOfRange(self::MAX_CLOCK_SKEW);
         }
     }
 

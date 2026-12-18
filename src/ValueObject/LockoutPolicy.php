@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 
 /**
  * How many failed logins lock an account and for how long.
@@ -66,7 +66,7 @@ final readonly class LockoutPolicy
     private static function atLeast(string $parameter, int $value, int $minimum): void
     {
         if ($value < $minimum) {
-            throw ConfigurationException::policyBelowMinimum(policy: 'LockoutPolicy', setting: $parameter, minimum: $minimum);
+            throw InvalidPolicyException::belowMinimum(policy: 'LockoutPolicy', setting: $parameter, minimum: $minimum);
         }
     }
 }

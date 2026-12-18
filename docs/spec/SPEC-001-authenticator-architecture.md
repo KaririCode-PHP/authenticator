@@ -61,7 +61,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | P2 Reactive Flow Composition | extract → validate → resolve; guard → provider → second factor → result; chains and decorators |
 | P3 Adaptive Context Awareness | not claimed (Level 1) |
 | P4 Protocol Agnosticism | protocol knowledge only in extractors and adapters; the login layer has no HTTP or cookie type |
-| P5 Continuous Observability | `ObservedAuthenticator`, `AuthenticationMetrics`, login events through `EventSink`, `PsrAuditLogger`, stable codes |
+| P5 Continuous Observability | `ObservedAuthenticator`, `AuthenticationMetrics`, login events through `EventSink`, `LoginAuditTrail`, stable codes |
 
 ### 2.2 OWASP ASVS 5.0 — Level 2
 
@@ -71,20 +71,20 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | V7 Session Management | random 256-bit session tokens stored as SHA-256; idle and absolute timeouts; regeneration; end-all; remember-me at a lower level |
 | V9 Self-contained Tokens | 9.1.1 verify before use; 9.1.2 allowlist, no `none`, key-family binding (ADR-005); 9.1.3 keys from configuration only; 9.2.1 `exp` required, RFC 7519 boundaries; 9.2.2 `typ`; 9.2.3 audience allowlist; 9.2.4 `JwtIssuer` always sets `aud` |
 | V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login and, with more than one provider, compared with the provider whose redirect URI received the response (mix-up, RFC 9700 §4.4.2); ID token validation in the adapter |
-| V16 Security Logging | one event per login answer; `PsrAuditLogger` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
+| V16 Security Logging | one event per login answer; `LoginAuditTrail` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
 
 ## 3. Package Inventory (129 source files)
 
 | Directory | Types |
 |---|---|
 | `src/` | AuthenticationPipeline |
-| `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, PsrAuditLogger, RedisCounterStore, RedisOpaqueTokenStorage |
+| `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, LoginAuditTrail, RedisCounterStore, RedisOpaqueTokenStorage |
 | `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
 | `Core/` | LoginGuard, LoginOrchestrator, ProviderRegistry, SecondFactor, SocialLogin |
 | `Core/Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
 | `Enum/` | AuthenticationLevel, AuthenticationScheme, FailureReason, HashAlgorithm, LoginStatus, MfaMethod, TokenType |
 | `Event/` | EventSink, LoginFailed, LoginSucceeded, SecondFactorRequested |
-| `Exception/` | AccountLockedException, AuthenticationException, AuthenticatorException, ConfigurationException, DiagnosticText, LoginFailedException, MfaFailedException, PasswordPolicyViolationException, RateLimitExceededException, TokenRevokedException |
+| `Exception/` | AccountLockedException, AccountNotFoundException, AccountPermanentlyLockedException, AccountTemporarilyLockedException, AuthenticationException, AuthenticationUnavailableException, AuthenticatorException, BreachCheckUnavailableException, BreachedPasswordException, CertificateRejectedException, ConfigurationException, CredentialNotYetValidException, DiagnosticText, EmptyAlgorithmAllowlistException, ExpiredCredentialException, ForeignIdentityException, InvalidApiKeyEntryException, InvalidApiKeyException, InvalidAudienceException, InvalidClockSkewException, InvalidCredentialsException, InvalidIssuerException, InvalidMfaCodeException, InvalidPolicyException, InvalidRealmException, InvalidSignatureException, InvalidSigningKeyException, InvalidTokenTypeException, InvalidUserEntryException, InvalidValueException, LoginContextExpiredException, LoginDeniedException, LoginFailedException, LoginProviderFailedException, MalformedCredentialException, MfaFailedException, MfaNotEnrolledException, MissingCredentialException, NoSigningKeysException, PasswordPolicyViolationException, PasswordRejectedException, ProviderNotRegisteredException, RateLimitExceededException, ReplayDetectedException, RevokedCredentialException, SubjectNotFoundException, TokenRevokedException, UnknownKeyIdException, UnsupportedSigningAlgorithmException, UnsupportedTokenAlgorithmException, UnusableSigningKeyException |
 | `Core/Extractor/` | ChainExtractor, HandshakeCredentialExtractor, HttpCredentialExtractor, MetadataCredentialExtractor |
 | `Core/Identity/` | AnonymousIdentity, ClaimsIdentityProvider, Identity |
 | `Integration/` | ContextPublishingAuthenticator, GrpcAuthenticationInterceptor, HttpAuthenticationMiddleware |
@@ -103,13 +103,13 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | Kind | Types |
 |---|---|
 | Value Object (`final readonly`) | credentials, identities, results, policies, tokens, `UserAccount`, `HashedPassword`, `ExternalIdentity`, `SocialAuthorization`, `RememberedLogin`, `TotpEnrollment`, `BackupCodeSet`, events |
-| Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Core/Session/`, `Core/Token/`, `Core/Security/`, `Core/Mfa/` services, storage bridges over PDO or Redis, `PsrAuditLogger` |
+| Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Core/Session/`, `Core/Token/`, `Core/Security/`, `Core/Mfa/` services, storage bridges over PDO or Redis, `LoginAuditTrail` |
 | Entity (private state) | `InMemoryReplayGuard`, `AuthenticationMetrics`, `InMemoryCounterStore`, `InMemoryOpaqueTokenStorage`, `PasswordProvider` (decoy hash) |
 | Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec` |
 | Contract (local) | 22 interfaces in `Contract/` |
-| Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface, Exception\Configuration, Exception\Validation |
+| Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface and the families Configuration, Validation, Unauthenticated, Runtime and ResourceExhausted |
 | Enum | AuthenticationScheme, FailureReason, AuthenticationLevel (backed); HashAlgorithm, LoginStatus, MfaMethod, TokenType (pure) |
-| Exception | AuthenticatorException (abstract root) → AuthenticationException (`Unauthenticated`), ConfigurationException (`Configuration`), PasswordPolicyViolationException (`Validation`), the login failures (`Unauthenticated`) and RateLimitExceededException (`ResourceExhausted`) (ADR-013) |
+| Exception | AuthenticatorException (abstract root) → six abstract categories, each a `catch` for its block: AuthenticationException (17 classes, one per `FailureReason`), ConfigurationException (12), LoginFailedException (5), AccountLockedException (2), MfaFailedException (2) and PasswordRejectedException (3); TokenRevokedException and RateLimitExceededException stand alone. One final class per code, each in the family that says who fixes it (ADR-013, ADR-014, ADR-015) |
 
 ## 5. Contracts
 
@@ -170,8 +170,9 @@ interface ExternalAccounts    { public function find(ExternalIdentity $i): ?User
 4. Success → `AuthenticationResult::success($identity, $scheme)`.
 
 Every failure carries an `AnonymousIdentity`; failures after extraction
-carry the presented scheme. `requireIdentity()` turns a failure into
-`AuthenticationException` (code = `FailureReason::errorCode()`).
+carry the presented scheme. `requireIdentity()` turns a failure into the
+class of its reason, an `AuthenticationException` built by `forFailure()`
+(code = `FailureReason::errorCode()`).
 
 | Extractor | Order | Opt-in (default off) |
 |---|---|---|
@@ -282,24 +283,45 @@ CODE-BLOCKS.md of kariricode/exception registers **8400–8499** and
 from ADR-010's 8500–8599, which processor-pipeline already throws; a 4.1
 code maps by +1790 (ADR-012).
 
-| Code | Type | Raised when |
+| Code | Type (family) | Raised when |
 |---|---|---|
-| 8400–8407 | `ConfigurationException` (`Configuration`) | verification configuration (keys, algorithms, skew, API keys, Basic users, realm) |
-| 8410–8426 | `AuthenticationException` via `FailureReason::errorCode()` | MissingCredential 8410 … InternalError 8424, InvalidTokenType 8425, Revoked 8426 |
-| 8800–8805 | `LoginFailedException` | invalid credentials 8800, provider rejected 8801, no account 8802, context expired 8803, provider failed 8805 |
-| 8810–8811 | `AccountLockedException` | temporarily (with the end), permanently |
-| 8834 | `TokenRevokedException` | a retired refresh token returned |
-| 8860, 8864 | `MfaFailedException` | wrong code, not enrolled |
-| 8870 | `RateLimitExceededException` | login throttled (`retryAfterSeconds`) |
-| 8880–8883 | `ConfigurationException` (`Configuration`) | provider not registered, invalid policy, invalid value, unusable signing key |
-| 8890–8892 | `PasswordPolicyViolationException` (`Validation`) | violations, breached, breach check unavailable |
+| 8400 | `NoSigningKeysException` (`Configuration`) | a JWT validator without keys |
+| 8401 | `InvalidSigningKeyException` (`Configuration`) | an empty signing key (`$keyId`) |
+| 8402 | `UnsupportedSigningAlgorithmException` (`Configuration`) | an algorithm outside the supported list, `none` included (`$algorithm`, `$supported`) |
+| 8403 | `EmptyAlgorithmAllowlistException` (`Configuration`) | an empty allowlist |
+| 8404 | `InvalidClockSkewException` (`Configuration`) | a skew outside 0–300 s (`$minimum`, `$maximum`) |
+| 8405 | `InvalidApiKeyEntryException` (`Configuration`) | an API key entry without a SHA-256 hash or with an empty key (`$keyId`) |
+| 8406 | `InvalidUserEntryException` (`Configuration`) | a Basic user without a password hash (`$username`) |
+| 8407 | `InvalidRealmException` (`Configuration`) | a realm that is empty or not printable |
+| 8410–8426 | one class per `FailureReason`, each an `AuthenticationException` | MissingCredentialException 8410 … ExpiredCredentialException 8413 … AuthenticationUnavailableException 8424 (`Runtime`), InvalidTokenTypeException 8425, RevokedCredentialException 8426; the others `Unauthenticated` |
+| 8800 | `LoginDeniedException` (`Unauthenticated`) | wrong password and unknown account alike |
+| 8801 | `ForeignIdentityException` (`Configuration`) | a social provider answered with the identity of another provider (`$provider`) |
+| 8802 | `AccountNotFoundException` (`Unauthenticated`) | a social login without a link or a registration, a refresh for a deleted account |
+| 8803 | `LoginContextExpiredException` (`Unauthenticated`) | an unknown MFA challenge, an OAuth state mismatch, a response for another provider |
+| 8805 | `LoginProviderFailedException` (`Runtime`) | the provider failed instead of answering (`$provider`, cause attached) |
+| 8810 / 8811 | `AccountTemporarilyLockedException` / `AccountPermanentlyLockedException` (`Unauthenticated`) | a lock until `$lockedUntil` / until an administrator lifts it |
+| 8834 | `TokenRevokedException` (`Unauthenticated`) | a retired refresh token returned |
+| 8860 / 8864 | `InvalidMfaCodeException` / `MfaNotEnrolledException` (`Unauthenticated`) | wrong or replayed code / no such factor enrolled |
+| 8870 | `RateLimitExceededException` (`ResourceExhausted`) | login throttled (`$retryAfterSeconds`) |
+| 8880–8883 | `ProviderNotRegisteredException`, `InvalidPolicyException`, `InvalidValueException`, `UnusableSigningKeyException` (`Configuration`) | the configuration of the login layer |
+| 8890 / 8891 / 8892 | `PasswordPolicyViolationException`, `BreachedPasswordException` (`Validation`) / `BreachCheckUnavailableException` (`Runtime`) | length or context words (`$violations`) / a breached password / a breach check that could not answer |
+
+The abstract categories keep one `catch` for each block:
+`AuthenticationException` carries `$reason`, `$diagnostic`,
+`clientMessage()` and `httpStatusCode()`; `AccountLockedException`
+`$lockedUntil`; `PasswordRejectedException` `$violations`. Every class has
+a private constructor that fixes its code in `CODE`, and its named
+constructors state their rules in fixed texts (ADR-014, ADR-015).
 
 kariricode/contract 2.14 adds the families of 401 and 429 (ADR-013): the
-login failures and `AuthenticationException` implement `Unauthenticated`, a
-locked account included, and `RateLimitExceededException` implements
-`ResourceExhausted`. Login failures travel inside `LoginResult` and are not
-thrown; an application that throws one gets 401 or 429 from an edge that
-encodes failures by category.
+login failures and the authentication failures implement `Unauthenticated`,
+a locked account included, and `RateLimitExceededException` implements
+`ResourceExhausted`. A dependency that could not answer is `Runtime` — an
+authentication that could not run, a provider that failed, a breach check
+that could not answer — and a provider that answers with a foreign identity
+is `Configuration` (ADR-014). Login failures travel inside `LoginResult` and
+are not thrown; an application that throws one gets the answer of its
+family from an edge that encodes failures by category.
 
 ## 9. Security Considerations
 

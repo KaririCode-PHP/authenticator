@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Token;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 
 /**
  * Signs JWTs with HMAC (HS256, HS384, HS512) for an issuer that verifies its
@@ -43,13 +44,13 @@ final readonly class HmacJwtSigner implements JwtSigner
         private string $algorithm = 'HS256',
         private string $keyId = 'default',
     ) {
-        $minimum = self::MIN_KEY_BYTES[$algorithm] ?? throw ConfigurationException::unsupportedAlgorithm($algorithm, array_keys(self::MIN_KEY_BYTES));
+        $minimum = self::MIN_KEY_BYTES[$algorithm] ?? throw UnsupportedSigningAlgorithmException::named($algorithm, array_keys(self::MIN_KEY_BYTES));
         if (strlen($secret) < $minimum) {
-            throw ConfigurationException::secretTooShort(algorithm: $algorithm, minimumBytes: $minimum);
+            throw UnusableSigningKeyException::secretTooShort(algorithm: $algorithm, minimumBytes: $minimum);
         }
 
         if ($keyId === '') {
-            throw ConfigurationException::emptyKeyId($algorithm);
+            throw UnusableSigningKeyException::emptyKeyId($algorithm);
         }
     }
 

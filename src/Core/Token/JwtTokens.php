@@ -15,9 +15,9 @@ use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\AccountNotFoundException;
 use KaririCode\Authenticator\Exception\AuthenticationException;
-use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\Exception\TokenRevokedException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPair;
@@ -89,7 +89,7 @@ final readonly class JwtTokens implements TokenIssuer
 
         $account = $this->users->findBySubject(ClaimReader::string($claims, 'sub'));
         if ($account === null) {
-            return RefreshResult::failed(LoginFailedException::accountNotFound());
+            return RefreshResult::failed(AccountNotFoundException::forPrincipal());
         }
 
         $authTime = ClaimReader::integer($claims, 'auth_time');
@@ -101,7 +101,7 @@ final readonly class JwtTokens implements TokenIssuer
     #[\Override]
     public function revoke(AuthToken $token): void
     {
-        $this->revocations->revoke($token->jti ?? throw ConfigurationException::jtiRequired('JwtTokens'), $token->expiresAt);
+        $this->revocations->revoke($token->jti ?? throw InvalidValueException::jtiRequired('JwtTokens'), $token->expiresAt);
     }
 
     #[\Override]

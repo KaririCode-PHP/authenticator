@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Contract;
 
-use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
 
 /**
  * A blocklist of passwords known to attackers: breach corpora, common
@@ -36,7 +36,7 @@ use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 interface BreachedPasswordChecker
 {
     /**
-     * @throws PasswordPolicyViolationException 8892 when the blocklist cannot be read
+     * @throws BreachCheckUnavailableException 8892 when the blocklist cannot be read
      */
     public function isBreached(#[\SensitiveParameter] string $password): bool;
 }

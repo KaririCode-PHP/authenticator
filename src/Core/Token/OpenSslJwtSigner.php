@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Token;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 
 /**
  * Signs JWTs with RSA (RS256, RS384, RS512) or ECDSA (ES256, ES384, ES512),
@@ -60,27 +61,27 @@ final readonly class OpenSslJwtSigner implements JwtSigner
         ?string $passphrase = null,
     ) {
         if (!in_array($algorithm, self::RSA, true) && !isset(self::CURVES[$algorithm])) {
-            throw ConfigurationException::unsupportedAlgorithm($algorithm, [...self::RSA, ...array_keys(self::CURVES)]);
+            throw UnsupportedSigningAlgorithmException::named($algorithm, [...self::RSA, ...array_keys(self::CURVES)]);
         }
 
         $key = openssl_pkey_get_private($privateKeyPem, $passphrase);
         if ($key === false) {
-            throw ConfigurationException::unreadablePrivateKey($algorithm);
+            throw UnusableSigningKeyException::unreadablePrivateKey($algorithm);
         }
 
         $details = self::arrayOf(openssl_pkey_get_details($key));
 
         if ($keyId === '') {
-            throw ConfigurationException::emptyKeyId($algorithm);
+            throw UnusableSigningKeyException::emptyKeyId($algorithm);
         }
 
         $curve = self::CURVES[$algorithm] ?? null;
         if ($curve === null && !self::isStrongRsaKey($details)) {
-            throw ConfigurationException::rsaKeyTooWeak($algorithm);
+            throw UnusableSigningKeyException::rsaKeyTooWeak($algorithm);
         }
 
         if ($curve !== null && !self::isOnCurve($curve, $details)) {
-            throw ConfigurationException::wrongCurve(algorithm: $algorithm, curve: $curve[1]);
+            throw UnusableSigningKeyException::wrongCurve(algorithm: $algorithm, curve: $curve[1]);
         }
 
         $this->key = $key;
@@ -104,7 +105,7 @@ final readonly class OpenSslJwtSigner implements JwtSigner
     {
         $signature = '';
         if (!openssl_sign($signingInput, $signature, $this->key, 'sha' . substr($this->algorithm, 2))) {
-            throw ConfigurationException::keyCannotSign($this->algorithm);
+            throw UnusableSigningKeyException::keyCannotSign($this->algorithm);
         }
 
         $bytes = self::text($signature);

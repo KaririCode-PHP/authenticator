@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\ValueObject;
 
 use KaririCode\Authenticator\Contract\PasswordHasher;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * A fresh set of recovery codes: the plain codes to show once and the
@@ -51,7 +51,7 @@ final readonly class BackupCodeSet
     public static function generate(PasswordHasher $hasher, int $count = 10): self
     {
         if ($count < 1 || $count > 20) {
-            throw ConfigurationException::valueOutsideRange(subject: 'BackupCodeSet', setting: 'count', minimum: 1, maximum: 20);
+            throw InvalidValueException::outsideRange(subject: 'BackupCodeSet', setting: 'count', minimum: 1, maximum: 20);
         }
 
         $plain = [];

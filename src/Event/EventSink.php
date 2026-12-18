@@ -27,7 +27,7 @@ namespace KaririCode\Authenticator\Event;
  * Example:
  *
  *     $events = new EventSink(static fn(object $event) => $dispatcher->dispatch($event));
- *     $events = new EventSink((new PsrAuditLogger($logger))(...));
+ *     $events = new EventSink((new LoginAuditTrail($logger))(...));
  *
  * References: ADR-012; PSR-14 (event dispatcher); OWASP Logging Cheat Sheet.
  *

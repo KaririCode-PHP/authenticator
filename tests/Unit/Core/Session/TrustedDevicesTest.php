@@ -8,7 +8,7 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Session\TrustedDevices;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage as LaxStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
@@ -96,8 +96,8 @@ final class TrustedDevicesTest extends TestCase
     public function lifetimeMustStayWithinBounds(int $seconds, bool $valid): void
     {
         if (!$valid) {
-            $this->expectException(ConfigurationException::class);
-            $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+            $this->expectException(InvalidPolicyException::class);
+            $this->expectExceptionCode(InvalidPolicyException::CODE);
             $this->expectExceptionMessage('TrustedDevices: the lifetime (s) must be between 60 and 2592000');
         }
 

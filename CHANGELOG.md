@@ -3,6 +3,65 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [7.0.0] - 2026-12-17
+
+One final class per failure, categories that keep one `catch` for each
+block, the families ADR-014 planned, and names of the domain (ADR-015).
+Codes stay; messages change only for 8801.
+
+### Changed
+
+- **Breaking:** each code has its own final class with a private
+  constructor that fixes it in `CODE`. `ConfigurationException` gives way to
+  `NoSigningKeysException`, `InvalidSigningKeyException`,
+  `UnsupportedSigningAlgorithmException`, `EmptyAlgorithmAllowlistException`,
+  `InvalidClockSkewException`, `InvalidApiKeyEntryException`,
+  `InvalidUserEntryException`, `InvalidRealmException`,
+  `ProviderNotRegisteredException`, `InvalidPolicyException`,
+  `InvalidValueException` and `UnusableSigningKeyException`;
+  `AuthenticationException` to one class per `FailureReason`
+  (`MissingCredentialException` … `RevokedCredentialException`);
+  `LoginFailedException` to `LoginDeniedException`,
+  `ForeignIdentityException`, `AccountNotFoundException`,
+  `LoginContextExpiredException` and `LoginProviderFailedException`;
+  `AccountLockedException` to `AccountTemporarilyLockedException` and
+  `AccountPermanentlyLockedException`; `MfaFailedException` to
+  `InvalidMfaCodeException` and `MfaNotEnrolledException`; and
+  `PasswordPolicyViolationException` keeps 8890 beside
+  `BreachedPasswordException` and `BreachCheckUnavailableException`.
+  ADR-015 maps every named constructor of 6.1.0 to its class.
+- **Breaking:** `AuthenticationException`, `ConfigurationException`,
+  `LoginFailedException`, `AccountLockedException` and `MfaFailedException`
+  are abstract categories of their classes, and the new
+  `PasswordRejectedException` groups the three password failures with their
+  `$violations`. A `catch` of `PasswordPolicyViolationException` takes only
+  8890 now. The constructor of `AuthenticatorException` is protected.
+- **Breaking:** families — `AuthenticationUnavailableException` (8424),
+  `LoginProviderFailedException` (8805) and `BreachCheckUnavailableException`
+  (8892) are `Runtime`; `ForeignIdentityException` (8801) is `Configuration`
+  (ADR-014).
+- **Breaking:** 8801 says what happened: `ForeignIdentityException::
+  returnedBy()`, "The login provider answered with the identity of another
+  provider".
+- **Breaking:** `Integration\PsrAuditLogger` is `Integration\LoginAuditTrail`.
+- **Breaking:** `TokenRevokedException::REFRESH_REUSE` and
+  `RateLimitExceededException::LOGIN` are `CODE`.
+- **Breaking:** typed data with the name of what it holds:
+  `InvalidUserEntryException::$username`, `InvalidPolicyException::$claim`,
+  and `InvalidClockSkewException::$minimum` and `$maximum`
+  (`outOfRange()` takes the bound of `JwtValidationPolicy`).
+- `ExceptionShapeTest` lists no deviation and builds
+  `AccountTemporarilyLockedException`, which it could not sample before;
+  `ErrorCodeTest` and `LoginErrorCodeTest` check one class per code, its
+  block, its category and its family.
+
+### Removed
+
+- **Breaking:** what 6.1.0 deprecated for 7.0.0: the public constructor of
+  `AuthenticationException`, `AuthenticationException::expired()` and
+  `fromReason()`, and the seven configuration constructors that took a text
+  or a rejected value.
+
 ## [6.1.0] - 2026-12-17
 
 Conformance with KaririCode Specification 4.8.1 (ADR-014): no caller value

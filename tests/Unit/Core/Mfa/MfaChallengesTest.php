@@ -10,7 +10,8 @@ use KaririCode\Authenticator\Core\Mfa\MfaProviders;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
@@ -74,8 +75,8 @@ final class MfaChallengesTest extends TestCase
     public function lifetimeMustStayWithinBounds(int $seconds, bool $valid): void
     {
         if (!$valid) {
-            $this->expectException(ConfigurationException::class);
-            $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+            $this->expectException(InvalidPolicyException::class);
+            $this->expectExceptionCode(InvalidPolicyException::CODE);
             $this->expectExceptionMessage('MfaChallenges: the lifetime (s) must be between 60 and 900');
         }
 
@@ -112,8 +113,8 @@ final class MfaChallengesTest extends TestCase
     #[Test]
     public function twoProvidersForOneMethodAreRefused(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
+        $this->expectException(InvalidValueException::class);
+        $this->expectExceptionCode(InvalidValueException::CODE);
         $this->expectExceptionMessage('MfaProviders: two providers serve the same key');
 
         new MfaProviders(new FakeMfaProvider(MfaMethod::Totp), new FakeMfaProvider(MfaMethod::Totp));

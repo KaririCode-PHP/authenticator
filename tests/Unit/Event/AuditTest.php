@@ -12,9 +12,10 @@ use KaririCode\Authenticator\Event\EventSink;
 use KaririCode\Authenticator\Event\LoginFailed;
 use KaririCode\Authenticator\Event\LoginSucceeded;
 use KaririCode\Authenticator\Event\SecondFactorRequested;
-use KaririCode\Authenticator\Exception\AccountLockedException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Integration\PsrAuditLogger;
+use KaririCode\Authenticator\Exception\AccountPermanentlyLockedException;
+use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
+use KaririCode\Authenticator\Integration\LoginAuditTrail;
 use KaririCode\Authenticator\Tests\Fixture\RecordingLogger;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use PHPUnit\Framework\Attributes\Test;
@@ -53,7 +54,7 @@ final class AuditTest extends TestCase
     {
         $logger = new RecordingLogger();
 
-        (new PsrAuditLogger($logger))(new LoginSucceeded(new Identity('u-1', AuthenticationScheme::Password), AuthenticationLevel::Mfa, 'mfa:totp', self::context()));
+        (new LoginAuditTrail($logger))(new LoginSucceeded(new Identity('u-1', AuthenticationScheme::Password), AuthenticationLevel::Mfa, 'mfa:totp', self::context()));
 
         self::assertSame([[LogLevel::INFO, 'login succeeded', ['event' => 'login.succeeded', 'subject' => 'u-1', 'provider' => 'mfa:totp', 'level' => 'Mfa', ...self::CONTEXT]]], $logger->records);
     }
@@ -63,11 +64,11 @@ final class AuditTest extends TestCase
     {
         $logger = new RecordingLogger();
 
-        (new PsrAuditLogger($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::failed(LoginFailedException::invalidCredentials()), self::context()));
+        (new LoginAuditTrail($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::failed(LoginDeniedException::invalidCredentials()), self::context()));
 
         self::assertSame([[LogLevel::WARNING, 'login failed', [
             'event' => 'login.failed', 'account' => 'ana@example.com', 'provider' => 'password', 'status' => 'Failed',
-            'code' => LoginFailedException::INVALID_CREDENTIALS, 'locked_until' => null, ...self::CONTEXT,
+            'code' => LoginDeniedException::CODE, 'locked_until' => null, ...self::CONTEXT,
         ]]], $logger->records);
     }
 
@@ -76,7 +77,7 @@ final class AuditTest extends TestCase
     {
         $logger = new RecordingLogger();
 
-        (new PsrAuditLogger($logger))(new LoginFailed('u-1', 'ldap', LoginResult::mfaRequired('kmc_x'), self::context()));
+        (new LoginAuditTrail($logger))(new LoginFailed('u-1', 'ldap', LoginResult::mfaRequired('kmc_x'), self::context()));
 
         self::assertNull($logger->records[0][2]['code']);
         self::assertSame('MfaRequired', $logger->records[0][2]['status']);
@@ -88,11 +89,11 @@ final class AuditTest extends TestCase
         $logger = new RecordingLogger();
         $until = new \DateTimeImmutable('2027-01-01T10:00:00+00:00');
 
-        (new PsrAuditLogger($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::accountLocked(AccountLockedException::temporarily($until)), self::context()));
-        (new PsrAuditLogger($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::accountLocked(AccountLockedException::permanently()), self::context()));
+        (new LoginAuditTrail($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::accountLocked(AccountTemporarilyLockedException::until($until)), self::context()));
+        (new LoginAuditTrail($logger))(new LoginFailed('ana@example.com', 'password', LoginResult::accountLocked(AccountPermanentlyLockedException::untilUnlocked()), self::context()));
 
         self::assertSame('2027-01-01T10:00:00+00:00', $logger->records[0][2]['locked_until']);
-        self::assertSame(AccountLockedException::TEMPORARILY, $logger->records[0][2]['code']);
+        self::assertSame(AccountTemporarilyLockedException::CODE, $logger->records[0][2]['code']);
         self::assertNull($logger->records[1][2]['locked_until']);
     }
 
@@ -101,7 +102,7 @@ final class AuditTest extends TestCase
     {
         $logger = new RecordingLogger();
 
-        (new PsrAuditLogger($logger))(new SecondFactorRequested('u-1', 'password', self::context()));
+        (new LoginAuditTrail($logger))(new SecondFactorRequested('u-1', 'password', self::context()));
 
         self::assertSame([[LogLevel::INFO, 'second factor requested', ['event' => 'login.second_factor', 'subject' => 'u-1', 'provider' => 'password', ...self::CONTEXT]]], $logger->records);
     }
@@ -111,7 +112,7 @@ final class AuditTest extends TestCase
     {
         $logger = new RecordingLogger();
 
-        (new PsrAuditLogger($logger))(new \stdClass());
+        (new LoginAuditTrail($logger))(new \stdClass());
 
         self::assertSame([], $logger->records);
     }

@@ -8,7 +8,7 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Session\Sessions;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\SessionPolicy;
@@ -164,8 +164,8 @@ final class SessionsTest extends TestCase
     #[Test]
     public function policyRefusesTimeoutsOutOfBounds(int $idle, int $absolute): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+        $this->expectException(InvalidPolicyException::class);
+        $this->expectExceptionCode(InvalidPolicyException::CODE);
         $this->expectExceptionMessage('SessionPolicy: the timeouts need 60 <= idle <= absolute <= 2592000 seconds');
 
         new SessionPolicy($idle, $absolute);

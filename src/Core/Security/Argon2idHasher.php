@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Security;
 
 use KaririCode\Authenticator\Contract\PasswordHasher;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 
 /**
@@ -74,7 +74,7 @@ final readonly class Argon2idHasher implements PasswordHasher
     private static function bounded(string $parameter, int $value, int $minimum, int $maximum): void
     {
         if ($value < $minimum || $value > $maximum) {
-            throw ConfigurationException::policyOutsideRange(policy: 'Argon2idHasher', setting: $parameter, minimum: $minimum, maximum: $maximum);
+            throw InvalidPolicyException::outsideRange(policy: 'Argon2idHasher', setting: $parameter, minimum: $minimum, maximum: $maximum);
         }
     }
 }

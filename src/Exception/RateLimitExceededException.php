@@ -11,7 +11,7 @@ use KaririCode\Contract\Exception\ResourceExhausted;
  *
  * ARFA 1.3 P5 (Continuous Observability): login throttling has its own
  * code, and the wait travels with the exception for Retry-After; wrong
- * second-factor codes lock instead (AccountLockedException).
+ * second-factor codes lock instead (AccountTemporarilyLockedException).
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8870–8879.
  *
@@ -36,17 +36,17 @@ use KaririCode\Contract\Exception\ResourceExhausted;
  */
 final class RateLimitExceededException extends AuthenticatorException implements ResourceExhausted
 {
-    public const int LOGIN = 8870;
+    public const int CODE = 8870;
 
-    private function __construct(string $message, int $code, public readonly int $retryAfterSeconds)
+    private function __construct(string $message, public readonly int $retryAfterSeconds)
     {
-        parent::__construct($message, $code);
+        parent::__construct($message, self::CODE);
     }
 
     public static function login(int $retryAfterSeconds): self
     {
         $seconds = max(1, $retryAfterSeconds);
 
-        return new self(message: sprintf('Too many login attempts; retry after %d s', $seconds), code: self::LOGIN, retryAfterSeconds: $seconds);
+        return new self(message: sprintf('Too many login attempts; retry after %d s', $seconds), retryAfterSeconds: $seconds);
     }
 }

@@ -14,7 +14,7 @@ use KaririCode\Authenticator\Core\Validator\ChainValidator;
 use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidRealmException;
 use KaririCode\Authenticator\Integration\HttpAuthenticationMiddleware;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
@@ -143,8 +143,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     #[Test]
     public function realmIsValidatedAtConstruction(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_REALM);
+        $this->expectException(InvalidRealmException::class);
+        $this->expectExceptionCode(InvalidRealmException::CODE);
 
         $this->middleware(realm: 'api", error="x');
     }

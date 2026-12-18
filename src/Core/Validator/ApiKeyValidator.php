@@ -9,7 +9,7 @@ use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
 use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidApiKeyEntryException;
 
 /**
  * Checks API keys against stored SHA-256 digests; supports rotation.
@@ -58,7 +58,7 @@ final readonly class ApiKeyValidator implements TokenValidator
      * @param array<array-key, array{hash?: mixed, roles?: list<string>, scopes?: list<string>}> $keys
      *        Key ID → entry; 'hash' is hash('sha256', $plaintextKey) in hex (any case)
      *
-     * @throws ConfigurationException 8405 when an entry has no valid SHA-256 hex digest
+     * @throws InvalidApiKeyEntryException when an entry has no valid SHA-256 hex digest
      */
     public function __construct(array $keys)
     {
@@ -66,7 +66,7 @@ final readonly class ApiKeyValidator implements TokenValidator
         foreach ($keys as $keyId => $entry) {
             $hash = $entry['hash'] ?? null;
             if (!is_string($hash) || preg_match('/^[a-fA-F0-9]{64}$/', $hash) !== 1) {
-                throw ConfigurationException::apiKeyHashNotSha256((string) $keyId);
+                throw InvalidApiKeyEntryException::hashNotSha256((string) $keyId);
             }
 
             $store[$keyId] = [
@@ -84,7 +84,7 @@ final readonly class ApiKeyValidator implements TokenValidator
      *
      * @param array<array-key, string|array{key: string, roles?: list<string>, scopes?: list<string>}> $keys
      *
-     * @throws ConfigurationException 8405 for an empty key
+     * @throws InvalidApiKeyEntryException for an empty key
      */
     public static function fromPlaintext(#[\SensitiveParameter] array $keys): self
     {
@@ -92,7 +92,7 @@ final readonly class ApiKeyValidator implements TokenValidator
         foreach ($keys as $keyId => $entry) {
             $plaintext = is_string($entry) ? $entry : $entry['key'];
             if ($plaintext === '') {
-                throw ConfigurationException::emptyApiKey((string) $keyId);
+                throw InvalidApiKeyEntryException::emptyKey((string) $keyId);
             }
 
             $entries[$keyId] = [

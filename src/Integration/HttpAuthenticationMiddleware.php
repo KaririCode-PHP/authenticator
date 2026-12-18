@@ -8,7 +8,7 @@ use KaririCode\Authenticator\Contract\Authenticator;
 use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidRealmException;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -64,7 +64,7 @@ final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
      * @param bool   $optional Let requests without any credential through as anonymous
      * @param string $realm    Realm announced in WWW-Authenticate challenges
      *
-     * @throws ConfigurationException 8407 when the realm cannot be sent as a quoted-string
+     * @throws InvalidRealmException when the realm cannot be sent as a quoted-string
      */
     public function __construct(
         private Authenticator $authenticator,
@@ -73,7 +73,7 @@ final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
         private string $realm = 'api',
     ) {
         if ($realm === '' || preg_match('/["\\\\\x00-\x1F\x7F]/', $realm) === 1) {
-            throw ConfigurationException::unprintableRealm();
+            throw InvalidRealmException::unprintable();
         }
     }
 

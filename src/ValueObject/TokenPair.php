@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\ValueObject;
 
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * An access token and the refresh token that renews it.
@@ -40,7 +40,7 @@ final readonly class TokenPair
         public AuthToken $refreshToken,
     ) {
         if ($accessToken->type === TokenType::Refresh || $refreshToken->type !== TokenType::Refresh) {
-            throw ConfigurationException::tokenPairOutOfOrder();
+            throw InvalidValueException::tokenPairOutOfOrder();
         }
     }
 }

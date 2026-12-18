@@ -7,7 +7,7 @@ namespace KaririCode\Authenticator\Core\Mfa;
 use KaririCode\Authenticator\Contract\OpaqueTokenStorage;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use Psr\Clock\ClockInterface;
 
@@ -52,7 +52,7 @@ final readonly class MfaChallenges
         private ?ClockInterface $clock = null,
     ) {
         if ($lifetimeSeconds < 60 || $lifetimeSeconds > 900) {
-            throw ConfigurationException::policyOutsideRange(policy: 'MfaChallenges', setting: 'lifetime (s)', minimum: 60, maximum: 900);
+            throw InvalidPolicyException::outsideRange(policy: 'MfaChallenges', setting: 'lifetime (s)', minimum: 60, maximum: 900);
         }
     }
 

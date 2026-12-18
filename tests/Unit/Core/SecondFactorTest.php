@@ -16,8 +16,11 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\InvalidMfaCodeException;
+use KaririCode\Authenticator\Exception\LoginContextExpiredException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Exception\MfaFailedException;
+use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
@@ -193,20 +196,20 @@ final class SecondFactorTest extends TestCase
     {
         self::assertSame(LoginStatus::Failed, $result->status);
         self::assertInstanceOf(LoginFailedException::class, $result->failure);
-        self::assertSame(LoginFailedException::CONTEXT_EXPIRED, $result->failure->getCode());
+        self::assertSame(LoginContextExpiredException::CODE, $result->failure->getCode());
     }
 
     private static function assertNotEnrolled(LoginResult $result): void
     {
         self::assertSame(LoginStatus::Failed, $result->status);
-        self::assertSame(MfaFailedException::NOT_ENROLLED, $result->failure?->getCode());
+        self::assertSame(MfaNotEnrolledException::CODE, $result->failure?->getCode());
     }
 
     private static function assertWrongCode(LoginResult $result): void
     {
         self::assertSame(LoginStatus::Failed, $result->status);
         self::assertInstanceOf(MfaFailedException::class, $result->failure);
-        self::assertSame(MfaFailedException::INVALID_CODE, $result->failure->getCode());
+        self::assertSame(InvalidMfaCodeException::CODE, $result->failure->getCode());
     }
 
     private static function assertLocked(LoginResult $result): void

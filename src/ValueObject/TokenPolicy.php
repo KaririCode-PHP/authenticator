@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 
 /**
  * How long access and refresh tokens live and which identity claims an
@@ -49,12 +49,12 @@ final readonly class TokenPolicy
         public array $copiedClaims = ['tid', 'email', 'auth_time'],
     ) {
         if ($accessSeconds < 1 || $accessSeconds >= $refreshSeconds || $refreshSeconds > self::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::tokenLifetimesOutOfOrder(self::MAX_LIFETIME_SECONDS);
+            throw InvalidPolicyException::tokenLifetimesOutOfOrder(self::MAX_LIFETIME_SECONDS);
         }
 
         $reserved = array_values(array_intersect($copiedClaims, self::REGISTERED));
         if ($reserved !== []) {
-            throw ConfigurationException::reservedClaim($reserved[0]);
+            throw InvalidPolicyException::reservedClaim($reserved[0]);
         }
     }
 }

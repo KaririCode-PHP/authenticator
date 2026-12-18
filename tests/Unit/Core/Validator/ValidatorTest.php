@@ -15,6 +15,8 @@ use KaririCode\Authenticator\Core\Validator\ClientCertValidator;
 use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidApiKeyEntryException;
+use KaririCode\Authenticator\Exception\InvalidUserEntryException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use PHPUnit\Framework\Attributes\Test;
@@ -378,8 +380,8 @@ final class ValidatorTest extends TestCase
     #[Test]
     public function apiKeyConstructorRejectsMalformedHash(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_API_KEY_ENTRY);
+        $this->expectException(InvalidApiKeyEntryException::class);
+        $this->expectExceptionCode(InvalidApiKeyEntryException::CODE);
 
         new ApiKeyValidator(['k' => ['hash' => 'not-a-sha256']]);
     }
@@ -387,7 +389,7 @@ final class ValidatorTest extends TestCase
     #[Test]
     public function apiKeyFromPlaintextRejectsEmptyKey(): void
     {
-        $this->expectExceptionCode(ConfigurationException::INVALID_API_KEY_ENTRY);
+        $this->expectExceptionCode(InvalidApiKeyEntryException::CODE);
 
         ApiKeyValidator::fromPlaintext(['k' => '']);
     }
@@ -406,7 +408,7 @@ final class ValidatorTest extends TestCase
     #[Test]
     public function basicFromHashMapRejectsEntryWithoutHash(): void
     {
-        $this->expectExceptionCode(ConfigurationException::INVALID_USER_ENTRY);
+        $this->expectExceptionCode(InvalidUserEntryException::CODE);
 
         BasicValidator::fromHashMap(['alice' => ['hash' => 'plaintext-password']]);
     }
@@ -467,7 +469,7 @@ final class ValidatorTest extends TestCase
                 new ApiKeyValidator(['k' => ['hash' => $invalid]]);
                 self::fail("accepted {$invalid}");
             } catch (ConfigurationException $e) {
-                self::assertSame(ConfigurationException::INVALID_API_KEY_ENTRY, $e->getCode());
+                self::assertSame(InvalidApiKeyEntryException::CODE, $e->getCode());
             }
         }
     }

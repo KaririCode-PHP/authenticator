@@ -9,8 +9,9 @@ use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
-use KaririCode\Authenticator\Exception\AccountLockedException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\AccountPermanentlyLockedException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -52,10 +53,10 @@ final class LoginResultTest extends TestCase
     #[Test]
     public function failuresCarryTheirReasonAndNoIdentity(): void
     {
-        $lock = AccountLockedException::permanently();
+        $lock = AccountPermanentlyLockedException::untilUnlocked();
         $limit = RateLimitExceededException::login(10);
-        $failure = LoginFailedException::invalidCredentials();
-        $outage = LoginFailedException::providerFailed('password', new \LogicException('down'));
+        $failure = LoginDeniedException::invalidCredentials();
+        $outage = LoginProviderFailedException::unavailable('password', new \LogicException('down'));
 
         $results = [
             [LoginResult::failed($failure), LoginStatus::Failed, $failure],
@@ -77,7 +78,7 @@ final class LoginResultTest extends TestCase
     #[Test]
     public function dumpNamesTheStatusAndLevel(): void
     {
-        $failure = LoginFailedException::invalidCredentials();
+        $failure = LoginDeniedException::invalidCredentials();
         $dump = LoginResult::failed($failure)->__debugInfo();
 
         self::assertSame('Failed', $dump['status']);

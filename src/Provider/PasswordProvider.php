@@ -9,7 +9,7 @@ use KaririCode\Authenticator\Contract\PasswordHasher;
 use KaririCode\Authenticator\Contract\UserProvider;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use Psr\Clock\ClockInterface;
@@ -21,7 +21,7 @@ use Psr\Clock\ClockInterface;
  * are injected.
  *
  * Spec v4.3.3: final provider for the key `password`. Every refusal is the
- * same LoginFailedException::invalidCredentials() (8800), and an unknown
+ * same LoginDeniedException::invalidCredentials() (8800), and an unknown
  * account, or one without a password, still costs one hash verification
  * against a decoy, so neither the answer nor its timing tells whether the
  * account exists. A correct password stored with outdated parameters is
@@ -71,7 +71,7 @@ final class PasswordProvider implements LoginProvider
     public function login(Credentials $credentials): LoginResult
     {
         if (!$credentials->isWellFormed()) {
-            return LoginResult::failed(LoginFailedException::invalidCredentials());
+            return LoginResult::failed(LoginDeniedException::invalidCredentials());
         }
 
         $account = $this->users->findByPrincipal($credentials->principal);
@@ -79,11 +79,11 @@ final class PasswordProvider implements LoginProvider
         if ($account === null || $hash === null) {
             $this->hasher->verify($credentials->secret, $this->decoy());
 
-            return LoginResult::failed(LoginFailedException::invalidCredentials());
+            return LoginResult::failed(LoginDeniedException::invalidCredentials());
         }
 
         if (!$this->hasher->verify($credentials->secret, $hash)) {
-            return LoginResult::failed(LoginFailedException::invalidCredentials());
+            return LoginResult::failed(LoginDeniedException::invalidCredentials());
         }
 
         if ($this->hasher->needsRehash($hash)) {

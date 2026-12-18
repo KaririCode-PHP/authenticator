@@ -6,8 +6,9 @@ namespace KaririCode\Authenticator\Tests\Unit\ValueObject;
 
 use KaririCode\Authenticator\Core\Result\RefreshResult;
 use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\AccountNotFoundException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPair;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
@@ -117,8 +118,8 @@ final class TokenValueTest extends TestCase
         try {
             new TokenPolicy(copiedClaims: ['email', 'sub', 'exp']);
             self::fail('expected a refusal');
-        } catch (ConfigurationException $refused) {
-            self::assertSame(['TokenPolicy: a claim the issuer sets cannot be copied', 'sub'], [$refused->getMessage(), $refused->entry]);
+        } catch (InvalidPolicyException $refused) {
+            self::assertSame(['TokenPolicy: a claim the issuer sets cannot be copied', 'sub'], [$refused->getMessage(), $refused->claim]);
         }
     }
 
@@ -128,7 +129,7 @@ final class TokenValueTest extends TestCase
     public function refreshResultHoldsEitherTokensOrAFailure(): void
     {
         $pair = new TokenPair(new AuthToken('a', TokenType::Jwt, new \DateTimeImmutable(), 'j1'), new AuthToken('r', TokenType::Refresh, new \DateTimeImmutable(), 'j2'));
-        $failure = LoginFailedException::accountNotFound();
+        $failure = AccountNotFoundException::forPrincipal();
 
         self::assertSame([$pair, null, true], [RefreshResult::succeeded($pair)->tokens, RefreshResult::succeeded($pair)->failure, RefreshResult::succeeded($pair)->isSuccess()]);
         self::assertSame([null, $failure, false], [RefreshResult::failed($failure)->tokens, RefreshResult::failed($failure)->failure, RefreshResult::failed($failure)->isSuccess()]);

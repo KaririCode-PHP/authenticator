@@ -9,7 +9,7 @@ use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Core\Credential\BasicCredential;
 use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidUserEntryException;
 
 /**
  * Checks HTTP Basic credentials through a verifier closure.
@@ -60,7 +60,7 @@ final readonly class BasicValidator implements TokenValidator
      *
      * @param array<array-key, array{hash?: mixed, roles?: list<string>, scopes?: list<string>}> $users
      *
-     * @throws ConfigurationException 8406 when an entry has no recognizable password hash
+     * @throws InvalidUserEntryException when an entry has no recognizable password hash
      */
     public static function fromHashMap(#[\SensitiveParameter] array $users): self
     {
@@ -68,7 +68,7 @@ final readonly class BasicValidator implements TokenValidator
         foreach ($users as $username => $entry) {
             $hash = $entry['hash'] ?? null;
             if (!is_string($hash) || password_get_info($hash)['algo'] === null) {
-                throw ConfigurationException::userEntryWithoutHash((string) $username);
+                throw InvalidUserEntryException::withoutHash((string) $username);
             }
 
             $hashes[(string) $username] = $hash;

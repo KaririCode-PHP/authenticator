@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 
 /**
  * How long a server-side session lives: idle and in total.
@@ -39,7 +39,7 @@ final readonly class SessionPolicy
         public int $absoluteSeconds = 86400,
     ) {
         if ($idleSeconds < 60 || $idleSeconds > $absoluteSeconds || $absoluteSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::sessionTimeoutsOutOfOrder(TokenPolicy::MAX_LIFETIME_SECONDS);
+            throw InvalidPolicyException::sessionTimeoutsOutOfOrder(TokenPolicy::MAX_LIFETIME_SECONDS);
         }
     }
 }

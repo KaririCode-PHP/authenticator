@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\ValueObject;
 
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * A token the login layer issued: its value, purpose, expiry and identifier.
@@ -45,11 +45,11 @@ final readonly class AuthToken
         public ?string $jti = null,
     ) {
         if ($value === '') {
-            throw ConfigurationException::emptyValue(subject: 'AuthToken', setting: 'value');
+            throw InvalidValueException::empty(subject: 'AuthToken', setting: 'value');
         }
 
         if ($type->requiresJti() && ($jti === null || $jti === '')) {
-            throw ConfigurationException::jtiRequired('AuthToken');
+            throw InvalidValueException::jtiRequired('AuthToken');
         }
     }
 

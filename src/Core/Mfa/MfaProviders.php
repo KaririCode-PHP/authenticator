@@ -6,7 +6,7 @@ namespace KaririCode\Authenticator\Core\Mfa;
 
 use KaririCode\Authenticator\Contract\MfaProvider;
 use KaririCode\Authenticator\Enum\MfaMethod;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * The second factors an application offers, by method.
@@ -45,7 +45,7 @@ final readonly class MfaProviders
         foreach ($providers as $provider) {
             $method = $provider->method()->name;
             if (isset($byMethod[$method])) {
-                throw ConfigurationException::duplicateProvider(subject: 'MfaProviders', provider: $method);
+                throw InvalidValueException::duplicateProvider(subject: 'MfaProviders', provider: $method);
             }
 
             $byMethod[$method] = $provider;

@@ -23,7 +23,11 @@ use KaririCode\Authenticator\Event\LoginFailed;
 use KaririCode\Authenticator\Event\LoginSucceeded;
 use KaririCode\Authenticator\Event\SecondFactorRequested;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\LoginContextExpiredException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Provider\PasswordProvider;
@@ -104,7 +108,7 @@ final class LoginOrchestratorTest extends TestCase
         $result = $this->login()->login(new Credentials("  \t", self::PASSWORD), $this->context);
 
         self::assertSame(LoginStatus::Failed, $result->status);
-        self::assertSame(LoginFailedException::INVALID_CREDENTIALS, $result->failure?->getCode());
+        self::assertSame(LoginDeniedException::CODE, $result->failure?->getCode());
         self::assertSame([], $this->users->lookups);
         self::assertSame([[], []], [$this->addresses->used, $this->principals->used]);
         self::assertFailedEvent('', 'password', LoginStatus::Failed);
@@ -155,7 +159,7 @@ final class LoginOrchestratorTest extends TestCase
 
         self::assertSame(LoginStatus::ProviderUnavailable, $result->status);
         self::assertInstanceOf(ConfigurationException::class, $result->failure);
-        self::assertSame(ConfigurationException::PROVIDER_NOT_REGISTERED, $result->failure->getCode());
+        self::assertSame(ProviderNotRegisteredException::CODE, $result->failure->getCode());
         self::assertSame([[], []], [$this->addresses->used, $this->principals->used]);
         self::assertFailedEvent('ana@example.com', 'radius', LoginStatus::ProviderUnavailable);
     }
@@ -169,7 +173,7 @@ final class LoginOrchestratorTest extends TestCase
 
         self::assertSame(LoginStatus::ProviderUnavailable, $result->status);
         self::assertInstanceOf(LoginFailedException::class, $result->failure);
-        self::assertSame(LoginFailedException::PROVIDER_FAILED, $result->failure->getCode());
+        self::assertSame(LoginProviderFailedException::CODE, $result->failure->getCode());
         self::assertSame($cause, $result->failure->getPrevious());
         self::assertSame([[], []], [$this->addresses->used, $this->principals->used]);
     }
@@ -212,7 +216,7 @@ final class LoginOrchestratorTest extends TestCase
     {
         $result = $this->login(secondFactor: $this->secondFactor())->completeMfa('kmc_unknown', MfaMethod::Totp, '123456', $this->context);
 
-        self::assertSame(LoginFailedException::CONTEXT_EXPIRED, $result->failure?->getCode());
+        self::assertSame(LoginContextExpiredException::CODE, $result->failure?->getCode());
         self::assertFailedEvent('', 'mfa:totp', LoginStatus::Failed);
     }
 
@@ -222,7 +226,7 @@ final class LoginOrchestratorTest extends TestCase
         $result = $this->login()->completeMfa('kmc_any', MfaMethod::BackupCode, '1234', $this->context);
 
         self::assertSame(LoginStatus::ProviderUnavailable, $result->status);
-        self::assertSame(ConfigurationException::PROVIDER_NOT_REGISTERED, $result->failure?->getCode());
+        self::assertSame(ProviderNotRegisteredException::CODE, $result->failure?->getCode());
         self::assertInstanceOf(ConfigurationException::class, $result->failure);
         self::assertSame('mfa:backupcode', $result->failure->provider);
         self::assertFailedEvent('', 'mfa:backupcode', LoginStatus::ProviderUnavailable);
@@ -250,7 +254,7 @@ final class LoginOrchestratorTest extends TestCase
         self::assertInstanceOf(SecondFactorRequested::class, $this->events[0]);
         self::assertSame(['u-1', 'social:google'], [$this->events[0]->subject, $this->events[0]->provider]);
 
-        $refused = LoginResult::failed(LoginFailedException::contextExpired());
+        $refused = LoginResult::failed(LoginContextExpiredException::mustRestart());
         self::assertSame($refused, $login->afterFirstFactor($refused, 'social:google', $this->context));
         self::assertFailedEvent('', 'social:google', LoginStatus::Failed);
     }

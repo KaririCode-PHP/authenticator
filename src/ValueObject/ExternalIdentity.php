@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * Who signed in at an external identity provider, as that provider tells
@@ -47,11 +47,11 @@ final readonly class ExternalIdentity
         public array $claims = [],
     ) {
         if ($provider === '') {
-            throw ConfigurationException::emptyValue(subject: 'ExternalIdentity', setting: 'provider');
+            throw InvalidValueException::empty(subject: 'ExternalIdentity', setting: 'provider');
         }
 
         if ($externalId === '') {
-            throw ConfigurationException::emptyValue(subject: 'ExternalIdentity', setting: 'external identifier');
+            throw InvalidValueException::empty(subject: 'ExternalIdentity', setting: 'external identifier');
         }
     }
 }

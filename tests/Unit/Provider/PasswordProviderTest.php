@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Provider\PasswordProvider;
 use KaririCode\Authenticator\Tests\Fixture\CheapHasher;
@@ -127,6 +128,6 @@ final class PasswordProviderTest extends TestCase
         self::assertSame(LoginStatus::Failed, $result->status);
         self::assertNull($result->identity);
         self::assertInstanceOf(LoginFailedException::class, $result->failure);
-        self::assertSame(LoginFailedException::INVALID_CREDENTIALS, $result->failure->getCode());
+        self::assertSame(LoginDeniedException::CODE, $result->failure->getCode());
     }
 }

@@ -7,7 +7,7 @@ namespace KaririCode\Authenticator\Core;
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
-use KaririCode\Authenticator\Exception\AccountLockedException;
+use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use KaririCode\Contract\Resilience\RateLimitDecision;
 use KaririCode\Contract\Resilience\RateLimiter;
@@ -67,7 +67,7 @@ final readonly class LoginGuard
 
         $lockedUntil = $this->lockout->lockedUntil($principal);
 
-        return $lockedUntil === null ? null : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+        return $lockedUntil === null ? null : LoginResult::accountLocked(AccountTemporarilyLockedException::until($lockedUntil));
     }
 
     /** Charges a failed attempt; the answer is the lock it started, or the failure as given. */
@@ -81,7 +81,7 @@ final readonly class LoginGuard
         $this->principals->attempt(self::key('principal', $principal));
         $lockedUntil = $this->lockout->recordFailure($principal);
 
-        return $lockedUntil === null ? $failure : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+        return $lockedUntil === null ? $failure : LoginResult::accountLocked(AccountTemporarilyLockedException::until($lockedUntil));
     }
 
     public function succeeded(string $principal): void
