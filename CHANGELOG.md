@@ -40,9 +40,9 @@ Codes stay; messages change only for 8801.
   `LoginProviderFailedException` (8805) and `BreachCheckUnavailableException`
   (8892) are `Runtime`; `ForeignIdentityException` (8801) is `Configuration`
   (ADR-014).
-- **Breaking:** 8801 says what happened: `ForeignIdentityException::
-  returnedBy()`, "The login provider answered with the identity of another
-  provider".
+- **Breaking:** 8801 says what happened:
+  `ForeignIdentityException::returnedBy()`, "The login provider answered
+  with the identity of another provider".
 - **Breaking:** `Integration\PsrAuditLogger` is `Integration\LoginAuditTrail`.
 - **Breaking:** `TokenRevokedException::REFRESH_REUSE` and
   `RateLimitExceededException::LOGIN` are `CODE`.
