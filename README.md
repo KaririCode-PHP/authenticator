@@ -113,7 +113,11 @@ $identity->hasRole('admin');   // bool
 ```
 
 Without a token the client receives `401` with `WWW-Authenticate: Bearer
-realm="orders"`; with an invalid one, `error="invalid_token"` is added.
+realm="orders"`; with an invalid one, `error="invalid_token"` is added. The
+body is RFC 9457 problem details, the format of every other error of the
+pipeline (`{"type":"about:blank","title":"Unauthorized","status":401,"detail":"Authentication required"}`),
+with `Cache-Control: no-store`; it names no reason more precise than the
+detail, so a forged token cannot be told from a revoked one.
 
 ### Log users in
 

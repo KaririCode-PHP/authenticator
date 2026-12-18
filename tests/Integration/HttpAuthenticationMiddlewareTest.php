@@ -65,7 +65,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('Bearer realm="api"', $response->getHeaderLine('WWW-Authenticate'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        self::assertSame('{"error":"unauthorized","message":"Authentication required"}', (string) $response->getBody());
+        self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame('{"type":"about:blank","title":"Unauthorized","status":401,"detail":"Authentication required"}', (string) $response->getBody());
     }
 
     #[Test]
@@ -77,7 +78,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
 
         self::assertSame(401, $response->getStatusCode());
         self::assertSame('Bearer realm="api", error="invalid_token"', $response->getHeaderLine('WWW-Authenticate'));
-        self::assertSame('{"error":"unauthorized","message":"Authentication failed"}', (string) $response->getBody());
+        self::assertSame('{"type":"about:blank","title":"Unauthorized","status":401,"detail":"Authentication failed"}', (string) $response->getBody(), 'no code that would tell a forged token from a revoked one');
     }
 
     #[Test]
@@ -137,7 +138,8 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
 
         self::assertSame(503, $response->getStatusCode());
         self::assertFalse($response->hasHeader('WWW-Authenticate'));
-        self::assertSame('{"error":"unavailable","message":"Authentication service unavailable"}', (string) $response->getBody());
+        self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
+        self::assertSame('{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"Authentication service unavailable"}', (string) $response->getBody());
     }
 
     #[Test]
