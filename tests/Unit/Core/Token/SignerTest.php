@@ -12,6 +12,8 @@ use KaririCode\Authenticator\Core\Token\JwtSigner;
 use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 use KaririCode\Authenticator\Tests\Fixture\Keys;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -49,8 +51,8 @@ final class SignerTest extends TestCase
     #[Test]
     public function hmacSecretShorterThanTheHashIsRefused(string $algorithm, int $minimum): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::UNUSABLE_SIGNING_KEY);
+        $this->expectException(UnusableSigningKeyException::class);
+        $this->expectExceptionCode(UnusableSigningKeyException::CODE);
         $this->expectExceptionMessage(sprintf('%s signing key: the secret needs at least %d bytes (RFC 7518 §3.2)', $algorithm, $minimum));
 
         new HmacJwtSigner(str_repeat('k', $minimum - 1), $algorithm);
@@ -64,8 +66,8 @@ final class SignerTest extends TestCase
         self::assertSame(['HS256', 'default'], [$signer->algorithm(), $signer->keyId()]);
         self::assertSame(['algorithm' => 'HS256', 'keyId' => 'default', 'secret' => '[REDACTED]'], $signer->__debugInfo());
         self::assertStringNotContainsString(str_repeat('k', 32), print_r($signer, true));
-        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'RS256'), ConfigurationException::UNSUPPORTED_ALGORITHM, 'The JWT algorithm is not supported; supported: HS256, HS384, HS512');
-        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'HS256', ''), ConfigurationException::UNUSABLE_SIGNING_KEY);
+        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'RS256'), UnsupportedSigningAlgorithmException::CODE, 'The JWT algorithm is not supported; supported: HS256, HS384, HS512');
+        self::assertRefused(static fn(): HmacJwtSigner => new HmacJwtSigner(str_repeat('k', 32), 'HS256', ''), UnusableSigningKeyException::CODE);
     }
 
     // ── OpenSslJwtSigner ─────────────────────────────────────────────────
@@ -141,7 +143,7 @@ final class SignerTest extends TestCase
         $signer = new OpenSslJwtSigner(Keys::encryptedRsa('s3cret'), 'RS256', 'k1', 's3cret');
 
         self::assertValidates($signer);
-        self::assertRefused(static fn(): OpenSslJwtSigner => new OpenSslJwtSigner(Keys::encryptedRsa('s3cret'), 'RS256', 'k1', 'wrong'), ConfigurationException::UNUSABLE_SIGNING_KEY);
+        self::assertRefused(static fn(): OpenSslJwtSigner => new OpenSslJwtSigner(Keys::encryptedRsa('s3cret'), 'RS256', 'k1', 'wrong'), UnusableSigningKeyException::CODE);
     }
 
     /**
@@ -168,8 +170,8 @@ final class SignerTest extends TestCase
             default => Keys::ec($key),
         };
 
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::UNUSABLE_SIGNING_KEY);
+        $this->expectException(UnusableSigningKeyException::class);
+        $this->expectExceptionCode(UnusableSigningKeyException::CODE);
         $this->expectExceptionMessage($message);
 
         new OpenSslJwtSigner($pem, $algorithm, $keyId);
@@ -178,7 +180,7 @@ final class SignerTest extends TestCase
     #[Test]
     public function unsupportedAlgorithmIsRefused(): void
     {
-        $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
+        $this->expectExceptionCode(UnsupportedSigningAlgorithmException::CODE);
         $this->expectExceptionMessage('The JWT algorithm is not supported; supported: RS256, RS384, RS512, ES256, ES384, ES512');
 
         try {

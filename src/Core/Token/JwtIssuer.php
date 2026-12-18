@@ -8,7 +8,7 @@ use KaririCode\Authenticator\Contract\ReplayGuard;
 use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use Psr\Clock\ClockInterface;
@@ -54,11 +54,11 @@ final readonly class JwtIssuer
         private ?ClockInterface $clock = null,
     ) {
         if ($issuer === '') {
-            throw ConfigurationException::emptyValue(subject: 'JwtIssuer', setting: 'issuer (RFC 8725 §3.8)');
+            throw InvalidValueException::empty(subject: 'JwtIssuer', setting: 'issuer (RFC 8725 §3.8)');
         }
 
         if ($audience === '') {
-            throw ConfigurationException::emptyValue(subject: 'JwtIssuer', setting: 'audience (RFC 8725 §3.9)');
+            throw InvalidValueException::empty(subject: 'JwtIssuer', setting: 'audience (RFC 8725 §3.9)');
         }
     }
 
@@ -67,9 +67,9 @@ final readonly class JwtIssuer
      */
     public function issue(TokenType $type, string $subject, array $claims, int $lifetimeSeconds): AuthToken
     {
-        $typ = $type->jwtType() ?? throw ConfigurationException::notAJwt();
+        $typ = $type->jwtType() ?? throw InvalidValueException::notAJwt();
         if ($lifetimeSeconds < 1 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::valueOutsideRange(subject: 'JwtIssuer', setting: 'lifetime (s)', minimum: 1, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
+            throw InvalidValueException::outsideRange(subject: 'JwtIssuer', setting: 'lifetime (s)', minimum: 1, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
         }
 
         $now = ($this->clock?->now() ?? new \DateTimeImmutable())->getTimestamp();
@@ -95,7 +95,7 @@ final readonly class JwtIssuer
                 allowedAlgorithms: [$this->signer->algorithm()],
                 issuer: $this->issuer,
                 audiences: [$this->audience],
-                tokenType: $type->jwtType() ?? throw ConfigurationException::notAJwt(),
+                tokenType: $type->jwtType() ?? throw InvalidValueException::notAJwt(),
             ),
             replayGuard: $replayGuard,
             clock: $this->clock,

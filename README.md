@@ -64,7 +64,7 @@ routers and handlers type against kariricode/contract instead of this package.
 | `psr/http-server-middleware`, `psr/http-factory` | `HttpAuthenticationMiddleware` |
 | `psr/http-client`, `psr/http-factory` | `HibpBreachedPasswordChecker` (PSR-18/17) |
 | `psr/simple-cache` (optional) | caching Pwned Passwords ranges |
-| `psr/log` | `PsrAuditLogger` |
+| `psr/log` | `LoginAuditTrail` |
 | `ext-pdo` | `PdoOpaqueTokenStorage` (PostgreSQL, MySQL, MariaDB, SQLite) |
 | `ext-redis` | `RedisCounterStore`, `RedisOpaqueTokenStorage` |
 | `kariricode/http` (optional) | PSR-7/17 implementation, `ClientCertificateMiddleware` for mTLS |
@@ -288,14 +288,16 @@ $authenticator = new ObservedAuthenticator($pipeline, $metrics, $yourTracingObse
 
 ```php
 // illustrative — $pipeline comes from your application or an earlier example
-use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
+use KaririCode\Authenticator\Exception\ExpiredCredentialException;
 
 try {
     $identity = $pipeline->authenticate($request)->requireIdentity();
+} catch (ExpiredCredentialException $e) {
+    // one class per FailureReason: here, ask the client to refresh its token
 } catch (AuthenticationException $e) {
-    $e->getCode();          // 8413 for FailureReason::Expired
-    $e->httpStatusCode();   // 401
+    $e->getCode();          // the code of its reason, 8410–8426
+    $e->httpStatusCode();   // 401, or 503 for AuthenticationUnavailableException
     $e->clientMessage();    // safe to show; getMessage() returns the same text
     $e->diagnostic;         // the internal detail, for logs only
 }
@@ -374,7 +376,7 @@ $enforcer = new PasswordPolicyEnforcer(
     new HibpBreachedPasswordChecker($psr18Client, $psr17RequestFactory, $psr16Cache),
     PasswordPolicy::singleFactor(),            // 15 characters; withSecondFactor(): 8
 );
-$enforcer->enforce($newPassword, $email, 'Acme');   // throws PasswordPolicyViolationException
+$enforcer->enforce($newPassword, $email, 'Acme');   // throws a PasswordRejectedException with $violations
 ```
 
 NIST SP 800-63B-4 §3.1.1.2: length counted in code points, a maximum of at
@@ -508,9 +510,9 @@ account.
 ```php
 // illustrative — $logger comes from your application or an earlier example
 use KaririCode\Authenticator\Event\EventSink;
-use KaririCode\Authenticator\Integration\PsrAuditLogger;
+use KaririCode\Authenticator\Integration\LoginAuditTrail;
 
-$events = new EventSink((new PsrAuditLogger($logger))(...));
+$events = new EventSink((new LoginAuditTrail($logger))(...));
 $events = new EventSink(static fn(object $event) => $dispatcher->dispatch($event));   // PSR-14
 ```
 
@@ -534,7 +536,7 @@ the subject in their storage.
 
 - JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
 - The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
-- An `AuthenticationException` or a login failure that reaches an edge encoding failures by category answers 401 (`Unauthenticated`); a throttled login answers 429 with Retry-After (`ResourceExhausted`) ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md)).
+- A failure of the `Unauthenticated` family (an authentication that failed, a refused login, a locked account) that reaches an edge encoding failures by category answers 401; a throttled login answers 429 with Retry-After (`ResourceExhausted`); a dependency that could not answer is `Runtime` ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md), [ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
 ## Architecture
 
@@ -578,38 +580,46 @@ Mfa/            Totp, TotpVerifier, TotpEnroller, TotpMfaProvider, BackupCodeMfa
                 MfaProviders, MfaChallenges, Base32
 Event/          EventSink, LoginSucceeded, LoginFailed, SecondFactorRequested
 Bridge/         InMemory/Redis CounterStore, InMemory/Pdo/Redis OpaqueTokenStorage, IdentityCodec,
-                PsrAuditLogger
+                LoginAuditTrail
 ValueObject/    Credentials, UserAccount, HashedPassword, policies, tokens, …
 Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginStatus, MfaMethod,
                 TokenType, HashAlgorithm
-Exception/      AuthenticatorException → AuthenticationException, ConfigurationException and the
-                login exceptions (see Errors); DiagnosticText
+Exception/      AuthenticatorException → six categories (AuthenticationException,
+                ConfigurationException, LoginFailedException, AccountLockedException,
+                MfaFailedException, PasswordRejectedException), one final class per code
+                (see Errors); DiagnosticText
 ```
 
 ## Errors
 
-| Code | Meaning |
-|---|---|
-| 8400–8407 | `ConfigurationException`: no keys, empty key, unsupported algorithm (including `none`), empty allowlist, clock skew outside 0–300 s, API key entry, Basic user entry, realm |
-| 8410–8426 | `AuthenticationException`, one per `FailureReason` (8410 missing credential … 8424 internal error, 8425 invalid token type, 8426 revoked) |
-| 8800 | invalid credentials — wrong password and unknown account alike |
-| 8801 | the provider rejected the login (social: an identity naming another provider) |
-| 8802 | no account: a social login without a link or a registration, a refresh for a deleted account |
-| 8803 | login context expired: an unknown MFA challenge, an OAuth state mismatch, a response received for another provider |
-| 8805 | the provider failed instead of answering (cause attached) |
-| 8810 / 8811 | account locked temporarily (with the end) / permanently |
-| 8834 | a retired refresh token came back: its family is revoked |
-| 8860 / 8864 | wrong second-factor code / no such second factor enrolled |
-| 8870 | login rate limit (with the wait for `Retry-After`) |
-| 8880–8883 | `ConfigurationException`: provider not registered, invalid policy, invalid value, unusable signing key |
-| 8890–8892 | password policy violations / breached password / breach check unavailable |
+Each code has its final class, built by named constructors with fixed
+texts; what a handler needs is typed data (ADR-015). A `catch` of a
+category takes every class of its block.
+
+| Code | Class | Meaning |
+|---|---|---|
+| 8400–8407 | `NoSigningKeysException`, `InvalidSigningKeyException`, `UnsupportedSigningAlgorithmException`, `EmptyAlgorithmAllowlistException`, `InvalidClockSkewException`, `InvalidApiKeyEntryException`, `InvalidUserEntryException`, `InvalidRealmException` | the configuration of the verification layer: no keys, empty key, unsupported algorithm (including `none`), empty allowlist, clock skew outside 0–300 s, API key entry, Basic user entry, realm |
+| 8410–8426 | one class per `FailureReason`, from `MissingCredentialException` (8410) to `RevokedCredentialException` (8426) | an authentication that failed; `AuthenticationException::forFailure()` builds the class of a reason |
+| 8800 | `LoginDeniedException` | invalid credentials — wrong password and unknown account alike |
+| 8801 | `ForeignIdentityException` | a social provider answered with the identity of another provider |
+| 8802 | `AccountNotFoundException` | no account: a social login without a link or a registration, a refresh for a deleted account |
+| 8803 | `LoginContextExpiredException` | login context expired: an unknown MFA challenge, an OAuth state mismatch, a response received for another provider |
+| 8805 | `LoginProviderFailedException` | the provider failed instead of answering (cause attached) |
+| 8810 / 8811 | `AccountTemporarilyLockedException` / `AccountPermanentlyLockedException` | account locked until `$lockedUntil` / until an administrator unlocks it |
+| 8834 | `TokenRevokedException` | a retired refresh token came back: its family is revoked |
+| 8860 / 8864 | `InvalidMfaCodeException` / `MfaNotEnrolledException` | wrong second-factor code / no such second factor enrolled |
+| 8870 | `RateLimitExceededException` | login rate limit (with the wait for `Retry-After`) |
+| 8880–8883 | `ProviderNotRegisteredException`, `InvalidPolicyException`, `InvalidValueException`, `UnusableSigningKeyException` | the configuration of the login layer |
+| 8890–8892 | `PasswordPolicyViolationException`, `BreachedPasswordException`, `BreachCheckUnavailableException` | length or context words / breached password / breach check unavailable |
 
 Package range: AU **8400–8499** (verification) and **8800–8899** (login),
 registered in CODE-BLOCKS.md of kariricode/exception. Families: the login
-failures and `AuthenticationException` are `Unauthenticated`, the login rate
-limit `ResourceExhausted`, the password policy `Validation`, the configuration
-`Configuration` (ADR-013). Three failures of a dependency move to `Runtime` in
-7.0.0, with a class for each failure ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)). A login code from 4.1
+and authentication failures are `Unauthenticated`, the login rate limit
+`ResourceExhausted`, the password rules and the breach list `Validation`, the
+configuration and a foreign identity `Configuration` (ADR-013). A dependency
+that could not answer is `Runtime`: `AuthenticationUnavailableException`,
+`LoginProviderFailedException` and `BreachCheckUnavailableException`
+([ADR-014](docs/adr/ADR-014-specification-4-8-1.md), [ADR-015](docs/adr/ADR-015-one-class-per-failure.md)). A login code from 4.1
 maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance
@@ -631,7 +641,7 @@ This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS
 | 9.2.1 `exp`/`nbf` · 9.2.2 token type · 9.2.3 audience | implemented (type/audience via policy) |
 | 9.2.4 audience restriction at the issuer | `JwtIssuer` binds one audience per issuer |
 | V10 OAuth and OIDC — client side | PKCE S256, state, mix-up defence through the callback's provider (`SocialLogin`); ID token validation is the adapter's |
-| V16 Security Logging — authentication events without sensitive data, messages that cannot forge log lines | `EventSink`, `PsrAuditLogger`, `DiagnosticText` |
+| V16 Security Logging — authentication events without sensitive data, messages that cannot forge log lines | `EventSink`, `LoginAuditTrail`, `DiagnosticText` |
 
 Requirement by requirement, with what stays with the application and the
 tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
@@ -647,7 +657,7 @@ tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 kariricode/contract 2.11: `Identity` and `AnonymousIdentity` implement
 `KaririCode\Contract\Security\Identity` (including its semantics: a present `null` claim reads as
-`null`, roles and scopes without duplicates); `ConfigurationException`
+`null`, roles and scopes without duplicates); every configuration failure
 implements the `Configuration` family (ADR-009). Secrets come from
 `random_bytes()` rather than an injected engine — a declared exception to Spec
 §19.2 (ADR-012).
@@ -660,7 +670,7 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 129 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md) lists those of 6.1.0). Message texts, performance and cache or serialized formats are not part of the promise.
+The 170 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

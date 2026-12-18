@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Core\Validator;
 
 use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\EmptyAlgorithmAllowlistException;
+use KaririCode\Authenticator\Exception\InvalidClockSkewException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +28,7 @@ final class JwtValidationPolicyTest extends TestCase
     #[Test]
     public function rejectsEmptyAllowlist(): void
     {
-        $this->expectExceptionCode(ConfigurationException::EMPTY_ALGORITHM_ALLOWLIST);
+        $this->expectExceptionCode(EmptyAlgorithmAllowlistException::CODE);
 
         new JwtValidationPolicy(allowedAlgorithms: []);
     }
@@ -35,7 +37,7 @@ final class JwtValidationPolicyTest extends TestCase
     #[Test]
     public function rejectsUnsupportedAlgorithms(string $algorithm): void
     {
-        $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
+        $this->expectExceptionCode(UnsupportedSigningAlgorithmException::CODE);
 
         new JwtValidationPolicy(allowedAlgorithms: ['RS256', $algorithm]);
     }
@@ -53,7 +55,7 @@ final class JwtValidationPolicyTest extends TestCase
     public function clockSkewBounds(int $skew, bool $valid): void
     {
         if (!$valid) {
-            $this->expectExceptionCode(ConfigurationException::INVALID_CLOCK_SKEW);
+            $this->expectExceptionCode(InvalidClockSkewException::CODE);
         }
 
         self::assertSame($skew, (new JwtValidationPolicy(clockSkew: $skew))->clockSkew);

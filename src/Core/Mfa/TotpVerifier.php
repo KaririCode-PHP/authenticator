@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Mfa;
 
 use KaririCode\Authenticator\Contract\CounterStore;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -50,7 +50,7 @@ final readonly class TotpVerifier
     /**
      * @param int $driftSteps Steps accepted either side of the current one: 1 (RFC 6238 §5.2) or 0 (ASVS 5.0 6.5.5)
      *
-     * @throws ConfigurationException 8881 for any other drift
+     * @throws InvalidPolicyException for any other drift
      */
     public function __construct(
         private CounterStore $counters,
@@ -58,7 +58,7 @@ final readonly class TotpVerifier
         private int $driftSteps = 1,
     ) {
         if ($driftSteps !== 0 && $driftSteps !== 1) {
-            throw ConfigurationException::policyOutsideRange(policy: 'TotpVerifier', setting: 'drift (steps)', minimum: 0, maximum: 1);
+            throw InvalidPolicyException::outsideRange(policy: 'TotpVerifier', setting: 'drift (steps)', minimum: 0, maximum: 1);
         }
     }
 

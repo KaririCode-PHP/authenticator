@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Security;
 
 use KaririCode\Authenticator\Contract\BreachedPasswordChecker;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
+use KaririCode\Authenticator\Exception\BreachedPasswordException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
 
@@ -48,7 +50,7 @@ final readonly class PasswordPolicyEnforcer
         private PasswordPolicy $policy = new PasswordPolicy(),
     ) {
         if ($policy->checkBreached && $breaches === null) {
-            throw ConfigurationException::breachCheckerRequired();
+            throw InvalidPolicyException::breachCheckerRequired();
         }
 
         $this->breaches = $policy->checkBreached ? $breaches : null;
@@ -57,7 +59,9 @@ final readonly class PasswordPolicyEnforcer
     /**
      * @param string ...$contextWords Words the password must not be: the account name, the service name
      *
-     * @throws PasswordPolicyViolationException
+     * @throws PasswordPolicyViolationException when the length or a context word breaks the policy
+     * @throws BreachedPasswordException         when the breach list holds the password
+     * @throws BreachCheckUnavailableException    when the breach list cannot be read
      */
     public function enforce(#[\SensitiveParameter] string $password, string ...$contextWords): void
     {
@@ -67,7 +71,7 @@ final readonly class PasswordPolicyEnforcer
         }
 
         if ($this->breaches?->isBreached($password) === true) {
-            throw PasswordPolicyViolationException::breached();
+            throw BreachedPasswordException::found();
         }
     }
 

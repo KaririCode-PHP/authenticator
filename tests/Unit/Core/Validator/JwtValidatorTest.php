@@ -11,7 +11,8 @@ use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
 use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
+use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -378,8 +379,8 @@ final class JwtValidatorTest extends TestCase
     #[Test]
     public function rejectsEmptyKeyMap(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::NO_SIGNING_KEYS);
+        $this->expectException(NoSigningKeysException::class);
+        $this->expectExceptionCode(NoSigningKeysException::CODE);
 
         new JwtValidator([]);
     }
@@ -387,7 +388,7 @@ final class JwtValidatorTest extends TestCase
     #[Test]
     public function rejectsEmptyKey(): void
     {
-        $this->expectExceptionCode(ConfigurationException::INVALID_SIGNING_KEY);
+        $this->expectExceptionCode(InvalidSigningKeyException::CODE);
 
         new JwtValidator(['default' => '']);
     }

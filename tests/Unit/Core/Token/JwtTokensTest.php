@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Core\Token\JwtTokens;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
+use KaririCode\Authenticator\Exception\AccountNotFoundException;
 use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
@@ -115,11 +116,11 @@ final class JwtTokensTest extends TestCase
 
         $replay = $this->tokens->refresh($first);
         self::assertInstanceOf(TokenRevokedException::class, $replay->failure);
-        self::assertSame(TokenRevokedException::REFRESH_REUSE, $replay->failure->getCode());
+        self::assertSame(TokenRevokedException::CODE, $replay->failure->getCode());
         self::assertNull($replay->tokens);
 
         $afterTheft = $this->tokens->refresh($second);
-        self::assertSame(TokenRevokedException::REFRESH_REUSE, $afterTheft->failure?->getCode(), 'the whole family is revoked');
+        self::assertSame(TokenRevokedException::CODE, $afterTheft->failure?->getCode(), 'the whole family is revoked');
     }
 
     #[Test]
@@ -157,7 +158,7 @@ final class JwtTokensTest extends TestCase
         $failure = $this->tokens->refresh($pair->refreshToken->value)->failure;
 
         self::assertInstanceOf(LoginFailedException::class, $failure);
-        self::assertSame(LoginFailedException::ACCOUNT_NOT_FOUND, $failure->getCode());
+        self::assertSame(AccountNotFoundException::CODE, $failure->getCode());
     }
 
     #[Test]
@@ -196,7 +197,7 @@ final class JwtTokensTest extends TestCase
         self::assertSame(FailureReason::Revoked, $this->tokens->accessTokenValidator()->validate(new BearerToken($pair->accessToken->value))->reason);
 
         $this->tokens->revoke($pair->refreshToken);
-        self::assertSame(TokenRevokedException::REFRESH_REUSE, $this->tokens->refresh($pair->refreshToken->value)->failure?->getCode());
+        self::assertSame(TokenRevokedException::CODE, $this->tokens->refresh($pair->refreshToken->value)->failure?->getCode());
     }
 
     #[Test]

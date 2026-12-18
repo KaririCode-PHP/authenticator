@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 
 /**
  * How long a "remember me" token lives, and how long a token that was just
@@ -43,11 +43,11 @@ final readonly class RememberMePolicy
         public int $graceSeconds = 30,
     ) {
         if ($lifetimeSeconds < 60 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::policyOutsideRange(policy: 'RememberMePolicy', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
+            throw InvalidPolicyException::outsideRange(policy: 'RememberMePolicy', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
         }
 
         if ($graceSeconds < 0 || $graceSeconds > self::MAX_GRACE_SECONDS) {
-            throw ConfigurationException::policyOutsideRange(policy: 'RememberMePolicy', setting: 'grace period (s)', minimum: 0, maximum: self::MAX_GRACE_SECONDS);
+            throw InvalidPolicyException::outsideRange(policy: 'RememberMePolicy', setting: 'grace period (s)', minimum: 0, maximum: self::MAX_GRACE_SECONDS);
         }
     }
 }

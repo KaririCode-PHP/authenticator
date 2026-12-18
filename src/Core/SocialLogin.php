@@ -9,8 +9,13 @@ use KaririCode\Authenticator\Contract\SocialProvider;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Token\Base64Url;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\AccountNotFoundException;
+use KaririCode\Authenticator\Exception\ForeignIdentityException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
+use KaririCode\Authenticator\Exception\LoginContextExpiredException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\SocialAuthorization;
 use KaririCode\Authenticator\ValueObject\UserAccount;
@@ -31,9 +36,9 @@ use Psr\Clock\ClockInterface;
  * that differs (8803) before the code reaches any token endpoint: the mix-up
  * defence of RFC 9700 §4.4.2.2, which a pending login alone does not give;
  * without that provider it answers ProviderUnavailable with
- * ConfigurationException 8882. It then compares the state in constant time,
+ * InvalidValueException. It then compares the state in constant time,
  * redeems the code, and follows or creates the account link. A provider
- * failure is refused with LoginFailedException 8805 and its cause; a
+ * failure is refused with LoginProviderFailedException and its cause; a
  * provider's identity that names another provider is refused with 8801. A
  * successful login is at AuthenticationLevel::Password with
  * AuthenticationScheme::Federated; pass it to Login::afterFirstFactor() for
@@ -74,7 +79,7 @@ final readonly class SocialLogin
         $byName = [];
         foreach ($providers as $provider) {
             if (isset($byName[$provider->name()])) {
-                throw ConfigurationException::duplicateProvider(subject: 'SocialLogin', provider: $provider->name());
+                throw InvalidValueException::duplicateProvider(subject: 'SocialLogin', provider: $provider->name());
             }
 
             $byName[$provider->name()] = $provider;
@@ -90,7 +95,7 @@ final readonly class SocialLogin
      */
     public function begin(string $provider, array $scopes = []): SocialAuthorization
     {
-        $social = $this->providers[$provider] ?? throw ConfigurationException::providerNotRegistered($provider);
+        $social = $this->providers[$provider] ?? throw ProviderNotRegisteredException::named($provider);
         $state = Base64Url::encode(random_bytes(32));
         $verifier = Base64Url::encode(random_bytes(32));
 
@@ -105,7 +110,7 @@ final readonly class SocialLogin
     {
         $social = $this->providers[$pending->provider] ?? null;
         if ($social === null) {
-            return LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($pending->provider));
+            return LoginResult::providerUnavailable(ProviderNotRegisteredException::named($pending->provider));
         }
 
         $refusal = $this->refusal(pending: $pending, state: $state, callbackProvider: $callbackProvider);
@@ -121,7 +126,7 @@ final readonly class SocialLogin
         $account = $this->account($external);
 
         return $account === null
-            ? LoginResult::failed(LoginFailedException::accountNotFound())
+            ? LoginResult::failed(AccountNotFoundException::forPrincipal())
             : LoginResult::succeeded($account->identity(AuthenticationScheme::Federated, $this->clock?->now() ?? new \DateTimeImmutable()));
     }
 
@@ -129,12 +134,12 @@ final readonly class SocialLogin
     private function refusal(SocialAuthorization $pending, string $state, ?string $callbackProvider): ?LoginResult
     {
         if ($callbackProvider === null && count($this->providers) > 1) {
-            return LoginResult::providerUnavailable(ConfigurationException::callbackProviderRequired());
+            return LoginResult::providerUnavailable(InvalidValueException::callbackProviderRequired());
         }
 
         $sameProvider = $callbackProvider === null || $callbackProvider === $pending->provider;
 
-        return $sameProvider && hash_equals($pending->state, $state) ? null : LoginResult::failed(LoginFailedException::contextExpired());
+        return $sameProvider && hash_equals($pending->state, $state) ? null : LoginResult::failed(LoginContextExpiredException::mustRestart());
     }
 
     private function exchange(SocialProvider $social, string $code, string $verifier): ExternalIdentity|LoginFailedException
@@ -142,10 +147,10 @@ final readonly class SocialLogin
         try {
             $external = $social->exchange($code, $verifier);
         } catch (\Throwable $failure) {
-            return LoginFailedException::providerFailed($social->name(), $failure);
+            return LoginProviderFailedException::unavailable($social->name(), $failure);
         }
 
-        return $external->provider === $social->name() ? $external : LoginFailedException::providerRejected($social->name());
+        return $external->provider === $social->name() ? $external : ForeignIdentityException::returnedBy($social->name());
     }
 
     private function account(ExternalIdentity $external): ?UserAccount

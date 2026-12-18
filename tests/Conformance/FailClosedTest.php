@@ -20,7 +20,7 @@ use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use KaririCode\Contract\Security\Identity as IdentityContract;
@@ -136,7 +136,7 @@ final class FailClosedTest extends TestCase
     #[Test]
     public function noneAlgorithmCannotBeConfigured(): void
     {
-        $this->expectExceptionCode(ConfigurationException::UNSUPPORTED_ALGORITHM);
+        $this->expectExceptionCode(UnsupportedSigningAlgorithmException::CODE);
 
         new JwtValidationPolicy(allowedAlgorithms: ['none']);
     }

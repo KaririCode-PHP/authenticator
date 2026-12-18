@@ -10,7 +10,8 @@ use KaririCode\Authenticator\Contract\TokenValidator;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
+use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -94,7 +95,7 @@ final readonly class JwtValidator implements TokenValidator
      *                                     "default" is the fallback key
      * @param ClockInterface|null   $clock PSR-20 clock; the system time when null
      *
-     * @throws ConfigurationException 8400 without keys, 8401 for an empty key
+     * @throws NoSigningKeysException without keys, 8401 for an empty key
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -104,12 +105,12 @@ final readonly class JwtValidator implements TokenValidator
         private ?ClockInterface $clock = null,
     ) {
         if ($keys === []) {
-            throw ConfigurationException::noSigningKeys();
+            throw NoSigningKeysException::forValidator();
         }
 
         foreach ($keys as $keyId => $key) {
             if ($key === '') {
-                throw ConfigurationException::invalidSigningKey((string) $keyId);
+                throw InvalidSigningKeyException::empty((string) $keyId);
             }
         }
     }

@@ -10,7 +10,7 @@ use KaririCode\Authenticator\Core\Security\RevocationStore;
 use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 
 /**
@@ -79,6 +79,6 @@ final readonly class PurposeTokens
     {
         return $type->isSingleUse()
             ? $type
-            : throw ConfigurationException::notASingleUsePurpose();
+            : throw InvalidValueException::notASingleUsePurpose();
     }
 }

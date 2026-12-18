@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Security\Argon2idHasher;
 use KaririCode\Authenticator\Core\Security\BcryptHasher;
 use KaririCode\Authenticator\Enum\HashAlgorithm;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,8 +57,8 @@ final class HasherTest extends TestCase
     #[Test]
     public function argon2idRefusesParametersOutOfBounds(int $memory, int $time, int $threads, string $problem): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+        $this->expectException(InvalidPolicyException::class);
+        $this->expectExceptionCode(InvalidPolicyException::CODE);
         $this->expectExceptionMessage('Argon2idHasher: ' . $problem);
 
         new Argon2idHasher($memory, $time, $threads);

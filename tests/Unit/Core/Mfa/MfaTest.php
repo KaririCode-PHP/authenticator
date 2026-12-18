@@ -12,6 +12,7 @@ use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
 use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
 use KaririCode\Authenticator\Enum\MfaMethod;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\CheapHasher;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryMfaStore;
@@ -73,7 +74,7 @@ final class MfaTest extends TestCase
                 new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock, $drift);
                 self::fail("a drift of {$drift} steps must be refused");
             } catch (ConfigurationException $refused) {
-                self::assertSame(ConfigurationException::INVALID_POLICY, $refused->getCode());
+                self::assertSame(InvalidPolicyException::CODE, $refused->getCode());
                 self::assertSame(['TotpVerifier: the drift (steps) must be between 0 and 1', 'TotpVerifier', 'drift (steps)', 0, 1], [$refused->getMessage(), $refused->subject, $refused->setting, $refused->minimum, $refused->maximum]);
             }
         }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Core\Security;
 
 use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
-use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
 use KaririCode\Authenticator\Tests\Fixture\ArrayCache;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\Test;
@@ -86,8 +86,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
         try {
             $checker->isBreached('password');
             self::fail('expected the check to fail closed');
-        } catch (PasswordPolicyViolationException $unavailable) {
-            self::assertSame(PasswordPolicyViolationException::BREACH_CHECK_UNAVAILABLE, $unavailable->getCode());
+        } catch (BreachCheckUnavailableException $unavailable) {
+            self::assertSame(BreachCheckUnavailableException::CODE, $unavailable->getCode());
             self::assertSame($failure, $unavailable->getPrevious());
         }
     }
@@ -100,7 +100,7 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
             new Psr17Factory(),
         );
 
-        $this->expectExceptionCode(PasswordPolicyViolationException::BREACH_CHECK_UNAVAILABLE);
+        $this->expectExceptionCode(BreachCheckUnavailableException::CODE);
 
         $checker->isBreached('password');
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\LoginProvider;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * The login providers an application accepts, by key.
@@ -43,7 +43,7 @@ final readonly class ProviderRegistry
         $byKey = [];
         foreach ($providers as $provider) {
             if (isset($byKey[$provider->key()])) {
-                throw ConfigurationException::duplicateProvider(subject: 'ProviderRegistry', provider: $provider->key());
+                throw InvalidValueException::duplicateProvider(subject: 'ProviderRegistry', provider: $provider->key());
             }
 
             $byKey[$provider->key()] = $provider;

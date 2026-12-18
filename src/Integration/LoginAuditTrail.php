@@ -33,7 +33,7 @@ use Psr\Log\LoggerInterface;
  *
  * Example:
  *
- *     $events = new EventSink((new PsrAuditLogger($logger))(...));
+ *     $events = new EventSink((new LoginAuditTrail($logger))(...));
  *
  * References: ADR-012; PSR-3; OWASP Logging Cheat Sheet (which events,
  * which data to exclude).
@@ -42,7 +42,7 @@ use Psr\Log\LoggerInterface;
  *
  * @api
  */
-final readonly class PsrAuditLogger
+final readonly class LoginAuditTrail
 {
     public function __construct(
         private LoggerInterface $logger,

@@ -6,7 +6,10 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Security;
 
 use KaririCode\Authenticator\Contract\BreachedPasswordChecker;
 use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
+use KaririCode\Authenticator\Exception\BreachedPasswordException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -44,8 +47,8 @@ final class PasswordPolicyTest extends TestCase
     public function policyBoundsAreValidated(int $minimum, int $maximum, ?string $problem): void
     {
         if ($problem !== null) {
-            $this->expectException(ConfigurationException::class);
-            $this->expectExceptionCode(ConfigurationException::INVALID_POLICY);
+            $this->expectException(InvalidPolicyException::class);
+            $this->expectExceptionCode(InvalidPolicyException::CODE);
             $this->expectExceptionMessage('PasswordPolicy: ' . $problem);
         }
 
@@ -126,8 +129,8 @@ final class PasswordPolicyTest extends TestCase
         try {
             $enforcer->enforce('correct horse battery staple');
             self::fail('expected a violation');
-        } catch (PasswordPolicyViolationException $violation) {
-            self::assertSame(PasswordPolicyViolationException::BREACHED, $violation->getCode());
+        } catch (BreachedPasswordException $breached) {
+            self::assertSame(['the password appears in a known data breach'], $breached->violations);
         }
         self::assertSame(['correct horse battery staple'], $asked);
     }
@@ -144,9 +147,9 @@ final class PasswordPolicyTest extends TestCase
     #[Test]
     public function blocklistOutageRefusesThePassword(): void
     {
-        $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): never => throw PasswordPolicyViolationException::breachCheckUnavailable()));
+        $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): never => throw BreachCheckUnavailableException::checkerFailed()));
 
-        $this->expectExceptionCode(PasswordPolicyViolationException::BREACH_CHECK_UNAVAILABLE);
+        $this->expectExceptionCode(BreachCheckUnavailableException::CODE);
 
         $enforcer->enforce('correct horse battery staple');
     }
@@ -175,7 +178,7 @@ final class PasswordPolicyTest extends TestCase
 
             return [];
         } catch (PasswordPolicyViolationException $violation) {
-            self::assertSame(PasswordPolicyViolationException::VIOLATIONS, $violation->getCode());
+            self::assertSame(PasswordPolicyViolationException::CODE, $violation->getCode());
 
             return $violation->violations;
         }

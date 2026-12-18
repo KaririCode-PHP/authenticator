@@ -59,7 +59,7 @@ use KaririCode\Contract\Exception\ExceptionInterface;
 abstract class AuthenticatorException extends \RuntimeException implements ExceptionInterface
 {
     /** Every exception of the package carries a code from its range (Spec v4.3.3 §8.4); the message is made safe for logs. */
-    public function __construct(string $message, int $code, ?\Throwable $previous = null)
+    protected function __construct(string $message, int $code, ?\Throwable $previous = null)
     {
         parent::__construct(message: DiagnosticText::text($message), code: $code, previous: $previous);
     }

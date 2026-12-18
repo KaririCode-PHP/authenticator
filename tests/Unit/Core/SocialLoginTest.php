@@ -10,8 +10,14 @@ use KaririCode\Authenticator\Core\Token\Base64Url;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
+use KaririCode\Authenticator\Exception\AccountNotFoundException;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\ForeignIdentityException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
+use KaririCode\Authenticator\Exception\LoginContextExpiredException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
 use KaririCode\Authenticator\Tests\Fixture\FakeSocialProvider;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryExternalAccounts;
@@ -47,8 +53,8 @@ final class SocialLoginTest extends TestCase
     #[Test]
     public function beginWithAnUnknownProviderFailsLoudly(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::PROVIDER_NOT_REGISTERED);
+        $this->expectException(ProviderNotRegisteredException::class);
+        $this->expectExceptionCode(ProviderNotRegisteredException::CODE);
 
         (new SocialLogin(new InMemoryExternalAccounts()))->begin('google');
     }
@@ -100,7 +106,7 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin(new InMemoryExternalAccounts(), null, $google);
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', 'forged'));
+        self::assertFailure(LoginContextExpiredException::CODE, $social->complete($pending, 'code-1', 'forged'));
         self::assertSame([], $google->exchanges);
     }
 
@@ -115,7 +121,7 @@ final class SocialLoginTest extends TestCase
         $unnamed = $social->complete($pending, 'code-1', $pending->state);
 
         self::assertSame(LoginStatus::ProviderUnavailable, $unnamed->status);
-        self::assertSame(ConfigurationException::INVALID_VALUE, $unnamed->failure?->getCode());
+        self::assertSame(InvalidValueException::CODE, $unnamed->failure?->getCode());
         self::assertSame(
             'SocialLogin: with more than one provider, complete() needs the provider whose redirect URI received the response (RFC 9700 §4.4.2)',
             $unnamed->failure->getMessage(),
@@ -133,7 +139,7 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google, $github);
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', $pending->state, 'github'));
+        self::assertFailure(LoginContextExpiredException::CODE, $social->complete($pending, 'code-1', $pending->state, 'github'));
         self::assertSame([], $google->exchanges);
         self::assertSame([], $github->exchanges);
     }
@@ -145,8 +151,8 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin(new InMemoryExternalAccounts(['google|g-1' => new UserAccount('u-1')]), null, $google);
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', $pending->state, 'github'));
-        self::assertFailure(LoginFailedException::CONTEXT_EXPIRED, $social->complete($pending, 'code-1', 'forged', 'google'));
+        self::assertFailure(LoginContextExpiredException::CODE, $social->complete($pending, 'code-1', $pending->state, 'github'));
+        self::assertFailure(LoginContextExpiredException::CODE, $social->complete($pending, 'code-1', 'forged', 'google'));
         self::assertSame([], $google->exchanges);
         self::assertSame('u-1', $social->complete($pending, 'code-1', $pending->state, 'google')->identity?->subject);
     }
@@ -157,7 +163,7 @@ final class SocialLoginTest extends TestCase
         $result = (new SocialLogin(new InMemoryExternalAccounts()))->complete(new SocialAuthorization('google', 'https://idp.example', 's', 'v'), 'code-1', 's');
 
         self::assertSame(LoginStatus::ProviderUnavailable, $result->status);
-        self::assertSame(ConfigurationException::PROVIDER_NOT_REGISTERED, $result->failure?->getCode());
+        self::assertSame(ProviderNotRegisteredException::CODE, $result->failure?->getCode());
     }
 
     #[Test]
@@ -169,7 +175,7 @@ final class SocialLoginTest extends TestCase
 
         $result = $social->complete($pending, 'code-1', $pending->state);
 
-        self::assertFailure(LoginFailedException::PROVIDER_FAILED, $result);
+        self::assertFailure(LoginProviderFailedException::CODE, $result);
         self::assertSame($cause, $result->failure?->getPrevious());
     }
 
@@ -179,7 +185,7 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin(new InMemoryExternalAccounts(['github|g-1' => new UserAccount('u-1')]), null, new FakeSocialProvider('google', new ExternalIdentity('github', 'g-1', 'ana@example.com')));
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::PROVIDER_REJECTED, $social->complete($pending, 'code-1', $pending->state));
+        self::assertFailure(ForeignIdentityException::CODE, $social->complete($pending, 'code-1', $pending->state));
     }
 
     #[Test]
@@ -203,7 +209,7 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin($accounts, null, new FakeSocialProvider('google', self::external()));
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::ACCOUNT_NOT_FOUND, $social->complete($pending, 'code-1', $pending->state));
+        self::assertFailure(AccountNotFoundException::CODE, $social->complete($pending, 'code-1', $pending->state));
         self::assertCount(1, $accounts->registered);
     }
 
@@ -214,7 +220,7 @@ final class SocialLoginTest extends TestCase
         $social = new SocialLogin($accounts, null, new FakeSocialProvider('google', new ExternalIdentity('google', 'g-1')));
         $pending = $social->begin('google');
 
-        self::assertFailure(LoginFailedException::ACCOUNT_NOT_FOUND, $social->complete($pending, 'code-1', $pending->state));
+        self::assertFailure(AccountNotFoundException::CODE, $social->complete($pending, 'code-1', $pending->state));
         self::assertSame([], $accounts->registered);
     }
 
@@ -242,7 +248,7 @@ final class SocialLoginTest extends TestCase
                 new ExternalIdentity($provider, $externalId);
                 self::fail('an empty provider or id must be refused');
             } catch (ConfigurationException $refused) {
-                self::assertSame(ConfigurationException::INVALID_VALUE, $refused->getCode());
+                self::assertSame(InvalidValueException::CODE, $refused->getCode());
                 self::assertSame(["ExternalIdentity: the {$setting} must not be empty", $setting], [$refused->getMessage(), $refused->setting]);
             }
         }

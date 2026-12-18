@@ -33,21 +33,10 @@ final class ExceptionShapeTest extends TestCase
     private const string SOURCE = __DIR__ . '/../../src';
 
     /** Exceptions whose public constructor stays, deprecated, until the next major release. */
-    private const array PUBLIC_CONSTRUCTORS = [
-        // ADR-014: private in 7.0.0; forFailure() builds it meanwhile.
-        \KaririCode\Authenticator\Exception\AuthenticationException::class,
-    ];
+    private const array PUBLIC_CONSTRUCTORS = [];
 
     /** Exceptions that carry several codes until the next major release gives each its own class: class => codes. */
-    private const array SEVERAL_CODES = [
-        // ADR-014: the code is the FailureReason's (8410–8429); 7.0.0 gives each reason a class.
-        \KaririCode\Authenticator\Exception\AuthenticationException::class => [8410, 8412, 8413, 8417, 8418, 8421],
-        // ADR-014: 7.0.0 gives each rule of the verification and login layers a class.
-        \KaririCode\Authenticator\Exception\ConfigurationException::class => [8400, 8401, 8402, 8403, 8404, 8405, 8406, 8407, 8880, 8881, 8882, 8883],
-        \KaririCode\Authenticator\Exception\LoginFailedException::class => [8800, 8801, 8802, 8803, 8805],
-        \KaririCode\Authenticator\Exception\MfaFailedException::class => [8860, 8864],
-        \KaririCode\Authenticator\Exception\PasswordPolicyViolationException::class => [8890, 8891, 8892],
-    ];
+    private const array SEVERAL_CODES = [];
 
     /** Methods outside an exception that return one: adapters that map a caught failure at a boundary (§8.4). */
     private const array ADAPTERS = [];
@@ -282,6 +271,7 @@ final class ExceptionShapeTest extends TestCase
             $name === 'bool' => static fn(): bool => false,
             $name === 'array' => static fn(): array => [],
             enum_exists($name) => self::firstCase($name),
+            $name === \DateTimeImmutable::class, $name === \DateTimeInterface::class => static fn(): \DateTimeImmutable => new \DateTimeImmutable('@0'),
             $name === Throwable::class, $name === \Exception::class => static fn(): Throwable => new \RuntimeException('sample'),
             $name === \Error::class => static fn(): Throwable => new \Error('sample'),
             class_exists($name) && is_a($name, Throwable::class, allow_string: true) && (new ReflectionClass($name))->isInternal()

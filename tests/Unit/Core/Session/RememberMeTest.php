@@ -10,6 +10,7 @@ use KaririCode\Authenticator\Core\Session\RememberMe;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage as LaxStorage;
@@ -260,7 +261,7 @@ final class RememberMeTest extends TestCase
             self::fail('expected a refusal');
         } catch (ConfigurationException $refused) {
             self::assertSame(
-                [ConfigurationException::INVALID_POLICY, "RememberMePolicy: the {$setting} must be between {$minimum} and {$maximum}", 'RememberMePolicy', $setting, $minimum, $maximum],
+                [InvalidPolicyException::CODE, "RememberMePolicy: the {$setting} must be between {$minimum} and {$maximum}", 'RememberMePolicy', $setting, $minimum, $maximum],
                 [$refused->getCode(), $refused->getMessage(), $refused->subject, $refused->setting, $refused->minimum, $refused->maximum],
             );
         }

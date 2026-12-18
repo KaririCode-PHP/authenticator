@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Integration;
 
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -48,8 +49,8 @@ final class PdoOpaqueTokenStorageTest extends TestCase
     #[Test]
     public function onlyPlainTableNamesAreAccepted(string $table): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
+        $this->expectException(InvalidValueException::class);
+        $this->expectExceptionCode(InvalidValueException::CODE);
         $this->expectExceptionMessage('PdoOpaqueTokenStorage: the table must be a plain name of at most 55 characters');
 
         PdoOpaqueTokenStorage::createTableStatements($table);

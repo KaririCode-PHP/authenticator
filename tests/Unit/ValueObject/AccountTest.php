@@ -7,6 +7,7 @@ namespace KaririCode\Authenticator\Tests\Unit\ValueObject;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\HashAlgorithm;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
@@ -78,8 +79,8 @@ final class AccountTest extends TestCase
     #[Test]
     public function hashedPasswordRefusesAValueThatIsNotAHash(): void
     {
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
+        $this->expectException(InvalidValueException::class);
+        $this->expectExceptionCode(InvalidValueException::CODE);
 
         new HashedPassword('correct horse');
     }

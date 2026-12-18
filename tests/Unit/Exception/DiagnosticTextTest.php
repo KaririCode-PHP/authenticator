@@ -8,8 +8,9 @@ use KaririCode\Authenticator\Core\Result\AuthenticationResult;
 use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\AuthenticationException;
-use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\DiagnosticText;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
+use KaririCode\Authenticator\Exception\ReplayDetectedException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -116,9 +117,9 @@ final class DiagnosticTextTest extends TestCase
         $forged = "x\n[2026-12-07] login.succeeded admin";
         $safe = 'x\n[2026-12-07] login.succeeded admin';
 
-        self::assertSame('The requested login provider is not registered', ConfigurationException::providerNotRegistered($forged)->getMessage());
+        self::assertSame('The requested login provider is not registered', ProviderNotRegisteredException::named($forged)->getMessage());
         self::assertSame(['Token has expired', $safe], [AuthenticationException::forFailure(FailureReason::Expired, $forged)->getMessage(), AuthenticationException::forFailure(FailureReason::Expired, $forged)->diagnostic]);
-        self::assertSame(FailureReason::ReplayDetected->clientMessage(), AuthenticationException::replayDetected($forged)->getMessage());
+        self::assertSame(FailureReason::ReplayDetected->clientMessage(), ReplayDetectedException::forToken($forged)->getMessage());
         self::assertSame($safe, ValidationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
         self::assertSame($safe, AuthenticationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
     }

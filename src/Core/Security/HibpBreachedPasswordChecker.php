@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Security;
 
 use KaririCode\Authenticator\Contract\BreachedPasswordChecker;
-use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -94,11 +94,11 @@ final readonly class HibpBreachedPasswordChecker implements BreachedPasswordChec
         try {
             $response = $this->client->sendRequest($request);
         } catch (ClientExceptionInterface $failure) {
-            throw PasswordPolicyViolationException::breachCheckUnavailable($failure);
+            throw BreachCheckUnavailableException::checkerFailed($failure);
         }
 
         if ($response->getStatusCode() !== 200) {
-            throw PasswordPolicyViolationException::breachCheckUnavailable();
+            throw BreachCheckUnavailableException::checkerFailed();
         }
 
         return (string) $response->getBody();

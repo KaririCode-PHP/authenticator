@@ -77,9 +77,12 @@ final class ArfaConformanceTest extends TestCase
             $name = (string) $type->name;
             self::assertDoesNotMatchRegularExpression('/(Interface|Manager|Helper|Util|Utils)$/', $name, "forbidden name {$name}");
             if ($type instanceof Node\Stmt\Class_ && $type->name !== null) {
-                self::assertTrue($type->isFinal() || $type->isAbstract(), "{$name} must be final (or the abstract exception base)");
+                self::assertTrue($type->isFinal() || $type->isAbstract(), "{$name} must be final (or an abstract exception base)");
                 if ($type->isAbstract()) {
-                    self::assertSame('AuthenticatorException', $name, 'only the exception base may be abstract');
+                    // The exception base and the categories that group final failures, so a catch of a category takes them all (ADR-015).
+                    $reflection = new \ReflectionClass((string) $type->namespacedName);
+                    self::assertTrue($reflection->isSubclassOf(\Throwable::class), "{$name}: only an exception base may be abstract");
+                    self::assertTrue($reflection->getConstructor()?->isProtected() ?? false, "{$name}: an abstract exception base is built by its subclasses only");
                 }
             }
         }

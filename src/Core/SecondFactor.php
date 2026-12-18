@@ -12,9 +12,10 @@ use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Session\TrustedDevices;
 use KaririCode\Authenticator\Enum\AuthenticationLevel;
 use KaririCode\Authenticator\Enum\MfaMethod;
-use KaririCode\Authenticator\Exception\AccountLockedException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
-use KaririCode\Authenticator\Exception\MfaFailedException;
+use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
+use KaririCode\Authenticator\Exception\InvalidMfaCodeException;
+use KaririCode\Authenticator\Exception\LoginContextExpiredException;
+use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
 
 /**
  * The second step of a login: asks for a second factor when the subject has
@@ -71,7 +72,7 @@ final readonly class SecondFactor
 
         return $lockedUntil === null
             ? LoginResult::mfaRequired($this->challenges->issue($identity)->value)
-            : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+            : LoginResult::accountLocked(AccountTemporarilyLockedException::until($lockedUntil));
     }
 
     /**
@@ -110,17 +111,17 @@ final readonly class SecondFactor
     {
         $subject = $this->subject($challengeToken);
         if ($subject === null) {
-            return LoginResult::failed(LoginFailedException::contextExpired());
+            return LoginResult::failed(LoginContextExpiredException::mustRestart());
         }
 
         $lockedUntil = $this->failures->lockedUntil(self::account($subject));
         if ($lockedUntil !== null) {
-            return LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+            return LoginResult::accountLocked(AccountTemporarilyLockedException::until($lockedUntil));
         }
 
         $provider = $this->providers->find($method);
         if ($provider === null || !$provider->isEnrolled($subject)) {
-            return LoginResult::failed(MfaFailedException::notEnrolled());
+            return LoginResult::failed(MfaNotEnrolledException::forAccount());
         }
 
         return $provider->verify($subject, $code) ? $this->finish($challengeToken, $subject) : $this->wrongCode($subject);
@@ -130,7 +131,7 @@ final readonly class SecondFactor
     {
         $identity = $this->challenges->redeem($challengeToken);
         if ($identity === null) {
-            return LoginResult::failed(LoginFailedException::contextExpired());
+            return LoginResult::failed(LoginContextExpiredException::mustRestart());
         }
 
         $this->failures->reset(self::account($subject));
@@ -143,8 +144,8 @@ final readonly class SecondFactor
         $lockedUntil = $this->failures->recordFailure(self::account($subject));
 
         return $lockedUntil === null
-            ? LoginResult::failed(MfaFailedException::invalidCode())
-            : LoginResult::accountLocked(AccountLockedException::temporarily($lockedUntil));
+            ? LoginResult::failed(InvalidMfaCodeException::rejected())
+            : LoginResult::accountLocked(AccountTemporarilyLockedException::until($lockedUntil));
     }
 
     private function trusted(string $subject, ?string $deviceToken): bool

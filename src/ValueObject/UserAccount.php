@@ -6,7 +6,7 @@ namespace KaririCode\Authenticator\ValueObject;
 
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * An account as the application stores it, before anyone logged in to it.
@@ -60,7 +60,7 @@ final readonly class UserAccount
         public array $claims = [],
     ) {
         if ($subject === '') {
-            throw ConfigurationException::emptyValue(subject: 'UserAccount', setting: 'subject');
+            throw InvalidValueException::empty(subject: 'UserAccount', setting: 'subject');
         }
 
         $this->roles = array_values(array_unique($roles));

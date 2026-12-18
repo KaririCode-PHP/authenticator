@@ -6,7 +6,7 @@ namespace KaririCode\Authenticator\Integration;
 
 use KaririCode\Authenticator\Contract\OpaqueTokenStorage;
 use KaririCode\Authenticator\Core\Identity\Identity;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -141,7 +141,7 @@ final readonly class PdoOpaqueTokenStorage implements OpaqueTokenStorage
     private static function checkTable(string $table): void
     {
         if (preg_match('/\A[A-Za-z_][A-Za-z0-9_]{0,54}\z/', $table) !== 1) {
-            throw ConfigurationException::invalidTableName();
+            throw InvalidValueException::invalidTableName();
         }
     }
 }

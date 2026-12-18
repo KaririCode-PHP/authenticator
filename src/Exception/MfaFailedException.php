@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Exception;
 
-use KaririCode\Contract\Exception\Unauthenticated;
-
 /**
- * A second-factor check that did not pass.
+ * A second-factor check that did not pass: a category with one final class
+ * per cause.
  *
  * ARFA 1.3 P5 (Continuous Observability): a wrong code and a missing
- * enrolment have separate codes; the second is a system state, not the
- * user's fault. Too many wrong codes lock the second factor, reported as
- * AccountLockedException.
+ * enrolment have separate classes and codes; the second is a system state,
+ * not the fault of the user. Too many wrong codes lock the second factor
+ * (AccountTemporarilyLockedException).
  *
- * Spec v4.3.3: final exception with semantic factories; codes 8860–8869.
+ * Spec v4.3.3 and Specification 4.8.1 §8.4: the base of one final class per
+ * code (ADR-015), 8860–8869; each implements Unauthenticated (ADR-013).
  *
  * Preconditions: messages never contain the submitted code.
  *
@@ -26,32 +26,17 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  *     $result->failure?->getCode(); // 8860 for a wrong or replayed code
  *
- * Family Unauthenticated (ADR-013).
- *
- * References: ADR-012, ADR-013; RFC 6238; OWASP Multifactor Authentication Cheat
- * Sheet.
+ * References: ADR-012, ADR-013, ADR-015; RFC 6238; OWASP Multifactor
+ * Authentication Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
  *
  * @api
  */
-final class MfaFailedException extends AuthenticatorException implements Unauthenticated
+abstract class MfaFailedException extends AuthenticatorException
 {
-    public const int INVALID_CODE = 8860;
-    public const int NOT_ENROLLED = 8864;
-
-    private function __construct(string $message, int $code)
+    protected function __construct(string $message, int $code, ?\Throwable $previous = null)
     {
-        parent::__construct($message, $code);
-    }
-
-    public static function invalidCode(): self
-    {
-        return new self('The verification code is wrong or was already used', self::INVALID_CODE);
-    }
-
-    public static function notEnrolled(): self
-    {
-        return new self('No second factor is enrolled for the account', self::NOT_ENROLLED);
+        parent::__construct(message: $message, code: $code, previous: $previous);
     }
 }

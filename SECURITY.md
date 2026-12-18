@@ -239,5 +239,5 @@ authorization servers and OpenID providers. Evidence names tests in
   required.
 - Trust certificate metadata or headers only behind a component that strips
   the client's values.
-- Log the events through `PsrAuditLogger` with a formatter that encodes the
+- Log the events through `LoginAuditTrail` with a formatter that encodes the
   context.

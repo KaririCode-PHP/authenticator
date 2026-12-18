@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\ValueObject;
 
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 
 /**
  * The rules a new password must meet, as NIST SP 800-63B-4 sets them.
@@ -43,15 +43,15 @@ final readonly class PasswordPolicy
         public bool $checkBreached = true,
     ) {
         if ($minimumLength < 8) {
-            throw ConfigurationException::policyBelowMinimum(policy: 'PasswordPolicy', setting: 'minimum length', minimum: 8);
+            throw InvalidPolicyException::belowMinimum(policy: 'PasswordPolicy', setting: 'minimum length', minimum: 8);
         }
 
         if ($maximumLength < 64) {
-            throw ConfigurationException::policyBelowMinimum(policy: 'PasswordPolicy', setting: 'maximum length', minimum: 64);
+            throw InvalidPolicyException::belowMinimum(policy: 'PasswordPolicy', setting: 'maximum length', minimum: 64);
         }
 
         if ($minimumLength > $maximumLength) {
-            throw ConfigurationException::passwordLengthsOutOfOrder();
+            throw InvalidPolicyException::passwordLengthsOutOfOrder();
         }
     }
 

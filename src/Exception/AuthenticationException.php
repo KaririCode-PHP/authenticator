@@ -5,26 +5,26 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Exception;
 
 use KaririCode\Authenticator\Enum\FailureReason;
-use KaririCode\Contract\Exception\Unauthenticated;
 
 /**
- * A failed authentication, for callers that prefer exceptions to results.
+ * A failed authentication, for callers that prefer exceptions to results:
+ * each FailureReason has its own final class, and a `catch` of this one
+ * takes them all.
  *
  * ARFA 1.3 P5 (Continuous Observability): the code is the reason's stable
  * package code (8410–8429), and the message is the fixed text of the reason,
- * {@see clientMessage()}. The internal detail for logs is `$diagnostic`, and
- * the token id and the algorithm a token named are `$tokenId` and
- * `$algorithm`: no caller value reaches the message (Specification 4.8.1
- * §8.4, E-047; ADR-014).
+ * {@see clientMessage()}. The internal detail for logs is `$diagnostic`: no
+ * caller value reaches the message (Specification 4.8.1 §8.4, E-047;
+ * ADR-014).
  *
- * Spec v4.3.3: final exception with semantic factories. The pipeline itself
- * returns {@see \KaririCode\Authenticator\Core\Result\AuthenticationResult};
- * this exception is raised by
- * {@see
- * \KaririCode\Authenticator\Core\Result\AuthenticationResult::requireIdentity()}.
+ * Spec v4.3.3 and Specification 4.8.1 §8.4: the base of one final class per
+ * reason (ADR-015). The pipeline itself returns
+ * {@see \KaririCode\Authenticator\Core\Result\AuthenticationResult};
+ * {@see \KaririCode\Authenticator\Core\Result\AuthenticationResult::requireIdentity()}
+ * throws the class of the reason.
  *
- * Preconditions: the code is the reason's (8410–8429); `$diagnostic` holds
- * internal detail and must not reach clients.
+ * Preconditions: `$diagnostic` holds internal detail and must not reach
+ * clients.
  *
  * Thread-safety: an exception belongs to the call that threw it.
  *
@@ -40,97 +40,58 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *         $e->httpStatusCode();  // 401
  *     }
  *
- * Family Unauthenticated (kariricode/contract 2.14): an edge answers 401
- * with a challenge, gRPC UNAUTHENTICATED (ADR-013).
+ * Each class implements the family of its reason: Unauthenticated, an edge
+ * answers 401 with a challenge and gRPC UNAUTHENTICATED, or Runtime for
+ * AuthenticationUnavailableException, 503 and UNAVAILABLE (ADR-013,
+ * ADR-014).
  *
- * References: ADR-009, ADR-013; Spec v4.3.3 §8.4; KaririCode Specification
- * ADR-001.
+ * References: ADR-009, ADR-013, ADR-015; Spec v4.3.3 §8.4; KaririCode
+ * Specification ADR-001.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2
  *
  * @api
  */
-final class AuthenticationException extends AuthenticatorException implements Unauthenticated
+abstract class AuthenticationException extends AuthenticatorException
 {
     /** The internal detail of the failure, for logs; never part of the message. */
-    public private(set) string $diagnostic = '';
+    public protected(set) string $diagnostic = '';
 
-    /** The jti of a replayed token. */
-    public private(set) ?string $tokenId = null;
-
-    /** The algorithm a token named outside the allowlist. */
-    public private(set) ?string $algorithm = null;
-
-    /**
-     * @deprecated 6.1.0 Private in 7.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-014).
-     */
-    public function __construct(
+    protected function __construct(
         public readonly FailureReason $reason,
-        string $internalDetail = '',
-        ?\Throwable $previous = null,
+        string $diagnostic,
+        ?\Throwable $previous,
     ) {
         parent::__construct(message: $reason->clientMessage(), code: $reason->errorCode(), previous: $previous);
-        $this->diagnostic = DiagnosticText::text($internalDetail);
-    }
-
-    // ── Static Factories ─────────────────────────────────────────────────
-
-    public static function missingCredential(): self
-    {
-        return new self(FailureReason::MissingCredential);
+        $this->diagnostic = DiagnosticText::text($diagnostic);
     }
 
     /**
-     * @deprecated 6.1.0 Removed in 7.0.0: use forFailure(FailureReason::Expired), which keeps the detail out of the message (Specification 4.8.1 §8.4; ADR-014).
-     */
-    public static function expired(string $detail = ''): self
-    {
-        return new self(FailureReason::Expired, $detail);
-    }
-
-    public static function invalidSignature(): self
-    {
-        return new self(FailureReason::InvalidSignature);
-    }
-
-    public static function replayDetected(string $jti): self
-    {
-        $replayed = new self(FailureReason::ReplayDetected);
-        $replayed->tokenId = $jti;
-
-        return $replayed;
-    }
-
-    public static function unsupportedAlgorithm(string $alg): self
-    {
-        $unsupported = new self(FailureReason::UnsupportedAlgorithm);
-        $unsupported->algorithm = $alg;
-
-        return $unsupported;
-    }
-
-    public static function invalidApiKey(): self
-    {
-        return new self(FailureReason::InvalidApiKey);
-    }
-
-    /**
-     * The failure of a reason, with the internal detail for logs.
+     * The failure of a reason, with the internal detail for logs: the class
+     * of the reason, built here because the reason is known only at run time.
      */
     public static function forFailure(FailureReason $failure, string $diagnostic = '', ?\Throwable $previous = null): self
     {
-        return new self(reason: $failure, internalDetail: $diagnostic, previous: $previous);
+        return match ($failure) {
+            FailureReason::MissingCredential => MissingCredentialException::detected($diagnostic, $previous),
+            FailureReason::MalformedCredential => MalformedCredentialException::detected($diagnostic, $previous),
+            FailureReason::InvalidSignature => InvalidSignatureException::detected($diagnostic, $previous),
+            FailureReason::Expired => ExpiredCredentialException::detected($diagnostic, $previous),
+            FailureReason::NotYetValid => CredentialNotYetValidException::detected($diagnostic, $previous),
+            FailureReason::InvalidIssuer => InvalidIssuerException::detected($diagnostic, $previous),
+            FailureReason::InvalidAudience => InvalidAudienceException::detected($diagnostic, $previous),
+            FailureReason::ReplayDetected => ReplayDetectedException::detected($diagnostic, $previous),
+            FailureReason::InvalidApiKey => InvalidApiKeyException::detected($diagnostic, $previous),
+            FailureReason::InvalidCredentials => InvalidCredentialsException::detected($diagnostic, $previous),
+            FailureReason::CertificateRejected => CertificateRejectedException::detected($diagnostic, $previous),
+            FailureReason::UnsupportedAlgorithm => UnsupportedTokenAlgorithmException::detected($diagnostic, $previous),
+            FailureReason::UnknownKeyId => UnknownKeyIdException::detected($diagnostic, $previous),
+            FailureReason::SubjectNotFound => SubjectNotFoundException::detected($diagnostic, $previous),
+            FailureReason::InternalError => AuthenticationUnavailableException::detected($diagnostic, $previous),
+            FailureReason::InvalidTokenType => InvalidTokenTypeException::detected($diagnostic, $previous),
+            FailureReason::Revoked => RevokedCredentialException::detected($diagnostic, $previous),
+        };
     }
-
-    /**
-     * @deprecated 6.1.0 Removed in 7.0.0: use forFailure(), which keeps the detail out of the message (Specification 4.8.1 §8.4; ADR-014).
-     */
-    public static function fromReason(FailureReason $reason, string $detail = ''): self
-    {
-        return new self($reason, $detail);
-    }
-
-    // ── Presentation ─────────────────────────────────────────────────────
 
     public function clientMessage(): string
     {

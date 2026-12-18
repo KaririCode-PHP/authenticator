@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Security;
 
 use KaririCode\Authenticator\Contract\PasswordHasher;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 
 /**
@@ -43,7 +43,7 @@ final readonly class BcryptHasher implements PasswordHasher
     public function __construct(private int $cost = 12)
     {
         if ($cost < 10 || $cost > 16) {
-            throw ConfigurationException::policyOutsideRange(policy: 'BcryptHasher', setting: 'cost', minimum: 10, maximum: 16);
+            throw InvalidPolicyException::outsideRange(policy: 'BcryptHasher', setting: 'cost', minimum: 10, maximum: 16);
         }
     }
 

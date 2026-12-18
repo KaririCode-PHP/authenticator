@@ -12,8 +12,9 @@ use KaririCode\Authenticator\Event\EventSink;
 use KaririCode\Authenticator\Event\LoginFailed;
 use KaririCode\Authenticator\Event\LoginSucceeded;
 use KaririCode\Authenticator\Event\SecondFactorRequested;
-use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
@@ -31,7 +32,7 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  * budget. Only LoginStatus::Failed charges the guard: a refusal or an
  * unavailable provider is not the guesser's attempt. A provider that throws
  * yields LoginStatus::ProviderUnavailable with the cause attached, and an
- * unknown provider key yields the same with ConfigurationException 8880.
+ * unknown provider key yields the same with ProviderNotRegisteredException.
  * Every answer emits one event: LoginSucceeded, SecondFactorRequested or
  * LoginFailed.
  *
@@ -47,7 +48,7 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  *         new ProviderRegistry(new PasswordProvider($users, $hasher)),
  *         new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters)),
  *         new SecondFactor(new MfaProviders($totp, $backupCodes), new MfaChallenges($challengeStorage), new AccountLockout($counters)),
- *         new EventSink((new PsrAuditLogger($logger))(...)),
+ *         new EventSink((new LoginAuditTrail($logger))(...)),
  *     );
  *
  * References: ADR-012; OWASP Authentication Cheat Sheet; NIST SP 800-63B-4
@@ -71,7 +72,7 @@ final readonly class LoginOrchestrator implements Login
     {
         $principal = mb_strtolower(trim($credentials->principal));
         $refusal = $principal === ''
-            ? LoginResult::failed(LoginFailedException::invalidCredentials())
+            ? LoginResult::failed(LoginDeniedException::invalidCredentials())
             : $this->guard->refusal($principal, $context->ipAddress);
         if ($refusal !== null) {
             return $this->report(result: $refusal, account: $principal, provider: $credentials->provider, context: $context);
@@ -94,7 +95,7 @@ final readonly class LoginOrchestrator implements Login
     {
         $provider = 'mfa:' . strtolower($method->name);
         if ($this->secondFactor === null) {
-            return $this->report(result: LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($provider)), account: '', provider: $provider, context: $context);
+            return $this->report(result: LoginResult::providerUnavailable(ProviderNotRegisteredException::named($provider)), account: '', provider: $provider, context: $context);
         }
 
         $subject = $this->secondFactor->subject($challengeToken) ?? '';
@@ -117,13 +118,13 @@ final readonly class LoginOrchestrator implements Login
     {
         $provider = $this->providers->find($credentials->provider);
         if ($provider === null) {
-            return LoginResult::providerUnavailable(ConfigurationException::providerNotRegistered($credentials->provider));
+            return LoginResult::providerUnavailable(ProviderNotRegisteredException::named($credentials->provider));
         }
 
         try {
             return $provider->login($credentials);
         } catch (\Throwable $failure) {
-            return LoginResult::providerUnavailable(LoginFailedException::providerFailed($credentials->provider, $failure));
+            return LoginResult::providerUnavailable(LoginProviderFailedException::unavailable($credentials->provider, $failure));
         }
     }
 

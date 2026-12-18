@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\ValueObject;
 
 use KaririCode\Authenticator\Enum\HashAlgorithm;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
 
 /**
  * A stored password hash, as password_hash() wrote it.
@@ -18,7 +18,7 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
  * by the hasher's current one on the next login.
  *
  * Preconditions: the value is a password_hash() hash; anything else is a
- * ConfigurationException (8882).
+ * InvalidValueException (8882).
  *
  * Thread-safety: immutable.
  *
@@ -43,7 +43,7 @@ final readonly class HashedPassword
         public string $hash,
     ) {
         if (password_get_info($hash)['algo'] === null) {
-            throw ConfigurationException::notAPasswordHash();
+            throw InvalidValueException::notAPasswordHash();
         }
     }
 

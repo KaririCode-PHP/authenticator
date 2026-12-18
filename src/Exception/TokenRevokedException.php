@@ -37,15 +37,15 @@ use KaririCode\Contract\Exception\Unauthenticated;
  */
 final class TokenRevokedException extends AuthenticatorException implements Unauthenticated
 {
-    public const int REFRESH_REUSE = 8834;
+    public const int CODE = 8834;
 
-    private function __construct(string $message, int $code)
+    private function __construct(string $message)
     {
-        parent::__construct($message, $code);
+        parent::__construct($message, self::CODE);
     }
 
     public static function refreshReuse(): self
     {
-        return new self('A retired refresh token came back; its family is revoked', self::REFRESH_REUSE);
+        return new self('A retired refresh token came back; its family is revoked');
     }
 }

@@ -7,7 +7,7 @@ namespace KaririCode\Authenticator\Core\Session;
 use KaririCode\Authenticator\Contract\OpaqueTokenStorage;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\TokenType;
-use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use Psr\Clock\ClockInterface;
@@ -58,7 +58,7 @@ final readonly class TrustedDevices
         private ?ClockInterface $clock = null,
     ) {
         if ($lifetimeSeconds < 60 || $lifetimeSeconds > TokenPolicy::MAX_LIFETIME_SECONDS) {
-            throw ConfigurationException::policyOutsideRange(policy: 'TrustedDevices', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
+            throw InvalidPolicyException::outsideRange(policy: 'TrustedDevices', setting: 'lifetime (s)', minimum: 60, maximum: TokenPolicy::MAX_LIFETIME_SECONDS);
         }
     }
 

@@ -11,8 +11,9 @@ use KaririCode\Authenticator\Core\Security\AccountLockout;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\AccountLockedException;
-use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
+use KaririCode\Authenticator\Exception\InvalidValueException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\FixedLoginProvider;
@@ -86,7 +87,7 @@ final class LoginGuardTest extends TestCase
         self::assertNotNull($refusal);
         self::assertSame(LoginStatus::AccountLocked, $refusal->status);
         self::assertInstanceOf(AccountLockedException::class, $refusal->failure);
-        self::assertSame(AccountLockedException::TEMPORARILY, $refusal->failure->getCode());
+        self::assertSame(AccountTemporarilyLockedException::CODE, $refusal->failure->getCode());
         self::assertEquals($this->lockout->lockedUntil('ana@example.com'), $refusal->failure->lockedUntil);
     }
 
@@ -137,8 +138,8 @@ final class LoginGuardTest extends TestCase
         self::assertSame($password, $registry->find('password'));
         self::assertNull($registry->find('radius'));
 
-        $this->expectException(ConfigurationException::class);
-        $this->expectExceptionCode(ConfigurationException::INVALID_VALUE);
+        $this->expectException(InvalidValueException::class);
+        $this->expectExceptionCode(InvalidValueException::CODE);
         $this->expectExceptionMessage('ProviderRegistry: two providers serve the same key');
 
         new ProviderRegistry($password, new FixedLoginProvider('password', self::failure()));
@@ -154,12 +155,12 @@ final class LoginGuardTest extends TestCase
         self::assertNotNull($result);
         self::assertSame(LoginStatus::RateLimited, $result->status);
         self::assertInstanceOf(RateLimitExceededException::class, $result->failure);
-        self::assertSame(RateLimitExceededException::LOGIN, $result->failure->getCode());
+        self::assertSame(RateLimitExceededException::CODE, $result->failure->getCode());
         self::assertSame(60, $result->failure->retryAfterSeconds);
     }
 
     private static function failure(): LoginResult
     {
-        return LoginResult::failed(LoginFailedException::invalidCredentials());
+        return LoginResult::failed(LoginDeniedException::invalidCredentials());
     }
 }

@@ -53,7 +53,7 @@
         "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Core\\Security\\HibpBreachedPasswordChecker",
         "ext-redis": "Required by Integration\\RedisCounterStore and Integration\\RedisOpaqueTokenStorage",
         "ext-pdo": "Required by Integration\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
-        "psr/log": "PSR-3 logger for Integration\\PsrAuditLogger, the audit trail of logins"
+        "psr/log": "PSR-3 logger for Integration\\LoginAuditTrail, the audit trail of logins"
     },
     "autoload": {
         "psr-4": {
@@ -117,7 +117,7 @@
             "error-code-range": "AU 8400–8499, 8800–8899"
         },
         "branch-alias": {
-            "dev-main": "6.x-dev"
+            "dev-main": "7.x-dev"
         }
     },
     "minimum-stability": "stable",

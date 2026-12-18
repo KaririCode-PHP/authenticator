@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Exception;
 
-use KaririCode\Authenticator\Exception\AccountLockedException;
-use KaririCode\Authenticator\Exception\ConfigurationException;
-use KaririCode\Authenticator\Exception\LoginFailedException;
+use KaririCode\Authenticator\Exception\AccountPermanentlyLockedException;
+use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
+use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
+use KaririCode\Authenticator\Exception\BreachedPasswordException;
+use KaririCode\Authenticator\Exception\ForeignIdentityException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+use KaririCode\Authenticator\Exception\PasswordRejectedException;
+use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -18,7 +23,7 @@ final class LoginExceptionTest extends TestCase
     public function temporaryLockCarriesTheUnlockInstant(): void
     {
         $until = new \DateTimeImmutable('2027-01-01T10:00:00+00:00');
-        $exception = AccountLockedException::temporarily($until);
+        $exception = AccountTemporarilyLockedException::until($until);
 
         self::assertSame($until, $exception->lockedUntil);
         self::assertSame('The account is locked until 2027-01-01T10:00:00+00:00', $exception->getMessage());
@@ -27,7 +32,7 @@ final class LoginExceptionTest extends TestCase
     #[Test]
     public function permanentLockHasNoUnlockInstant(): void
     {
-        self::assertNull(AccountLockedException::permanently()->lockedUntil);
+        self::assertNull(AccountPermanentlyLockedException::untilUnlocked()->lockedUntil);
     }
 
     #[Test]
@@ -45,14 +50,25 @@ final class LoginExceptionTest extends TestCase
         $exception = PasswordPolicyViolationException::violations(['at least 12 characters', 'a digit']);
 
         self::assertSame(['at least 12 characters', 'a digit'], $exception->violations);
-        self::assertSame(['the password appears in a known data breach'], PasswordPolicyViolationException::breached()->violations);
+        self::assertSame(['the password appears in a known data breach'], BreachedPasswordException::found()->violations);
+    }
+
+    #[Test]
+    public function aCatchOfTheCategoryTakesEveryRefusedPassword(): void
+    {
+        $refusals = [PasswordPolicyViolationException::violations(['a digit']), BreachedPasswordException::found(), BreachCheckUnavailableException::checkerFailed()];
+
+        foreach ($refusals as $refusal) {
+            self::assertInstanceOf(PasswordRejectedException::class, $refusal);
+            self::assertNotSame([], $refusal->violations);
+        }
     }
 
     #[Test]
     public function breachCheckOutageKeepsItsCause(): void
     {
         $cause = new \LogicException('timeout');
-        $exception = PasswordPolicyViolationException::breachCheckUnavailable($cause);
+        $exception = BreachCheckUnavailableException::checkerFailed($cause);
 
         self::assertSame($cause, $exception->getPrevious());
         self::assertSame(['the password could not be checked; try again later'], $exception->violations);
@@ -62,18 +78,16 @@ final class LoginExceptionTest extends TestCase
     public function providerFailureKeepsItsCause(): void
     {
         $cause = new \LogicException('store down');
-        $exception = LoginFailedException::providerFailed('password', $cause);
+        $exception = LoginProviderFailedException::unavailable('password', $cause);
 
         self::assertSame($cause, $exception->getPrevious());
         self::assertSame(['The login provider failed', 'password'], [$exception->getMessage(), $exception->provider]);
-        self::assertSame(['The login provider rejected the credentials', 'ldap'], [LoginFailedException::providerRejected('ldap')->getMessage(), LoginFailedException::providerRejected('ldap')->provider]);
+        self::assertSame(['The login provider answered with the identity of another provider', 'ldap'], [ForeignIdentityException::returnedBy('ldap')->getMessage(), ForeignIdentityException::returnedBy('ldap')->provider]);
     }
 
     #[Test]
     public function loginConfigurationNamesTheProviderAsData(): void
     {
-        self::assertSame(['The requested login provider is not registered', 'ldap'], [ConfigurationException::providerNotRegistered('ldap')->getMessage(), ConfigurationException::providerNotRegistered('ldap')->provider]);
-        self::assertSame('PasswordPolicy: too weak', ConfigurationException::invalidPolicy('PasswordPolicy', 'too weak')->getMessage());
-        self::assertSame('UserAccount: empty', ConfigurationException::invalidValue('UserAccount', 'empty')->getMessage());
+        self::assertSame(['The requested login provider is not registered', 'ldap'], [ProviderNotRegisteredException::named('ldap')->getMessage(), ProviderNotRegisteredException::named('ldap')->provider]);
     }
 }
