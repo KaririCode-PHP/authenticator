@@ -3,6 +3,18 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [7.1.0] - 2026-12-18
+
+### Changed
+
+- `HttpAuthenticationMiddleware` answers 401 and 503 as RFC 9457 problem
+  details (`application/problem+json`: `type`, `title`, `status`, `detail`),
+  the format of every other error of a KaririCode pipeline
+  (kariricode/http ADR-008); the body was `{"error", "message"}` in
+  `application/json`. The challenge, `Cache-Control: no-store` and the vague
+  detail stay; no component code is added, so the reasons the detail
+  merges stay merged.
+
 ## [7.0.0] - 2026-12-17
 
 One final class per failure, categories that keep one `catch` for each

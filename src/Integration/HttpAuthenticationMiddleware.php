@@ -33,8 +33,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     RFC 9110 §11.6.1 makes mandatory: `Basic realm=…, charset="UTF-8"`
  *     for Basic (RFC 7617 §2.1), otherwise `Bearer realm=…`, plus
  *     `error="invalid_token"` when a credential was presented (RFC 6750 §3)
- * Bodies are JSON with a deliberately vague message and `Cache-Control:
- * no-store`.
+ * Bodies are RFC 9457 problem details (`application/problem+json`, the
+ * shape kariricode/http's ProblemDetails writes) with a deliberately vague
+ * `detail` and no component code, and carry `Cache-Control: no-store`.
  *
  * Preconditions: the PSR-17 factory produces responses with writable bodies.
  *
@@ -48,7 +49,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     $middleware = new HttpAuthenticationMiddleware($pipeline, new HttpFactory(), realm: 'orders');
  *     $identity = $request->getAttribute(HttpAuthenticationMiddleware::IDENTITY_ATTRIBUTE);
  *
- * References: ADR-007; RFC 6750 §3; RFC 9110 §11.6.1.
+ * References: ADR-007; RFC 6750 §3; RFC 9110 §11.6.1; RFC 9457 §3;
+ * kariricode/http ADR-008.
  *
  * @see https://www.php-fig.org/psr/psr-15/
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-3
@@ -99,7 +101,7 @@ final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
         $status = $reason->httpStatusCode();
 
         $response = $this->responseFactory->createResponse($status)
-            ->withHeader('Content-Type', 'application/json')
+            ->withHeader('Content-Type', 'application/problem+json')
             ->withHeader('Cache-Control', 'no-store');
 
         if ($status === 401) {
@@ -107,8 +109,10 @@ final readonly class HttpAuthenticationMiddleware implements MiddlewareInterface
         }
 
         $response->getBody()->write(json_encode([
-            'error' => $status === 401 ? 'unauthorized' : 'unavailable',
-            'message' => $reason->clientMessage(),
+            'type' => 'about:blank',
+            'title' => $status === 401 ? 'Unauthorized' : 'Service Unavailable',
+            'status' => $status,
+            'detail' => $reason->clientMessage(),
         ], JSON_THROW_ON_ERROR));
 
         return $response;

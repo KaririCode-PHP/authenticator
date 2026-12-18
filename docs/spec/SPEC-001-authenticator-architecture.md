@@ -192,7 +192,9 @@ class of its reason, an `AuthenticationException` built by `forFailure()`
 | `InMemoryReplayGuard` | per process; TTL ≥ 1 s; eviction every 100 calls |
 
 Adapters: `HttpAuthenticationMiddleware` answers 401 with the RFC 6750/7617
-challenge and 503 for internal errors (ADR-007); `GrpcAuthenticationInterceptor`
+challenge and 503 for internal errors (ADR-007), as RFC 9457 problem details
+with `Cache-Control: no-store` and a detail no more precise than the reason's
+client message; `GrpcAuthenticationInterceptor`
 strips client identity metadata; `ContextPublishingAuthenticator` stores the
 identity in `ContextStorage` after every attempt.
 
