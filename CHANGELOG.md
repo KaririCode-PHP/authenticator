@@ -3,6 +3,17 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- `GrpcAuthenticationInterceptor` loads next to kariricode/grpc 6 on PHP 8.4.
+  Its `intercept()` took `callable $next` where the `Interceptor` interface
+  takes `Closure $next`, a fatal "must be compatible" error on 8.4 (PHP 8.5
+  accepts it). The tests ran against a copy of the gRPC API that had
+  `callable`, so they passed; they now run against the package, a development
+  dependency.
+
 ## [7.1.0] - 2026-12-18
 
 ### Changed

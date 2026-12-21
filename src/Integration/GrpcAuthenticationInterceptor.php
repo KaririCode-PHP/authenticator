@@ -61,7 +61,7 @@ final readonly class GrpcAuthenticationInterceptor implements Interceptor
     ) {}
 
     #[\Override]
-    public function intercept(GrpcRequest $request, callable $next): GrpcResponse
+    public function intercept(GrpcRequest $request, \Closure $next): GrpcResponse
     {
         $result = $this->authenticator->authenticate($request);
 

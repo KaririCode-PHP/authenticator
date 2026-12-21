@@ -58,8 +58,8 @@ Section markers are exactly 72 characters.
   `tests/Conformance/FailClosedTest.php`.
 - Doubles only at non-deterministic or I/O boundaries (PSR-20 clocks,
   `ContextStorage`, `RevocationList`).
-- `tests/Support/Grpc` mirrors the kariricode/grpc 4.0 API until that package
-  is on Packagist.
+- The gRPC interceptor is tested against kariricode/grpc, a development
+  dependency; do not copy its API into the tests.
 
 ## Architecture Decisions
 

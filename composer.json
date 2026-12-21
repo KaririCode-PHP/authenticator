@@ -34,6 +34,7 @@
         "psr/clock": "^1.0"
     },
     "require-dev": {
+        "kariricode/grpc": "^6.0.1",
         "nyholm/psr7": "^1.8.2",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.1",
@@ -62,8 +63,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "KaririCode\\Authenticator\\Tests\\": "tests/",
-            "KaririCode\\Grpc\\": "tests/Support/Grpc/"
+            "KaririCode\\Authenticator\\Tests\\": "tests/"
         }
     },
     "scripts": {
