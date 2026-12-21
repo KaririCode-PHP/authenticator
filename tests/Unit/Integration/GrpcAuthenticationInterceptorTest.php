@@ -19,7 +19,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Runs against tests/Support/Grpc, a mirror of the kariricode/grpc 4.0 API.
+ * Runs against the kariricode/grpc that require-dev installs, not a copy of its
+ * API: a copy hid an intercept() the package refuses to load.
  */
 final class GrpcAuthenticationInterceptorTest extends TestCase
 {
@@ -89,7 +90,7 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
         $response = $interceptor->intercept($this->request(), $this->neverCalled());
 
         self::assertSame(StatusCode::Unavailable, $response->status->code);
-        self::assertSame(14, $response->status->code->numericCode());
+        self::assertSame(14, $response->status->code->value);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

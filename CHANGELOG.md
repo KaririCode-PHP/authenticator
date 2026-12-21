@@ -13,6 +13,15 @@ Changelog; versioning: Semantic Versioning.
   dump put them in a log. `var_export()`, `json_encode()` and `serialize()` do
   not read `__debugInfo()` and still show a credential.
 
+### Fixed
+
+- `GrpcAuthenticationInterceptor` loads next to kariricode/grpc 6 on PHP 8.4.
+  Its `intercept()` took `callable $next` where the `Interceptor` interface
+  takes `Closure $next`, a fatal "must be compatible" error on 8.4 (PHP 8.5
+  accepts it). The tests ran against a copy of the gRPC API that had
+  `callable`, so they passed; they now run against the package, a development
+  dependency.
+
 ## [7.1.0] - 2026-12-18
 
 ### Changed
