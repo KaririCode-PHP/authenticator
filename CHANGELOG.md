@@ -3,10 +3,17 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
-## [7.2.0] - Unreleased
+## [7.2.0] - 2026-12-21
 
 Fixes from a review of every source file, and signing key rotation
 ([ADR-016](docs/adr/ADR-016-deep-review-hardening.md)).
+
+Two changes reach applications that already run 7.1. With a `ReplayGuard`,
+`JwtValidator` refuses a token without `jti`, which `JwtIssuer` always
+writes but another issuer may leave out. `LoginGuard` and
+`CredentialStuffingDetector` count the IPv6 clients of one /64 together, so
+they share its limits. Neither changes a signature or adds an exception, so
+§32.3 of the Specification allows them in a minor release.
 
 ### Security
 
@@ -55,6 +62,14 @@ Fixes from a review of every source file, and signing key rotation
   accepts it). The tests ran against a copy of the gRPC API that had
   `callable`, so they passed; they now run against the package, a development
   dependency.
+
+## [7.1.1] - 2026-12-20
+
+### Changed
+
+- SECURITY.md: private vulnerability reports go to security@kariricode.org,
+  and a "Policy boundaries" section states what the policy covers.
+  Documentation only; no runtime changes.
 
 ## [7.1.0] - 2026-12-18
 
