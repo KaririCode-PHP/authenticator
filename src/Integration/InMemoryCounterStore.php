@@ -18,7 +18,8 @@ use Psr\Clock\ClockInterface;
  * processes need a shared store such as {@see RedisCounterStore}: counters
  * kept here are invisible to the others.
  *
- * Preconditions: one process; entries are dropped when read after expiry.
+ * Preconditions: one process; expired entries are dropped when read and every
+ * 100 writes, so memory stays proportional to the live ones.
  *
  * Thread-safety: not for concurrent use across threads or processes.
  *
@@ -29,7 +30,7 @@ use Psr\Clock\ClockInterface;
  *     $counters = new InMemoryCounterStore();
  *     $counters->increment('k', 1, 60); // 1
  *
- * References: ADR-012.
+ * References: ADR-012, ADR-016.
  *
  * @see https://www.php-fig.org/psr/psr-20/
  *
@@ -37,8 +38,12 @@ use Psr\Clock\ClockInterface;
  */
 final class InMemoryCounterStore implements CounterStore
 {
+    private const int CLEANUP_INTERVAL = 100;
+
     /** @var array<string, array{int, int}> value and expiry (Unix seconds) per key */
     private array $entries = [];
+
+    private int $writesSinceCleanup = 0;
 
     public function __construct(private readonly ?ClockInterface $clock = null) {}
 
@@ -46,7 +51,7 @@ final class InMemoryCounterStore implements CounterStore
     public function increment(string $key, int $by, int $ttlSeconds): int
     {
         $value = $this->get($key) + $by;
-        $this->entries[$key] = [$value, $this->now() + $ttlSeconds];
+        $this->put(key: $key, value: $value, ttlSeconds: $ttlSeconds);
 
         return $value;
     }
@@ -67,7 +72,19 @@ final class InMemoryCounterStore implements CounterStore
     #[\Override]
     public function put(string $key, int $value, int $ttlSeconds): void
     {
-        $this->entries[$key] = [$value, $this->now() + $ttlSeconds];
+        $now = $this->now();
+        if (++$this->writesSinceCleanup >= self::CLEANUP_INTERVAL) {
+            $this->writesSinceCleanup = 0;
+            $this->entries = array_filter($this->entries, static fn(array $entry): bool => $entry[1] > $now);
+        }
+
+        $this->entries[$key] = [$value, $now + $ttlSeconds];
+    }
+
+    /** Entries currently held, expired ones included until the next cleanup. */
+    public function size(): int
+    {
+        return count($this->entries);
     }
 
     #[\Override]

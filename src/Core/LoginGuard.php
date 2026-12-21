@@ -6,6 +6,7 @@ namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
 use KaririCode\Authenticator\Core\Result\LoginResult;
+use KaririCode\Authenticator\Core\Security\ClientNetwork;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
 use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
@@ -25,7 +26,8 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * the principal's limiter and lockout but never the address limiter: one
  * known password would otherwise clear the way for guessing every other
  * account from the same address. Limiter keys carry SHA-256 digests, so no
- * principal appears in the counter store.
+ * principal appears in the counter store. An IPv6 client counts by its /64
+ * ({@see ClientNetwork}).
  *
  * Preconditions: principals arrive normalized; an empty address skips the
  * address checks.
@@ -40,7 +42,7 @@ use KaririCode\Contract\Resilience\RateLimiter;
  *     $guard = new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters));
  *     $guard->refusal('ana@example.com', '203.0.113.7'); // null, or a RateLimited/AccountLocked result
  *
- * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting); OWASP
+ * References: ADR-012, ADR-016; NIST SP 800-63B-4 §3.2.2 (rate limiting); OWASP
  * Authentication Cheat Sheet (protect against automated attacks).
  *
  * @see https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#throttle
@@ -74,7 +76,7 @@ final readonly class LoginGuard
     public function failed(string $principal, string $ipAddress, LoginResult $failure): LoginResult
     {
         if ($ipAddress !== '') {
-            $this->addresses->attempt(self::key('address', $ipAddress));
+            $this->addresses->attempt(self::key('address', ClientNetwork::of($ipAddress)));
             $this->stuffing?->recordAttempt($ipAddress, $principal);
         }
 
@@ -96,7 +98,7 @@ final readonly class LoginGuard
     private function decisions(string $principal, string $ipAddress): \Generator
     {
         if ($ipAddress !== '') {
-            yield $this->addresses->peek(self::key('address', $ipAddress));
+            yield $this->addresses->peek(self::key('address', ClientNetwork::of($ipAddress)));
         }
 
         yield $this->principals->peek(self::key('principal', $principal));

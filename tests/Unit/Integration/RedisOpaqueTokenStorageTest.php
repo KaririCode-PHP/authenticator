@@ -122,14 +122,22 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         self::storage($redis)->delete('h1');
     }
 
+    /**
+     * The index itself is never deleted: a token stored between the read and
+     * the deletes would leave it and escape every later deleteAll() (ADR-016).
+     *
+     * @param list<string> $hashes
+     */
     #[DataProvider('indexes')]
     #[Test]
-    public function deleteAllRemovesEveryIndexedTokenAndTheIndex(mixed $members, array $keys): void
+    public function deleteAllRemovesTheTokensItReadAndTheirIndexEntries(mixed $members, array $hashes): void
     {
         $index = 'app:subject:' . hash('sha256', 'u-1');
+        $calls = $hashes === [] ? 0 : 1;
         $redis = $this->createMock(\Redis::class);
         $redis->expects(self::once())->method('zRange')->with($index, 0, -1)->willReturn($members);
-        $redis->expects(self::once())->method('del')->with([...$keys, $index])->willReturn(3);
+        $redis->expects(self::exactly($calls))->method('del')->with(array_map(static fn(string $hash): string => 'app:' . $hash, $hashes))->willReturn(2);
+        $redis->expects(self::exactly($calls))->method('zRem')->with($index, ...$hashes)->willReturn(2);
 
         self::storage($redis)->deleteAll('u-1');
     }
@@ -139,10 +147,10 @@ final class RedisOpaqueTokenStorageTest extends TestCase
      */
     public static function indexes(): iterable
     {
-        yield 'two tokens' => [['h1', 'h2'], ['app:h1', 'app:h2']];
+        yield 'two tokens' => [['h1', 'h2'], ['h1', 'h2']];
         yield 'no index' => [[], []];
         yield 'failed read' => [false, []];
-        yield 'odd member' => [['h1', 7], ['app:h1']];
+        yield 'odd member' => [[7, 'h1'], ['h1']];
     }
 
     #[Test]

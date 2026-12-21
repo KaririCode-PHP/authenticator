@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Core\Validator\JwtValidator;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\InvalidValueException;
+use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use Psr\Clock\ClockInterface;
@@ -23,9 +24,13 @@ use Psr\Clock\ClockInterface;
  * access token is at+jwt, RFC 9068), and {@see validator()} demands it, with
  * the signer's key and algorithm, the issuer and the audience: a token
  * minted for one purpose fails every other validator (RFC 8725 §3.11).
- * Every token carries iss, aud, sub, iat, nbf, exp and a random jti.
+ * Every token carries iss, aud, sub, iat, nbf, exp and a random jti. To
+ * replace the signing key, pass the new signer and list the old key in
+ * $retiredKeys: tokens it signed stay valid until they expire. Leave a
+ * compromised key out, and every token it signed fails at once.
  *
- * Preconditions: issuer and audience are non-empty; lifetimes are 1 s to
+ * Preconditions: issuer and audience are non-empty; each key has a kid of its
+ * own; lifetimes are 1 s to
  * 30 days; private claims never override the registered ones.
  *
  * Thread-safety: immutable.
@@ -38,7 +43,7 @@ use Psr\Clock\ClockInterface;
  *     $token = $issuer->issue(TokenType::PasswordReset, 'u-42', [], 3600);
  *     $issuer->validator(TokenType::PasswordReset)->validate(new BearerToken($token->value));
  *
- * References: ADR-005, ADR-010 rule 3, ADR-012; RFC 7519 §4.1; RFC 8725
+ * References: ADR-005, ADR-010 rule 3, ADR-012, ADR-016; RFC 7519 §4.1; RFC 8725
  * §3.8–§3.11; RFC 9068 §2.1.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725#section-3.11
@@ -47,11 +52,15 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class JwtIssuer
 {
+    /**
+     * @param list<RetiredKey> $retiredKeys Keys that signed before $signer and still verify; drop each one after the longest token lifetime
+     */
     public function __construct(
         private JwtSigner $signer,
         private string $issuer,
         private string $audience,
         private ?ClockInterface $clock = null,
+        private array $retiredKeys = [],
     ) {
         if ($issuer === '') {
             throw InvalidValueException::empty(subject: 'JwtIssuer', setting: 'issuer (RFC 8725 §3.8)');
@@ -59,6 +68,11 @@ final readonly class JwtIssuer
 
         if ($audience === '') {
             throw InvalidValueException::empty(subject: 'JwtIssuer', setting: 'audience (RFC 8725 §3.9)');
+        }
+
+        $keyIds = [$signer->keyId(), ...array_map(static fn(RetiredKey $key): string => $key->keyId, $retiredKeys)];
+        if (count(array_unique($keyIds)) !== count($keyIds)) {
+            throw UnusableSigningKeyException::duplicateKeyId($signer->algorithm());
         }
     }
 
@@ -86,13 +100,20 @@ final readonly class JwtIssuer
         );
     }
 
-    /** A validator for tokens of $type this issuer signed: its key, algorithm, issuer, audience and typ. */
+    /** A validator for tokens of $type this issuer signed: its keys (the retired ones included), their algorithms, issuer, audience and typ. */
     public function validator(TokenType $type, ?ReplayGuard $replayGuard = null): JwtValidator
     {
+        $keys = [$this->signer->keyId() => $this->signer->verificationKey()];
+        $algorithms = [$this->signer->algorithm()];
+        foreach ($this->retiredKeys as $retired) {
+            $keys[$retired->keyId] = $retired->verificationKey;
+            $algorithms[] = $retired->algorithm;
+        }
+
         return new JwtValidator(
-            keys: [$this->signer->keyId() => $this->signer->verificationKey()],
+            keys: $keys,
             policy: new JwtValidationPolicy(
-                allowedAlgorithms: [$this->signer->algorithm()],
+                allowedAlgorithms: array_values(array_unique($algorithms)),
                 issuer: $this->issuer,
                 audiences: [$this->audience],
                 tokenType: $type->jwtType() ?? throw InvalidValueException::notAJwt(),

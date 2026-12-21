@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core\Token;
 
+use KaririCode\Authenticator\Contract\UserProvider;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Security\RevocationStore;
@@ -247,5 +248,42 @@ final class JwtTokensTest extends TestCase
     private static function reason(mixed $failure): ?FailureReason
     {
         return $failure instanceof AuthenticationException ? $failure->reason : null;
+    }
+
+    /** ADR-016: the token is claimed once the account is known, so an outage does not read as a theft. */
+    #[Test]
+    public function aFailingUserStoreLeavesTheRefreshTokenUsable(): void
+    {
+        $refresh = $this->tokens->issuePair(self::identity())->refreshToken->value;
+        $down = $this->createStub(UserProvider::class);
+        $down->method('findBySubject')->willThrowException(new \RuntimeException('connection lost'));
+
+        try {
+            (new JwtTokens($this->issuer, $this->revocations, $down))->refresh($refresh);
+            self::fail('expected the failure of the store');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection lost', $failure->getMessage());
+        }
+
+        self::assertTrue($this->tokens->refresh($refresh)->isSuccess(), 'the retry succeeds');
+        self::assertSame(TokenRevokedException::CODE, $this->tokens->refresh($refresh)->failure?->getCode(), 'and the token is spent');
+    }
+
+    /** Two exchanges that both passed the checks: the claim lets one succeed and ends the family. */
+    #[Test]
+    public function aConcurrentExchangeLosesTheClaimAndRevokesTheFamily(): void
+    {
+        $pair = $this->tokens->issuePair(self::identity());
+        $racing = $this->createStub(UserProvider::class);
+        $racing->method('findBySubject')->willReturnCallback(function () use ($pair): UserAccount {
+            self::assertTrue($this->tokens->refresh($pair->refreshToken->value)->isSuccess());
+
+            return new UserAccount('u-42');
+        });
+
+        $late = (new JwtTokens($this->issuer, $this->revocations, $racing))->refresh($pair->refreshToken->value);
+
+        self::assertInstanceOf(TokenRevokedException::class, $late->failure);
+        self::assertTrue($this->revocations->isFamilyRevoked((string) self::payload($pair->refreshToken)['fam']));
     }
 }

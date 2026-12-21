@@ -23,6 +23,7 @@ final class ArfaConformanceTest extends TestCase
     private const array PARAMETER_BUDGET_EXCEPTIONS = [
         'KaririCode\Authenticator\Core\Identity\Identity::__construct' => 5,
         'KaririCode\Authenticator\Core\Validator\JwtValidationPolicy::__construct' => 6,
+        'KaririCode\Authenticator\Core\Token\JwtIssuer::__construct' => 5,             // retiredKeys last and optional (ADR-016)
         'KaririCode\Authenticator\Core\Result\LoginResult::__construct' => 5,           // private; built by its named constructors
     ];
 

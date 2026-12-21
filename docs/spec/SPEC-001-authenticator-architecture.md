@@ -2,7 +2,8 @@
 
 ## Version
 
-5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
+7.2.0 — 2026-12-21: key rotation and the hardening of ADR-016; 7.0.0 and
+6.1.0 are ADR-015 and ADR-014. 5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
 and the TOTP drift option (ADR-012, amendment). 5.0.0, of the same day,
 superseded 4.2.0 of 2026-10-01, never tagged, and the 4.1 login code base
 (ADR-012).
@@ -18,7 +19,7 @@ typed result. The login layer signs subjects in: password login with
 throttling and lockout, password rules and breached-password checks, a
 second factor, sessions, remember-me, trusted devices, token issuance,
 social login and audit events. Runtime dependencies: `ext-openssl`,
-`psr/clock` and `kariricode/contract` ^2.11.
+`psr/clock` and `kariricode/contract` ^2.14.1.
 
 ---
 
@@ -44,12 +45,12 @@ limiter implementations (`kariricode/contract`'s `RateLimiter`).
 
 ## 2. Conformance
 
-Declared in `composer.json` (Spec v4.3.3 §4):
+Declared in `composer.json` (Specification 4.8.1 §4):
 
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.3.3",
+                           "spec": "4.8.1",
                            "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
@@ -73,7 +74,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login and, with more than one provider, compared with the provider whose redirect URI received the response (mix-up, RFC 9700 §4.4.2); ID token validation in the adapter |
 | V16 Security Logging | one event per login answer; `LoginAuditTrail` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
 
-## 3. Package Inventory (129 source files)
+## 3. Package Inventory (172 source files)
 
 | Directory | Types |
 |---|---|
@@ -92,9 +93,9 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | `Core/Observability/` | AuthenticationMetrics, ObservedAuthenticator |
 | `Provider/` | PasswordProvider |
 | `Core/Result/` | AuthenticationResult, LoginResult, RefreshResult, ValidationResult |
-| `Core/Security/` | AccountLockout, Argon2idHasher, BcryptHasher, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
+| `Core/Security/` | AccountLockout, Argon2idHasher, BcryptHasher, ClientNetwork, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
 | `Core/Session/` | RememberMe, Sessions, TrustedDevices |
-| `Core/Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens |
+| `Core/Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens, RetiredKey |
 | `Core/Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
 | `ValueObject/` | AuthToken, AuthenticationContext, BackupCodeSet, Credentials, ExternalIdentity, HashedPassword, LockoutPolicy, PasswordPolicy, RememberMePolicy, RememberedLogin, SessionPolicy, SocialAuthorization, TokenPair, TokenPolicy, TotpEnrollment, UserAccount |
 
@@ -105,7 +106,7 @@ Declared in `composer.json` (Spec v4.3.3 §4):
 | Value Object (`final readonly`) | credentials, identities, results, policies, tokens, `UserAccount`, `HashedPassword`, `ExternalIdentity`, `SocialAuthorization`, `RememberedLogin`, `TotpEnrollment`, `BackupCodeSet`, events |
 | Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Core/Session/`, `Core/Token/`, `Core/Security/`, `Core/Mfa/` services, storage bridges over PDO or Redis, `LoginAuditTrail` |
 | Entity (private state) | `InMemoryReplayGuard`, `AuthenticationMetrics`, `InMemoryCounterStore`, `InMemoryOpaqueTokenStorage`, `PasswordProvider` (decoy hash) |
-| Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec` |
+| Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec`, `ClientNetwork` |
 | Contract (local) | 22 interfaces in `Contract/` |
 | Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface and the families Configuration, Validation, Unauthenticated, Runtime and ResourceExhausted |
 | Enum | AuthenticationScheme, FailureReason, AuthenticationLevel (backed); HashAlgorithm, LoginStatus, MfaMethod, TokenType (pure) |
@@ -182,12 +183,12 @@ class of its reason, an `AuthenticationException` built by `forFailure()`
 
 | Validator | Rules |
 |---|---|
-| `JwtValidator` | HS/RS/ES 256–512; key family binding; `alg`/`kid` strings; no `crit`; `typ` when required; canonical base64url; header and claims must be JSON objects; NumericDate `exp`/`nbf` with RFC 7519 boundaries; issuer, audiences; `jti` replay (TTL = remaining lifetime + skew, ≥ 1 s) |
+| `JwtValidator` | HS/RS/ES 256–512; key family binding; `alg`/`kid` strings; no `crit`; `typ` when required; canonical base64url; header and claims must be JSON objects; NumericDate `exp`/`nbf` with RFC 7519 boundaries; issuer, audiences; `jti` replay (TTL = remaining lifetime + skew, ≥ 1 s), required once a `ReplayGuard` is set |
 | `RevocationCheckingValidator` | decorates any validator; after success requires `jti`, `sub`, `iat` and asks the `RevocationList`; revoked → `Revoked` (ADR-008) |
 | `OpaqueTokenValidator` | `kat_` bearer tokens looked up by SHA-256 in the `OpaqueTokenStorage` |
 | `ApiKeyValidator` | SHA-256 hex digests validated at construction; full constant-time scan; key ID → `sub` |
 | `BasicValidator` | verifier closure; `fromHashMap()` validates `password_hash()` values and equalises timing |
-| `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes |
+| `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes, read as an attribute of the DN (RFC 4514 escapes and quotes; several CN in the OpenSSL notation → none) |
 | `ChainValidator` | the first supporting validator decides; no fallback after a failure |
 | `InMemoryReplayGuard` | per process; TTL ≥ 1 s; eviction every 100 calls |
 
@@ -203,7 +204,8 @@ identity in `ContextStorage` after every attempt.
 ### 7.1 `LoginOrchestrator::login()`
 
 1. Principal ← `mb_strtolower(trim(principal))`; empty → `Failed` 8800.
-2. `LoginGuard::refusal()` — address limiter (when an address is known),
+2. `LoginGuard::refusal()` — address limiter (when an address is known; an
+   IPv6 client counts by its /64),
    principal limiter, stuffing verdict → `RateLimited` 8870; a lock in
    force → `AccountLocked` 8810. Nothing is charged.
 3. The provider for `Credentials::provider` — unknown → `ProviderUnavailable`
@@ -264,17 +266,18 @@ Storage bridges: `InMemoryOpaqueTokenStorage` (clock-aware), `PdoOpaqueTokenStor
 `consume()` wins only with its own one-row DELETE; `extend()` updates live
 rows only; `purgeExpired()`), `RedisOpaqueTokenStorage` (key per token with
 TTL ≤ 30 days; sorted-set index per subject scored by expiry and pruned on
-every store; `consume()` as MULTI GET/DEL).
+every store; `deleteAll()` removes from the index only the tokens it read; `consume()` as MULTI GET/DEL).
 
 ### 7.5 Token issuance
 
 `JwtIssuer` signs with HMAC (keys ≥ 32/48/64 bytes) or OpenSSL RSA/EC keys,
 sets `iss`, `aud`, `sub`, `iat`, `nbf`, `exp` and a 128-bit `jti`, and types
 each token (`at+jwt`, `refresh+jwt`, `password-reset+jwt`,
-`email-verification+jwt`, `login-link+jwt`). `JwtTokens` issues access and
+`email-verification+jwt`, `login-link+jwt`). `JwtIssuer` also verifies with its
+`RetiredKey`s, so the signing key can be replaced (ADR-016). `JwtTokens` issues access and
 refresh pairs (900 s and 14 days by default, at most 30 days), rotates
 refresh tokens within a family and revokes the family when a retired one
-returns (8834). `PurposeTokens::consume()` accepts a single-use token once.
+returns (8834); it claims the presented token only after the account was read. `PurposeTokens::consume()` accepts a single-use token once.
 `RevocationStore` keeps token, subject-cutoff and family revocations in the
 counter store.
 
@@ -349,19 +352,17 @@ family from an edge that encodes failures by category.
 
 ## 10. Quality Gates
 
-Measured for 5.0.0 and again for 5.1.0; see
-`docs/quality/QD-V433-COMPLIANCE.md` for the runs, the commands and the
-numbers.
+The runs, the commands and the numbers of the last measured release are in
+`docs/quality/QD-V480-COMPLIANCE.md`.
 
 ## 11. Known Limitations
 
-- The exceptions are not on the kariricode/exception bases yet: they move
-  with the contract's decision on a 401 family (ADR-009, ADR-011).
 - Keys are bound to an algorithm family, not to a single algorithm.
 - `InMemoryReplayGuard`, `InMemoryCounterStore` and
   `InMemoryOpaqueTokenStorage` do not share state between processes.
-- `RedisOpaqueTokenStorage` and `RedisCounterStore` are covered by mock
-  tests only; `PdoOpaqueTokenStorage` runs against SQLite in the suite.
+- The Redis, PostgreSQL, MySQL and MariaDB stores run against servers in the
+  CI job `Stores`; elsewhere those tests are skipped unless the variables of
+  CONTRIBUTING.md name a server.
 - No WebAuthn; no application session data.
 - php-cs-fixer offers PER-CS up to 3.0; the spec names 3.1.
 
@@ -381,3 +382,7 @@ numbers.
 | [010](../adr/ADR-010-single-authenticator.md) | One kariricode/authenticator — Merge of the Two Code Bases |
 | [011](../adr/ADR-011-toolchain-through-kcode.md) | Quality Gates through KaririCode Devkit, with the Root Configs |
 | [012](../adr/ADR-012-login-layer-merged.md) | The Login Layer Joins — the Merge of ADR-010, Executed |
+| [013](../adr/ADR-013-families-of-contract-2-14.md) | The login and authentication failures join the families of kariricode/contract 2.14 |
+| [014](../adr/ADR-014-specification-4-8-1.md) | Specification 4.8.1 — rules with fixed texts, typed failure data, instruction lanes |
+| [015](../adr/ADR-015-one-class-per-failure.md) | One class per failure, categories for the catch, names of the domain |
+| [016](../adr/ADR-016-deep-review-hardening.md) | Hardening after a Full Review, and Signing Key Rotation |

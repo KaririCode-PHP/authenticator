@@ -3,6 +3,48 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [7.2.0] - Unreleased
+
+Fixes from a review of every source file, and signing key rotation
+([ADR-016](docs/adr/ADR-016-deep-review-hardening.md)).
+
+### Security
+
+- `ClientCertCredential::commonName()` reads the `CN` attribute of the DN.
+  Text such as `CN=admin` inside another attribute (`O=Acme\,CN=admin`) was
+  taken for the common name, and `ClientCertValidator`'s `cnRoleMapping` gave
+  it that name's roles. A name with several `CN` in OpenSSL notation, which
+  escapes nothing, has no common name.
+- `JwtValidator` with a `ReplayGuard` refuses a token without `jti`, which
+  could be replayed.
+- `HibpBreachedPasswordChecker` refuses the password (8892) when a 200 answer
+  is no range, such as an empty body or a captive portal's page, instead of
+  reading it as "not breached" and caching it for a day.
+- `RedisOpaqueTokenStorage::deleteAll()` no longer drops the index entry of a
+  token stored while it runs, which put that session out of reach of every
+  later `endAll()`.
+- `LoginGuard` and `CredentialStuffingDetector` count an IPv6 client by its
+  /64, and an IPv4-mapped address as its IPv4 address.
+
+### Added
+
+- Signing key rotation: `JwtIssuer`'s `$retiredKeys` and `Core\Token\RetiredKey`
+  keep verifying the tokens an older key signed.
+- `InMemoryCounterStore::size()` and `InMemoryOpaqueTokenStorage::size()`.
+- CI runs the Redis stores against Redis, and `PdoOpaqueTokenStorage` against
+  PostgreSQL, MySQL and MariaDB.
+
+### Fixed
+
+- `JwtTokens::refresh()` claims the refresh token after it read the account: a
+  user store that failed once no longer makes the retry look like a theft.
+- `InMemoryCounterStore` and `InMemoryOpaqueTokenStorage` drop expired entries
+  every 100 writes instead of only when they are read.
+- A `CN` with a slash (`CN=host/db`) is read whole.
+- Documentation: the supported versions, 140 test names of SECURITY.md that
+  6.1.0 renamed, the directories of the README, and the parts of SPEC-001 left
+  at 5.1.0.
+
 ## [7.1.0] - 2026-12-18
 
 ### Changed

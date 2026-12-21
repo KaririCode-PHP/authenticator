@@ -107,6 +107,63 @@ jobs:
       - name: The suites
         run: composer test
 
+  stores:
+    name: Stores (Redis, PostgreSQL, MySQL, MariaDB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env: { POSTGRES_PASSWORD: test }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+        env: { MYSQL_ROOT_PASSWORD: test, MYSQL_DATABASE: auth }
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 5s --health-retries 20
+      mariadb:
+        image: mariadb:11@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+        env: { MARIADB_ROOT_PASSWORD: test, MARIADB_DATABASE: auth }
+        ports: ['3307:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
+    env:
+      AUTHENTICATOR_TEST_REDIS: '127.0.0.1:6379'
+      AUTHENTICATOR_TEST_PGSQL: 'pgsql:host=127.0.0.1;dbname=postgres|postgres|test'
+      AUTHENTICATOR_TEST_MYSQL: 'mysql:host=127.0.0.1;port=3306;dbname=auth;charset=utf8mb4|root|test'
+      AUTHENTICATOR_TEST_MARIADB: 'mysql:host=127.0.0.1;port=3307;dbname=auth;charset=utf8mb4|root|test'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: openssl, mbstring, dom, tokenizer, redis, pdo_sqlite, pdo_pgsql, pdo_mysql
+          coverage: none
+          tools: none
+
+      - name: Install the locked runtime and the PSR test packages
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+
+      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
+          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+
+      - name: Install the toolchain pinned in devkit.php
+        run: kcode init
+
+      # --fail-on-skipped: a server that is not reached must not pass as a skipped test.
+      - name: The integration suite against the servers
+        run: kcode test --testsuite=integration --fail-on-skipped
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'

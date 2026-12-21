@@ -163,4 +163,30 @@ final class LoginGuardTest extends TestCase
     {
         return LoginResult::failed(LoginDeniedException::invalidCredentials());
     }
+
+    /** ADR-016: a host that walks through its own /64 meets one limit. */
+    #[Test]
+    public function anIpv6HostIsThrottledByItsNetwork(): void
+    {
+        $guard = new LoginGuard(new InMemoryRateLimiter(2), $this->principals, $this->lockout, new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(10)));
+        $failure = LoginResult::failed(LoginDeniedException::invalidCredentials());
+
+        $guard->failed('ana@example.com', '2001:db8:1:2::1', $failure);
+        $guard->failed('bia@example.com', '2001:db8:1:2:ffff::2', $failure);
+
+        self::assertRateLimited($guard->refusal('caio@example.com', '2001:db8:1:2:abcd::3'));
+        self::assertNull($guard->refusal('caio@example.com', '2001:db8:1:3::1'), 'the next network is another client');
+    }
+
+    #[Test]
+    public function stuffingIsCountedByTheIpv6Network(): void
+    {
+        $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(2));
+        $detector->recordAttempt('2001:db8:1:2::1', 'ana');
+        $detector->recordAttempt('2001:db8:1:2::2', 'ana');
+        self::assertFalse($detector->isSuspicious('2001:db8:1:2::9'), 'one principal counts once');
+
+        $detector->recordAttempt('2001:db8:1:2::3', 'bia');
+        self::assertTrue($detector->isSuspicious('2001:db8:1:2::9'));
+    }
 }

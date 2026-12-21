@@ -51,8 +51,8 @@ use KaririCode\Authenticator\ValueObject\TokenPolicy;
  *     $pair = $tokens->issuePair($loginResult->identity);
  *     $result = $tokens->refresh($pair->refreshToken->value);
  *
- * References: ADR-006, ADR-008, ADR-010 rule 3, ADR-012; RFC 9068; RFC 9700
- * §4.14.2.
+ * References: ADR-006, ADR-008, ADR-010 rule 3, ADR-012, ADR-016; RFC 9068;
+ * RFC 9700 §4.14.2.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9700#section-4.14.2
  *
@@ -92,6 +92,11 @@ final readonly class JwtTokens implements TokenIssuer
             return RefreshResult::failed(AccountNotFoundException::forPrincipal());
         }
 
+        // Claimed only now: a user store that throws leaves the token usable for the retry (ADR-016).
+        if (!$this->revocations->claim(ClaimReader::string($claims, 'jti'), self::instant(ClaimReader::integer($claims, 'exp')))) {
+            return $this->reused(ClaimReader::string($claims, 'fam'));
+        }
+
         $authTime = ClaimReader::integer($claims, 'auth_time');
         $identity = $account->identity(AuthenticationScheme::Bearer, self::instant($authTime > 0 ? $authTime : ClaimReader::integer($claims, 'iat')));
 
@@ -118,8 +123,8 @@ final readonly class JwtTokens implements TokenIssuer
 
     /**
      * The failed exchange of a verified refresh token, or null when it can be
-     * exchanged; the token is claimed on the way, so only one exchange
-     * succeeds. Each failure is built at the line that found it (Specification
+     * exchanged. It claims nothing: refresh() does, once the account is known,
+     * and the claim lets one exchange succeed. Each failure is built at the line that found it (Specification
      * 4.8.1 §8.4).
      *
      * @param array<string, mixed> $claims
@@ -137,13 +142,15 @@ final readonly class JwtTokens implements TokenIssuer
             return RefreshResult::failed(AuthenticationException::forFailure(FailureReason::Revoked, 'The subject revoked every token'));
         }
 
-        if ($this->revocations->isFamilyRevoked($family) || !$this->revocations->claim($tokenId, self::instant(ClaimReader::integer($claims, 'exp')))) {
-            $this->revocations->revokeFamily($family);
+        return $this->revocations->isFamilyRevoked($family) || $this->revocations->isTokenRevoked($tokenId) ? $this->reused($family) : null;
+    }
 
-            return RefreshResult::failed(TokenRevokedException::refreshReuse());
-        }
+    /** A retired refresh token came back: nobody can tell the thief from the owner, so the family ends. */
+    private function reused(string $family): RefreshResult
+    {
+        $this->revocations->revokeFamily($family);
 
-        return null;
+        return RefreshResult::failed(TokenRevokedException::refreshReuse());
     }
 
     private function pair(Identity $identity, string $family): TokenPair

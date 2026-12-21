@@ -81,6 +81,29 @@ final class CounterStoreTest extends TestCase
         self::assertSame(9, $store->get('k'));
     }
 
+    /** ADR-016: a counter per submitted principal must not pile up in a long-running process. */
+    #[Test]
+    public function expiredCountersAreDroppedEveryHundredWrites(): void
+    {
+        $clock = new SteppingClock(1_000);
+        $store = new InMemoryCounterStore($clock);
+        $store->put('live', 7, 60);
+        for ($write = 0; $write < 98; ++$write) {
+            $store->increment("k{$write}", 1, 10);
+        }
+
+        $clock->advance(10);
+        self::assertSame(99, $store->size(), 'nothing is dropped before the hundredth write');
+
+        $store->increment('last', 1, 10);
+        self::assertSame([2, 7, 1], [$store->size(), $store->get('live'), $store->get('last')]);
+
+        $store->increment('next', 1, 1);
+        $clock->advance(1);
+        $store->increment('after', 1, 10);
+        self::assertSame(4, $store->size(), 'the count to the next cleanup starts over');
+    }
+
     // ── RedisCounterStore ────────────────────────────────────────────────
 
     #[RequiresPhpExtension('redis')]

@@ -22,7 +22,8 @@ use Psr\Clock\ClockInterface;
  * drops the expired ones, so the index stays as small as the live tokens.
  * consume() reads and deletes in one MULTI/EXEC and returns the identity only
  * when this call deleted the key; extend() moves the TTL and the score of an
- * existing token and never recreates one.
+ * existing token and never recreates one. deleteAll() removes the tokens it
+ * read and their index entries, so a token stored while it runs stays indexed.
  *
  * Preconditions: ext-redis (suggested); a connected \Redis client; a prefix
  * that keeps the keys apart from other data. A lifetime longer than
@@ -37,7 +38,7 @@ use Psr\Clock\ClockInterface;
  *
  *     $storage = new RedisOpaqueTokenStorage($redis, prefix: 'app:sessions:');
  *
- * References: ADR-012; Redis transactions, sorted sets and key expiry.
+ * References: ADR-012, ADR-016; Redis transactions, sorted sets and key expiry.
  *
  * @see https://redis.io/docs/latest/develop/interact/transactions/
  *
@@ -109,8 +110,14 @@ final readonly class RedisOpaqueTokenStorage implements OpaqueTokenStorage
     public function deleteAll(string $subject): void
     {
         $index = $this->indexKey($subject);
-        $keys = array_map(fn(string $tokenHash): string => $this->prefix . $tokenHash, self::hashes($this->redis->zRange($index, 0, -1)));
-        $this->redis->del([...$keys, $index]);
+        $hashes = self::hashes($this->redis->zRange($index, 0, -1));
+        if ($hashes === []) {
+            return;
+        }
+
+        $this->redis->del(array_map(fn(string $tokenHash): string => $this->prefix . $tokenHash, $hashes));
+        // Only what was read leaves the index: a token stored meanwhile stays in reach of the next call.
+        $this->redis->zRem($index, ...$hashes);
     }
 
     /** The identity of an EXEC [GET, DEL] when the DEL removed the key. */
@@ -120,11 +127,11 @@ final readonly class RedisOpaqueTokenStorage implements OpaqueTokenStorage
     }
 
     /**
-     * @return array<string>
+     * @return list<string>
      */
     private static function hashes(mixed $members): array
     {
-        return is_array($members) ? array_filter($members, 'is_string') : [];
+        return is_array($members) ? array_values(array_filter($members, 'is_string')) : [];
     }
 
     private function indexKey(string $subject): string

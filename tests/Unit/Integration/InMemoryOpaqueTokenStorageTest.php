@@ -103,6 +103,27 @@ final class InMemoryOpaqueTokenStorageTest extends TestCase
         self::assertNull($storage->find('past'));
     }
 
+    #[Test]
+    public function expiredEntriesAreDroppedEveryHundredStores(): void
+    {
+        $this->storage->store('live', self::identity('u-1'), self::at(60));
+        for ($store = 0; $store < 98; ++$store) {
+            $this->storage->store("h{$store}", self::identity('u-1'), self::at(10));
+        }
+
+        $this->clock->advance(10);
+        self::assertSame(99, $this->storage->size(), 'nothing is dropped before the hundredth store');
+
+        $this->storage->store('last', self::identity('u-1'), self::at(60));
+        self::assertSame(2, $this->storage->size());
+        self::assertNotNull($this->storage->find('live'));
+
+        $this->storage->store('next', self::identity('u-1'), self::at(11));
+        $this->clock->advance(1);
+        $this->storage->store('after', self::identity('u-1'), self::at(60));
+        self::assertSame(4, $this->storage->size(), 'the count to the next cleanup starts over');
+    }
+
     private static function identity(string $subject): Identity
     {
         return new Identity($subject, AuthenticationScheme::Password);

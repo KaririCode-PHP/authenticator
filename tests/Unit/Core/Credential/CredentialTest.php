@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Core\Credential\BasicCredential;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Credential\ClientCertCredential;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -129,5 +130,39 @@ final class CredentialTest extends TestCase
     {
         $cred = new ClientCertCredential('O=Acme');
         self::assertSame('', $cred->commonName());
+    }
+
+    #[DataProvider('distinguishedNames')]
+    #[Test]
+    public function theCommonNameIsAnAttributeOfItsOwn(string $subjectDn, string $commonName): void
+    {
+        self::assertSame($commonName, (new ClientCertCredential($subjectDn))->commonName());
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function distinguishedNames(): iterable
+    {
+        yield 'text in another value' => ['O=CN=admin,CN=mallory', 'mallory'];
+        yield 'escaped comma in another value' => ['O=Acme\,CN=admin,CN=mallory', 'mallory'];
+        yield 'escaped plus in another value' => ['O=Acme\+CN=admin,CN=mallory', 'mallory'];
+        yield 'quoted value of another attribute' => ['O="Acme,CN=admin",CN=mallory', 'mallory'];
+        yield 'escaped quote inside a quoted value' => ['O="a\",CN=admin",CN=mallory', 'mallory'];
+        yield 'an attribute whose name ends in CN' => ['XCN=admin,O=Acme', ''];
+        yield 'unbalanced quote' => ['O="Acme,CN=admin', ''];
+        yield 'dangling escape' => ['CN=admin,O=Acme\\', ''];
+        yield 'empty name' => ['', ''];
+        yield 'the first of several' => ['CN=svc,CN=Users,DC=acme', 'svc'];
+        yield 'multi-valued RDN' => ['OU=ops+CN=svc,O=Acme', 'svc'];
+        yield 'multi-valued RDN, CN first' => ['CN=svc+OU=ops,O=Acme', 'svc'];
+        yield 'spaces and lower case' => ['C = BR, cn = svc', 'svc'];
+        yield 'escaped comma in the CN' => ['CN=Silva\, Ana,O=Acme', 'Silva, Ana'];
+        yield 'hexadecimal escape in the CN' => ['CN=Silva\2c Ana,O=Acme', 'Silva, Ana'];
+        yield 'quoted CN' => ['CN="Silva, Ana",O=Acme', 'Silva, Ana'];
+        yield 'slash in the CN' => ['CN=host/db.example.com,O=Acme', 'host/db.example.com'];
+        yield 'OpenSSL notation' => ['/C=BR/O=Acme/CN=svc', 'svc'];
+        yield 'OpenSSL notation, slash in the CN' => ['/O=Acme/CN=host/db.example.com', 'host/db.example.com'];
+        yield 'OpenSSL notation, text in another value' => ['/O=CN=admin/CN=mallory', 'mallory'];
+        yield 'OpenSSL notation, ambiguous' => ['/O=Acme/CN=admin/CN=mallory', ''];
+        yield 'OpenSSL notation, no CN' => ['/O=Acme', ''];
     }
 }
