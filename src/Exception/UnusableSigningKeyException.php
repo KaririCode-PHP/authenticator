@@ -65,6 +65,11 @@ final class UnusableSigningKeyException extends ConfigurationException implement
         return self::unusable($algorithm, 'the key id must not be empty');
     }
 
+    public static function duplicateKeyId(string $algorithm): self
+    {
+        return self::unusable($algorithm, 'the signer and each retired key need a kid of their own');
+    }
+
     public static function unreadablePrivateKey(string $algorithm): self
     {
         return self::unusable($algorithm, 'the private key is not a readable PEM key');

@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
 use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
 use KaririCode\Authenticator\Tests\Fixture\ArrayCache;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -49,9 +50,8 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
     {
         self::assertFalse($this->checker(self::body(self::SUFFIX . ':0'))->isBreached('password'), 'a padded entry has count 0');
         self::assertFalse($this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1'))->isBreached('password'));
-        self::assertFalse($this->checker('')->isBreached('password'));
-        self::assertFalse($this->checker(self::SUFFIX)->isBreached('password'), 'a line without a count is not a breach');
-        self::assertFalse($this->checker(self::body(self::SUFFIX . ':many'))->isBreached('password'), 'a count that is not a number is not a breach');
+        self::assertFalse($this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1', self::SUFFIX))->isBreached('password'), 'a line without a count is not a breach');
+        self::assertFalse($this->checker(self::body('0018A45C4D1DEF81644B54AB7F969B88D65:1', self::SUFFIX . ':many'))->isBreached('password'), 'a count that is not a number is not a breach');
     }
 
     #[Test]
@@ -90,6 +90,42 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
             self::assertSame(BreachCheckUnavailableException::CODE, $unavailable->getCode());
             self::assertSame($failure, $unavailable->getPrevious());
         }
+    }
+
+    /** ADR-016: a 200 that is no range is not an answer; reading it as "not breached" would fail open. */
+    #[DataProvider('bodiesThatAreNoRange')]
+    #[Test]
+    public function aBodyThatIsNoRangeRefusesThePasswordAndIsNotCached(string $body): void
+    {
+        $cache = new ArrayCache();
+
+        try {
+            $this->checker($body, $cache)->isBreached('password');
+            self::fail('expected the check to fail closed');
+        } catch (BreachCheckUnavailableException) {
+            self::assertSame([], $cache->values);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function bodiesThatAreNoRange(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'captive portal' => ['<html><body>Sign in to the network</body></html>'];
+        yield 'an entry without a count' => [self::SUFFIX];
+        yield 'an entry cut short' => ['0018A45C4D:1'];
+        yield 'text before the entry' => ['x' . self::SUFFIX . ':1'];
+        yield 'text after the count' => [self::SUFFIX . ':1</html>'];
+    }
+
+    #[Test]
+    public function aCachedTextThatIsNoRangeIsFetchedAgain(): void
+    {
+        $cache = new ArrayCache();
+        $cache->values['hibp.range.5BAA6'] = '';
+
+        self::assertTrue($this->checker(self::body(self::SUFFIX . ':5'), $cache)->isBreached('password'));
+        self::assertSame(self::body(self::SUFFIX . ':5'), $cache->values['hibp.range.5BAA6']);
     }
 
     #[Test]

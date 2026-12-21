@@ -19,7 +19,8 @@ use Psr\Clock\ClockInterface;
  * processes need a shared store such as {@see PdoOpaqueTokenStorage} or
  * {@see RedisOpaqueTokenStorage}.
  *
- * Preconditions: one process; an expired entry reads as absent.
+ * Preconditions: one process; an expired entry reads as absent, and is
+ * dropped when read or every 100 stores.
  *
  * Thread-safety: not for concurrent use across threads or processes.
  *
@@ -29,7 +30,7 @@ use Psr\Clock\ClockInterface;
  *
  *     $sessions = new Sessions(new InMemoryOpaqueTokenStorage());
  *
- * References: ADR-012.
+ * References: ADR-012, ADR-016.
  *
  * @see https://www.php-fig.org/psr/psr-20/
  *
@@ -37,15 +38,31 @@ use Psr\Clock\ClockInterface;
  */
 final class InMemoryOpaqueTokenStorage implements OpaqueTokenStorage
 {
+    private const int CLEANUP_INTERVAL = 100;
+
     /** @var array<string, array{Identity, int}> identity and expiry (Unix seconds) per hash */
     private array $entries = [];
+
+    private int $storesSinceCleanup = 0;
 
     public function __construct(private readonly ?ClockInterface $clock = null) {}
 
     #[\Override]
     public function store(string $tokenHash, Identity $identity, \DateTimeImmutable $expiresAt): void
     {
+        if (++$this->storesSinceCleanup >= self::CLEANUP_INTERVAL) {
+            $this->storesSinceCleanup = 0;
+            $now = $this->now();
+            $this->entries = array_filter($this->entries, static fn(array $entry): bool => $entry[1] > $now);
+        }
+
         $this->entries[$tokenHash] = [$identity, $expiresAt->getTimestamp()];
+    }
+
+    /** Entries currently held, expired ones included until the next cleanup. */
+    public function size(): int
+    {
+        return count($this->entries);
     }
 
     #[\Override]

@@ -7,10 +7,16 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Token;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
 use KaririCode\Authenticator\Core\Token\JwtIssuer;
+use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
+use KaririCode\Authenticator\Core\Token\RetiredKey;
 use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
+use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
+use KaririCode\Authenticator\Tests\Fixture\Keys;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -153,5 +159,80 @@ final class JwtIssuerTest extends TestCase
 
         /** @var array{array<string, mixed>, array<string, mixed>} */
         return [$header, $payload];
+    }
+
+    // ── Key rotation (ADR-016) ───────────────────────────────────────────
+
+    #[Test]
+    public function aRetiredKeyVerifiesTheTokensItSigned(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $old = new HmacJwtSigner(str_repeat('o', 32), keyId: 'old');
+        $before = (new JwtIssuer($old, 'iss', 'aud', $clock))->issue(TokenType::Jwt, 'u-42', [], 60);
+        $new = new OpenSslJwtSigner(Keys::ec('prime256v1'), 'ES256', 'new');
+
+        $rotated = new JwtIssuer($new, 'iss', 'aud', $clock, [new RetiredKey('old', 'HS256', str_repeat('o', 32))]);
+        $after = $rotated->issue(TokenType::Jwt, 'u-42', [], 60);
+        $validator = $rotated->validator(TokenType::Jwt);
+
+        self::assertSame(['alg' => 'ES256', 'typ' => 'at+jwt', 'kid' => 'new'], self::decode($after->value)[0], 'the current key signs');
+        self::assertTrue($validator->validate(new BearerToken($before->value))->valid);
+        self::assertTrue($validator->validate(new BearerToken($after->value))->valid);
+        self::assertFalse((new JwtIssuer($new, 'iss', 'aud', $clock))->validator(TokenType::Jwt)->validate(new BearerToken($before->value))->valid, 'a key left out verifies nothing');
+        self::assertSame(FailureReason::InvalidTokenType, $rotated->validator(TokenType::Refresh)->validate(new BearerToken($before->value))->reason);
+    }
+
+    /** RFC 8725 §3.1: listing an HMAC key beside an EC key opens no algorithm confusion. */
+    #[Test]
+    public function aPublicKeyIsNeverAnHmacSecretAfterARotation(): void
+    {
+        $signer = new OpenSslJwtSigner(Keys::ec('prime256v1'), 'ES256', 'new');
+        $rotated = new JwtIssuer($signer, 'iss', 'aud', new SteppingClock(self::NOW), [new RetiredKey('old', 'HS256', str_repeat('o', 32))]);
+        $forged = (new JwtIssuer(new HmacJwtSigner($signer->verificationKey(), keyId: 'new'), 'iss', 'aud', new SteppingClock(self::NOW)))->issue(TokenType::Jwt, 'admin', [], 60);
+
+        self::assertSame(FailureReason::InvalidSignature, $rotated->validator(TokenType::Jwt)->validate(new BearerToken($forged->value))->reason);
+    }
+
+    /** @param list<string> $keyIds */
+    #[DataProvider('repeatedKeyIds')]
+    #[Test]
+    public function eachKeyNeedsAKidOfItsOwn(array $keyIds): void
+    {
+        $retired = array_map(static fn(string $keyId): RetiredKey => new RetiredKey($keyId, 'HS256', str_repeat('o', 32)), $keyIds);
+
+        $this->expectExceptionObject(UnusableSigningKeyException::duplicateKeyId('HS256'));
+
+        new JwtIssuer(new HmacJwtSigner(str_repeat('n', 32), keyId: 'k1'), 'iss', 'aud', null, $retired);
+    }
+
+    /** @return iterable<string, array{list<string>}> */
+    public static function repeatedKeyIds(): iterable
+    {
+        yield 'the signer\'s' => [['k1']];
+        yield 'another retired key\'s' => [['k0', 'k0']];
+    }
+
+    /** @param class-string<ConfigurationException> $exception */
+    #[DataProvider('unusableRetiredKeys')]
+    #[Test]
+    public function aRetiredKeyIsCheckedWhenItIsListed(string $keyId, string $algorithm, string $key, string $exception): void
+    {
+        $this->expectException($exception);
+
+        new RetiredKey($keyId, $algorithm, $key);
+    }
+
+    /** @return iterable<string, array{string, string, string, class-string<ConfigurationException>}> */
+    public static function unusableRetiredKeys(): iterable
+    {
+        yield 'no kid' => ['', 'HS256', 'k', UnusableSigningKeyException::class];
+        yield 'alg none' => ['k', 'none', 'k', UnsupportedSigningAlgorithmException::class];
+        yield 'no key' => ['k', 'HS256', '', InvalidSigningKeyException::class];
+    }
+
+    #[Test]
+    public function aRetiredKeyStaysOutOfDumps(): void
+    {
+        self::assertSame(['keyId' => 'k', 'algorithm' => 'HS256', 'verificationKey' => '[REDACTED]'], (new RetiredKey('k', 'HS256', 'secret'))->__debugInfo());
     }
 }

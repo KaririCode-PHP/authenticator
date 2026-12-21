@@ -67,6 +67,23 @@ final class TestNamesTest extends TestCase
         self::assertGreaterThan(0, $tests);
     }
 
+    /** SECURITY.md names the test behind each requirement: a renamed test must be renamed there. */
+    #[Test]
+    public function everyTestTheSecurityPolicyNamesExists(): void
+    {
+        $tests = [];
+        foreach (self::caseClasses() as $case) {
+            foreach ($case->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                $tests[$case->getShortName() . '::' . $method->getName()] = true;
+            }
+        }
+
+        $cited = preg_match_all('/`(\w+Test::\w+)/', (string) file_get_contents(self::TESTS . '/../SECURITY.md'), $matches);
+
+        self::assertGreaterThan(0, $cited);
+        self::assertSame([], array_values(array_filter($matches[1], static fn(string $name): bool => !isset($tests[$name]))));
+    }
+
     private static function isHook(ReflectionMethod $method): bool
     {
         if (in_array($method->getName(), self::HOOKS, true)) {

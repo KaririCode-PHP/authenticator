@@ -398,13 +398,13 @@ final readonly class JwtValidator implements TokenValidator
      */
     private function checkReplay(array $claims, int $now): ?ValidationResult
     {
-        if ($this->replayGuard === null || !array_key_exists('jti', $claims)) {
+        if ($this->replayGuard === null) {
             return null;
         }
 
-        $tokenId = $claims['jti'];
+        $tokenId = $claims['jti'] ?? null;
         if (!is_string($tokenId) || $tokenId === '') {
-            return self::malformed('jti must be a non-empty string (RFC 7519 §4.1.7)');
+            return self::malformed('Replay protection needs a jti that is a non-empty string (RFC 7519 §4.1.7)');
         }
 
         $ttl = isset($claims['exp']) && (is_int($claims['exp']) || is_float($claims['exp']))

@@ -18,6 +18,7 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * address and principal in its window, so only a principal new to the
  * address reaches the second, whose quota is the number of distinct
  * principals an address may try; an exhausted quota makes it suspicious.
+ * An IPv6 client counts by its /64 ({@see ClientNetwork}).
  *
  * Preconditions: $newPairs has a quota of one per window; an empty address
  * is never counted or flagged.
@@ -31,7 +32,7 @@ use KaririCode\Contract\Resilience\RateLimiter;
  *     $detector->recordAttempt($ip, $principal);
  *     $detector->isSuspicious($ip); // true after too many distinct principals
  *
- * References: ADR-007 (rate limiter port), ADR-012; OWASP Credential
+ * References: ADR-007 (rate limiter port), ADR-012, ADR-016; OWASP Credential
  * Stuffing Prevention Cheat Sheet.
  *
  * @see https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html
@@ -72,11 +73,11 @@ final readonly class CredentialStuffingDetector
 
     private static function pairKey(string $ipAddress, string $principal): string
     {
-        return 'auth.stuffing.pair.' . hash('sha256', $ipAddress . "\0" . $principal);
+        return 'auth.stuffing.pair.' . hash('sha256', ClientNetwork::of($ipAddress) . "\0" . $principal);
     }
 
     private static function addressKey(string $ipAddress): string
     {
-        return 'auth.stuffing.address.' . hash('sha256', $ipAddress);
+        return 'auth.stuffing.address.' . hash('sha256', ClientNetwork::of($ipAddress));
     }
 }

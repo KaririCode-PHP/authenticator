@@ -20,7 +20,8 @@ use Psr\SimpleCache\CacheInterface;
  *
  * Spec v4.3.3: final adapter. Padding is requested, so the response size
  * does not reveal the range; padded entries (count 0) are not breaches. A
- * failed call or a status other than 200 refuses the password (8892): the
+ * failed call, a status other than 200 or a body that is no range (a captive
+ * portal, a proxy's page) refuses the password (8892) and is not cached: the
  * policy fails closed.
  *
  * Preconditions: a PSR-18 client and a PSR-17 request factory (suggested:
@@ -37,7 +38,7 @@ use Psr\SimpleCache\CacheInterface;
  *     $checker = new HibpBreachedPasswordChecker($psr18Client, $psr17Factory, $psr16Cache);
  *     $checker->isBreached('P@ssw0rd'); // true
  *
- * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2; Have I Been Pwned API v3
+ * References: ADR-012, ADR-016; NIST SP 800-63B-4 §3.1.1.2; Have I Been Pwned API v3
  * (Pwned Passwords, padding).
  *
  * @see https://haveibeenpwned.com/API/v3#PwnedPasswords
@@ -75,7 +76,7 @@ final readonly class HibpBreachedPasswordChecker implements BreachedPasswordChec
     {
         $key = 'hibp.range.' . $prefix;
         $cached = self::text($this->cache?->get($key));
-        if ($cached !== null) {
+        if ($cached !== null && self::isRange($cached)) {
             return $cached;
         }
 
@@ -101,7 +102,15 @@ final readonly class HibpBreachedPasswordChecker implements BreachedPasswordChec
             throw BreachCheckUnavailableException::checkerFailed();
         }
 
-        return (string) $response->getBody();
+        $body = (string) $response->getBody();
+
+        return self::isRange($body) ? $body : throw BreachCheckUnavailableException::checkerFailed();
+    }
+
+    /** Whether the text is a range: a padded one has hundreds of entries, so an empty body is no answer. */
+    private static function isRange(string $body): bool
+    {
+        return preg_match('/\A\s*[0-9A-F]{35}:\d+\s*(?:\n|\z)/i', $body) === 1;
     }
 
     private static function text(mixed $value): ?string

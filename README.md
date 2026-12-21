@@ -60,7 +60,7 @@ routers and handlers type against kariricode/contract instead of this package.
 |---|---|
 | PHP ≥ 8.4, `ext-openssl` | everything (RS*/ES* signing and verification) |
 | `psr/clock` ^1.0 | everything (installed automatically) |
-| `kariricode/contract` ^2.11 | `Core\Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
+| `kariricode/contract` ^2.14.1 | `Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
 | `psr/http-server-middleware`, `psr/http-factory` | `HttpAuthenticationMiddleware` |
 | `psr/http-client`, `psr/http-factory` | `HibpBreachedPasswordChecker` (PSR-18/17) |
 | `psr/simple-cache` (optional) | caching Pwned Passwords ranges |
@@ -186,6 +186,9 @@ $validator = new JwtValidator(
 );
 ```
 
+With a replay guard every token needs a `jti`; one without it is refused
+(ADR-016).
+
 ### API keys
 
 ```php
@@ -225,6 +228,10 @@ $mtls = new ClientCertValidator(
     cnRoleMapping: ['billing-svc' => ['roles' => ['service']]],
 );
 ```
+
+`cnRoleMapping` reads the `CN` attribute itself, not text that looks like one
+inside another value. Prefer DNs in RFC 4514 notation: OpenSSL's `/C=BR/CN=x`
+escapes nothing, so a name with two `CN` there maps to no role (ADR-016).
 
 HTTP certificates come from the `client_certificate` request attribute set by
 kariricode/http's `ClientCertificateMiddleware`. gRPC certificate metadata is
@@ -356,7 +363,7 @@ answer.
 
 | Control | Behaviour |
 |---|---|
-| Address and principal limiters | any `KaririCode\Contract\Resilience\RateLimiter`; only wrong credentials are charged; keys are SHA-256 digests |
+| Address and principal limiters | any `KaririCode\Contract\Resilience\RateLimiter`; only wrong credentials are charged; an IPv6 client counts by its /64; keys are SHA-256 digests |
 | Account lockout | `AccountLockout` over a `CounterStore`: exponential, from the 5th failure by default (`LockoutPolicy`); the failure that starts a lock answers with it |
 | Credential stuffing | optional `CredentialStuffingDetector`: too many distinct principals failing from one address |
 | Same answer | an unknown account and a wrong password both give 8800, and an unknown account still costs one hash verification |
@@ -479,6 +486,25 @@ $refreshed = $tokens->refresh($pair->refreshToken->value);   // rotation; reuse 
 $validator = $tokens->accessTokenValidator();     // JwtValidator behind RevocationCheckingValidator
 ```
 
+To replace the signing key, pass the new signer and keep the old key for
+verification until its last token expires (14 days by default, at most 30):
+
+```php
+// illustrative — $newPrivateKeyPem and $oldPublicKeyPem come from your application
+use KaririCode\Authenticator\Core\Token\JwtIssuer;
+use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
+use KaririCode\Authenticator\Core\Token\RetiredKey;
+
+$issuer = new JwtIssuer(
+    new OpenSslJwtSigner($newPrivateKeyPem, 'ES256', '2027-03'),
+    'https://auth.example.com',
+    'orders-api',
+    retiredKeys: [new RetiredKey('2026-12', 'ES256', $oldPublicKeyPem)],
+);
+```
+
+Leave a compromised key out: every token it signed fails at once.
+
 `PurposeTokens` issues single-use tokens for password resets, e-mail
 verification and login links; `OpaqueTokens` issues random `kat_`/`krt_`
 tokens kept as digests, verified by `OpaqueTokenValidator`.
@@ -539,6 +565,9 @@ the subject in their storage.
 ## Limits
 
 - JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
+- A client that never received the answer to a refresh and retries it looks like a reused token: its family is revoked ([ADR-016](docs/adr/ADR-016-deep-review-hardening.md)).
+- `JwtTokens::refresh()` builds the new access token from the account as it is now; scopes granted only to the first pair are not carried over.
+- `OpaqueTokens::refresh()` keeps the identity stored at login: call `revokeAll()` when roles change or an account is removed.
 - The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
 - A failure of the `Unauthenticated` family (an authentication that failed, a refused login, a locked account) that reaches an edge encoding failures by category answers 401; a throttled login answers 429 with Retry-After (`ResourceExhausted`); a dependency that could not answer is `Runtime` ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md), [ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
@@ -559,39 +588,39 @@ Credentials ──▶ LoginGuard ──▶ LoginProvider ──▶ SecondFactor 
 ```
 
 ```
-Contract/       verification: Authenticator, Credential, CredentialExtractor, TokenValidator,
-                IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver
-                login: Login, LoginProvider, UserProvider, PasswordHasher, BreachedPasswordChecker,
-                AccountLockoutPolicy, CounterStore, TokenIssuer, OpaqueTokenStorage, MfaProvider,
-                TotpSecretStore, BackupCodeStore, SocialProvider, ExternalAccounts
-Credential/     BearerToken, BasicCredential, ApiKeyCredential, ClientCertCredential
-Extractor/      HttpCredentialExtractor, MetadataCredentialExtractor,
-                HandshakeCredentialExtractor, ChainExtractor
-Validator/      JwtValidator, JwtValidationPolicy, RevocationCheckingValidator, OpaqueTokenValidator,
-                ApiKeyValidator, BasicValidator, ClientCertValidator, ChainValidator, InMemoryReplayGuard
-Identity/       Identity, AnonymousIdentity, ClaimsIdentityProvider
-Result/         AuthenticationResult, ValidationResult, LoginResult, RefreshResult
-Integration/    HttpAuthenticationMiddleware (PSR-15), GrpcAuthenticationInterceptor,
-                ContextPublishingAuthenticator
-Observability/  ObservedAuthenticator, AuthenticationMetrics
-Core/           LoginOrchestrator, LoginGuard, ProviderRegistry, SecondFactor, SocialLogin
-Provider/       PasswordProvider
-Security/       Argon2idHasher, BcryptHasher, PasswordPolicyEnforcer, HibpBreachedPasswordChecker,
-                AccountLockout, CredentialStuffingDetector, RevocationStore
-Token/          JwtIssuer, HmacJwtSigner, OpenSslJwtSigner, JwtTokens, PurposeTokens, OpaqueTokens, …
-Session/        Sessions, RememberMe, TrustedDevices
-Mfa/            Totp, TotpVerifier, TotpEnroller, TotpMfaProvider, BackupCodeMfaProvider,
-                MfaProviders, MfaChallenges, Base32
-Event/          EventSink, LoginSucceeded, LoginFailed, SecondFactorRequested
-Bridge/         InMemory/Redis CounterStore, InMemory/Pdo/Redis OpaqueTokenStorage, IdentityCodec,
-                LoginAuditTrail
-ValueObject/    Credentials, UserAccount, HashedPassword, policies, tokens, …
-Enum/           AuthenticationScheme, FailureReason, AuthenticationLevel, LoginStatus, MfaMethod,
-                TokenType, HashAlgorithm
-Exception/      AuthenticatorException → six categories (AuthenticationException,
-                ConfigurationException, LoginFailedException, AccountLockedException,
-                MfaFailedException, PasswordRejectedException), one final class per code
-                (see Errors); DiagnosticText
+Contract/            verification: Authenticator, Credential, CredentialExtractor, TokenValidator,
+                     IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver
+                     login: Login, LoginProvider, UserProvider, PasswordHasher, BreachedPasswordChecker,
+                     AccountLockoutPolicy, CounterStore, TokenIssuer, OpaqueTokenStorage, MfaProvider,
+                     TotpSecretStore, BackupCodeStore, SocialProvider, ExternalAccounts
+Core/Credential/     BearerToken, BasicCredential, ApiKeyCredential, ClientCertCredential
+Core/Extractor/      HttpCredentialExtractor, MetadataCredentialExtractor,
+                     HandshakeCredentialExtractor, ChainExtractor
+Core/Validator/      JwtValidator, JwtValidationPolicy, RevocationCheckingValidator, OpaqueTokenValidator,
+                     ApiKeyValidator, BasicValidator, ClientCertValidator, ChainValidator, InMemoryReplayGuard
+Core/Identity/       Identity, AnonymousIdentity, ClaimsIdentityProvider
+Core/Result/         AuthenticationResult, ValidationResult, LoginResult, RefreshResult
+Integration/         HttpAuthenticationMiddleware (PSR-15), GrpcAuthenticationInterceptor,
+                     ContextPublishingAuthenticator, InMemory/Redis CounterStore,
+                     InMemory/Pdo/Redis OpaqueTokenStorage, IdentityCodec, LoginAuditTrail
+Core/Observability/  ObservedAuthenticator, AuthenticationMetrics
+Core/                LoginOrchestrator, LoginGuard, ProviderRegistry, SecondFactor, SocialLogin
+Provider/            PasswordProvider
+Core/Security/       Argon2idHasher, BcryptHasher, PasswordPolicyEnforcer, HibpBreachedPasswordChecker,
+                     AccountLockout, CredentialStuffingDetector, RevocationStore
+Core/Token/          JwtIssuer, HmacJwtSigner, OpenSslJwtSigner, RetiredKey, JwtTokens,
+                     PurposeTokens, OpaqueTokens, …
+Core/Session/        Sessions, RememberMe, TrustedDevices
+Core/Mfa/            Totp, TotpVerifier, TotpEnroller, TotpMfaProvider, BackupCodeMfaProvider,
+                     MfaProviders, MfaChallenges, Base32
+Event/               EventSink, LoginSucceeded, LoginFailed, SecondFactorRequested
+ValueObject/         Credentials, UserAccount, HashedPassword, policies, tokens, …
+Enum/                AuthenticationScheme, FailureReason, AuthenticationLevel, LoginStatus, MfaMethod,
+                     TokenType, HashAlgorithm
+Exception/           AuthenticatorException → six categories (AuthenticationException,
+                     ConfigurationException, LoginFailedException, AccountLockedException,
+                     MfaFailedException, PasswordRejectedException), one final class per code
+                     (see Errors); DiagnosticText
 ```
 
 ## Errors
@@ -659,7 +688,7 @@ tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
                            "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
-kariricode/contract 2.11: `Identity` and `AnonymousIdentity` implement
+kariricode/contract 2.14: `Identity` and `AnonymousIdentity` implement
 `KaririCode\Contract\Security\Identity` (including its semantics: a present `null` claim reads as
 `null`, roles and scopes without duplicates); every configuration failure
 implements the `Configuration` family (ADR-009). Secrets come from
@@ -674,7 +703,7 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 170 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
+The 171 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -708,7 +737,7 @@ instructions more ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 ## Documentation
 
 - [SPEC-001: KaririCode Authenticator — Verification and Login Layers](docs/spec/SPEC-001-authenticator-architecture.md)
-- [Architecture decision records](docs/adr) (14)
+- [Architecture decision records](docs/adr) (16)
 - [QD-V480-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433 Compliance — kariricode/authenticator 5.0.0 and 5.1.0](docs/quality/QD-V433-COMPLIANCE.md)
@@ -733,4 +762,4 @@ both earlier code bases; the changelog has the migration table.
 
 ## License
 
-[MIT](https://github.com/KaririCode-PHP/devkit/blob/main/LICENSE) © Walmir Silva / KaririCode Framework
+[MIT](LICENSE) © Walmir Silva / KaririCode Framework

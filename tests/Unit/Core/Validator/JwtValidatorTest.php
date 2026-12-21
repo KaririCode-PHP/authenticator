@@ -519,6 +519,19 @@ final class JwtValidatorTest extends TestCase
     {
         yield 'empty' => [''];
         yield 'number' => [123];
+        yield 'null' => [null];
+    }
+
+    /** ADR-005, ADR-016: a token without a jti cannot be told from its replay. */
+    #[Test]
+    public function replayProtectionRefusesATokenWithoutAJti(): void
+    {
+        $guard = new InMemoryReplayGuard(new FrozenClock(self::NOW));
+
+        $result = $this->validator(replayGuard: $guard)->validate($this->token(['sub' => 'u']));
+
+        self::assertSame([FailureReason::MalformedCredential, 0], [$result->reason, $guard->size()]);
+        self::assertTrue($this->hs256()->validate($this->token(['sub' => 'u']))->valid, 'the jti is only needed by the guard');
     }
 
     #[Test]
