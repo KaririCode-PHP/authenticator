@@ -14,7 +14,7 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * untrusted material.
  *
  * Spec v4.3.3: Value Object (`final readonly`). The key is marked
- * #[\SensitiveParameter]; `source` records where it was found
+ * #[\SensitiveParameter] and redacted from dumps; `source` records where it was found
  * ("header" or "query") so query-string keys can be audited — they leak
  * into logs and Referer headers (CWE-598).
  *
@@ -47,5 +47,11 @@ final readonly class ApiKeyCredential implements Credential
     public function scheme(): AuthenticationScheme
     {
         return AuthenticationScheme::ApiKey;
+    }
+
+    /** @return array<string, string> */
+    public function __debugInfo(): array
+    {
+        return ['source' => $this->source, 'key' => '[REDACTED]'];
     }
 }

@@ -62,8 +62,8 @@ Section markers are exactly 72 characters.
   named by `AUTHENTICATOR_TEST_REDIS` (`host:port`) and
   `AUTHENTICATOR_TEST_PGSQL`, `_MYSQL` and `_MARIADB` (`dsn|user|password`).
   Without them those tests are skipped; the CI job `Stores` sets them.
-- `tests/Support/Grpc` mirrors the kariricode/grpc 4.0 API until that package
-  is on Packagist.
+- The gRPC interceptor is tested against kariricode/grpc, a development
+  dependency; do not copy its API into the tests.
 
 ## Architecture Decisions
 

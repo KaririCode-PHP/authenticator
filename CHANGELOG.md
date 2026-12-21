@@ -25,6 +25,11 @@ Fixes from a review of every source file, and signing key rotation
   later `endAll()`.
 - `LoginGuard` and `CredentialStuffingDetector` count an IPv6 client by its
   /64, and an IPv4-mapped address as its IPv4 address.
+- `var_dump()` and `print_r()` of `BasicCredential`, `ApiKeyCredential` and
+  `BearerToken` show the password, the key and the token as `[REDACTED]`, and
+  those of `JwtValidator` show its keys so. They printed them in clear, so a
+  dump put them in a log. `var_export()`, `json_encode()` and `serialize()` do
+  not read `__debugInfo()` and still show a credential.
 
 ### Added
 
@@ -44,6 +49,12 @@ Fixes from a review of every source file, and signing key rotation
 - Documentation: the supported versions, 140 test names of SECURITY.md that
   6.1.0 renamed, the directories of the README, and the parts of SPEC-001 left
   at 5.1.0.
+- `GrpcAuthenticationInterceptor` loads next to kariricode/grpc 6 on PHP 8.4.
+  Its `intercept()` took `callable $next` where the `Interceptor` interface
+  takes `Closure $next`, a fatal "must be compatible" error on 8.4 (PHP 8.5
+  accepts it). The tests ran against a copy of the gRPC API that had
+  `callable`, so they passed; they now run against the package, a development
+  dependency.
 
 ## [7.1.0] - 2026-12-18
 

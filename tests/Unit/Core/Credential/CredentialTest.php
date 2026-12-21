@@ -165,4 +165,21 @@ final class CredentialTest extends TestCase
         yield 'OpenSSL notation, ambiguous' => ['/O=Acme/CN=admin/CN=mallory', ''];
         yield 'OpenSSL notation, no CN' => ['/O=Acme', ''];
     }
+
+    // ── Dumps ────────────────────────────────────────────────────────────
+
+    #[Test]
+    public function printRRedactsTheSecretOfACredential(): void
+    {
+        $dump = print_r([
+            new BasicCredential('ana', 'the-secret'),
+            new ApiKeyCredential('the-secret', source: 'query'),
+            new BearerToken('the-secret'),
+        ], true);
+
+        self::assertStringNotContainsString('the-secret', $dump);
+        self::assertSame(3, substr_count($dump, '[REDACTED]'));
+        self::assertStringContainsString('ana', $dump);
+        self::assertStringContainsString('query', $dump);
+    }
 }

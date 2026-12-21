@@ -69,8 +69,8 @@ UNAVAILABLE, other failures → UNAUTHENTICATED.
 
 - Breaking: the middleware requires a PSR-17 factory; optional mode rejects
   invalid credentials.
-- Loading the interceptor requires kariricode/grpc (not on Packagist yet; the
-  test suite uses an API mirror in `tests/Stubs/Grpc`).
+- Loading the interceptor requires kariricode/grpc, which the test suite uses
+  as a development dependency.
 
 ## Alternatives Considered
 
