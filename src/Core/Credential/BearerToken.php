@@ -14,7 +14,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  * untrusted material; nothing is parsed or verified here.
  *
  * Spec v4.3.3: Value Object (`final readonly`). The token is marked
- * #[\SensitiveParameter], so it is redacted from stack traces.
+ * #[\SensitiveParameter], so it is redacted from stack traces, and
+ * var_dump() and print_r() show it redacted.
  *
  * Preconditions: the token is opaque or a JWS compact serialization; nothing
  * is verified here.
@@ -45,6 +46,12 @@ final readonly class BearerToken implements Credential
     public function scheme(): AuthenticationScheme
     {
         return AuthenticationScheme::Bearer;
+    }
+
+    /** @return array<string, string> */
+    public function __debugInfo(): array
+    {
+        return ['token' => '[REDACTED]'];
     }
 
     /** Three dot-separated segments — the JWS compact serialization shape. */

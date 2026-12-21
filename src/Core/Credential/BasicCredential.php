@@ -15,7 +15,8 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Spec v4.3.3: Value Object (`final readonly`) with a named constructor.
  * The password stays in plaintext only until the verifier checks it and
- * is marked #[\SensitiveParameter], so it never appears in stack traces.
+ * is marked #[\SensitiveParameter], so it never appears in stack traces,
+ * and var_dump() and print_r() show it redacted.
  *
  * Preconditions: fromBase64() guarantees a user-id without colons and no
  * control characters in either part.
@@ -47,6 +48,12 @@ final readonly class BasicCredential implements Credential
     public function scheme(): AuthenticationScheme
     {
         return AuthenticationScheme::Basic;
+    }
+
+    /** @return array<string, string> */
+    public function __debugInfo(): array
+    {
+        return ['username' => $this->username, 'password' => '[REDACTED]'];
     }
 
     /**

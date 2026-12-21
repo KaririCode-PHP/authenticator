@@ -3,6 +3,15 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [Unreleased]
+
+### Security
+
+- `var_dump()` and `print_r()` of `BasicCredential`, `ApiKeyCredential` and
+  `BearerToken` show the password, the key and the token as `[REDACTED]`, as
+  the other classes that hold a secret already did. They printed them in
+  clear, so a dump of a request's credential put it in a log.
+
 ## [7.1.0] - 2026-12-18
 
 ### Changed
