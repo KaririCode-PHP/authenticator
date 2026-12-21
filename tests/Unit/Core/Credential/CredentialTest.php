@@ -134,7 +134,7 @@ final class CredentialTest extends TestCase
     // ── Dumps ────────────────────────────────────────────────────────────
 
     #[Test]
-    public function noDumpShowsTheSecretOfACredential(): void
+    public function printRRedactsTheSecretOfACredential(): void
     {
         $dump = print_r([
             new BasicCredential('ana', 'the-secret'),
