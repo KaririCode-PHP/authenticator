@@ -14,9 +14,4 @@
             <directory name="vendor"/>
         </ignoreFiles>
     </projectFiles>
-    <!-- kariricode/grpc is not on Packagist yet: analyse the adapter against
-         the API mirror the tests use. -->
-    <extraFiles>
-        <directory name="tests/Support/Grpc"/>
-    </extraFiles>
 </psalm>
