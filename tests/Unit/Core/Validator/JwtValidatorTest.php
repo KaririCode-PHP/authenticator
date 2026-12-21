@@ -26,6 +26,17 @@ final class JwtValidatorTest extends TestCase
     // ── supports() ───────────────────────────────────────────────────────
 
     #[Test]
+    public function printRRedactsTheKeysAndKeepsTheirIds(): void
+    {
+        $dump = print_r(new JwtValidator(['2026-a' => 'the-first-key', '2026-b' => 'the-second-key']), true);
+
+        self::assertStringNotContainsString('the-first-key', $dump);
+        self::assertStringNotContainsString('the-second-key', $dump);
+        self::assertStringContainsString('[2026-a] => [REDACTED]', $dump);
+        self::assertStringContainsString('[2026-b] => [REDACTED]', $dump);
+    }
+
+    #[Test]
     public function supportsJwtBearerToken(): void
     {
         self::assertTrue($this->hs256()->supports(new BearerToken('a.b.c')));

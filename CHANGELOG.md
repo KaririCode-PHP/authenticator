@@ -5,6 +5,14 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+### Security
+
+- `var_dump()` and `print_r()` of `BasicCredential`, `ApiKeyCredential` and
+  `BearerToken` show the password, the key and the token as `[REDACTED]`, and
+  those of `JwtValidator` show its keys so. They printed them in clear, so a
+  dump put them in a log. `var_export()`, `json_encode()` and `serialize()` do
+  not read `__debugInfo()` and still show a credential.
+
 ### Fixed
 
 - `GrpcAuthenticationInterceptor` loads next to kariricode/grpc 6 on PHP 8.4.

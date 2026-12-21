@@ -130,4 +130,21 @@ final class CredentialTest extends TestCase
         $cred = new ClientCertCredential('O=Acme');
         self::assertSame('', $cred->commonName());
     }
+
+    // ── Dumps ────────────────────────────────────────────────────────────
+
+    #[Test]
+    public function printRRedactsTheSecretOfACredential(): void
+    {
+        $dump = print_r([
+            new BasicCredential('ana', 'the-secret'),
+            new ApiKeyCredential('the-secret', source: 'query'),
+            new BearerToken('the-secret'),
+        ], true);
+
+        self::assertStringNotContainsString('the-secret', $dump);
+        self::assertSame(3, substr_count($dump, '[REDACTED]'));
+        self::assertStringContainsString('ana', $dump);
+        self::assertStringContainsString('query', $dump);
+    }
 }

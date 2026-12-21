@@ -115,6 +115,17 @@ final readonly class JwtValidator implements TokenValidator
         }
     }
 
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array
+    {
+        return [
+            'keys' => array_fill_keys(array_keys($this->keys), '[REDACTED]'),
+            'policy' => $this->policy,
+            'replayGuard' => $this->replayGuard,
+            'clock' => $this->clock,
+        ];
+    }
+
     #[\Override]
     public function supports(Credential $credential): bool
     {
