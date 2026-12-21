@@ -48,7 +48,7 @@
         "psr/http-server-middleware": "Required by Integration\\HttpAuthenticationMiddleware (PSR-15)",
         "psr/http-factory": "Required by Integration\\HttpAuthenticationMiddleware (PSR-17 response factory)",
         "kariricode/http": "PSR-7/17 implementation and ClientCertificateMiddleware (mTLS request attribute)",
-        "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor (^5.0)",
+        "kariricode/grpc": "Required by Integration\\GrpcAuthenticationInterceptor (^5.0 || ^6.0)",
         "kariricode/websocket": "Handshake headers for Core\\Extractor\\HandshakeCredentialExtractor",
         "psr/http-client": "PSR-18 client for Core\\Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
         "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Core\\Security\\HibpBreachedPasswordChecker",
