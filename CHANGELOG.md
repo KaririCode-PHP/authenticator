@@ -3,6 +3,14 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
+  cognitive complexity checks without changing runtime behavior.
+  Remove the abandoned engineering dependency.
+
 ## [7.2.0] - 2026-12-21
 
 Fixes from a review of every source file, and signing key rotation

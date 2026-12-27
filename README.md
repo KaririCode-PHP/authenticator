@@ -717,8 +717,10 @@ composer perf-cachegrind    # instruction lanes of a JWT validation and of the p
 composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
-The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
-with the configs committed at the root (ADR-011). CI also runs `kcode spec:check`,
+The tools come from the signed, admitted [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
+1.14.0 with the configs committed at the root (ADR-011). Its first-party
+cognitive complexity rule applies the E-099 numerical reference without
+changing the existing method, class or dependency ceilings. CI also runs `kcode spec:check`,
 `kcode perf:audit` and `kcode docs:examples:run`. The measured results of this
 revision are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
 those of 6.0.0 in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and
@@ -730,9 +732,9 @@ pipeline: it counts the instructions of the lanes in
 [tools/quality](tools/quality), with OPcache and with the JIT, and fails when
 one grows more than 1% over the baseline committed in
 `tools/quality/devkit-instructions.json` (KaririCode Specification 4.8.1
-§13.4). With Devkit 1.9.0, run it with `opcache.file_update_protection=0`
-in a file of `PHP_INI_SCAN_DIR`, or the first lane can count about 240,000
-instructions more ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
+§13.4). Preserve the baseline's PHP 8.4.28 and
+`opcache.file_update_protection=0` setup when checking the historical
+instruction counts ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
 ## Documentation
 
