@@ -148,13 +148,13 @@ final class ValidatorTest extends TestCase
     {
         $validator = ApiKeyValidator::fromPlaintext([
             'svc-billing' => [
-                'key' => 'billing-key-123',
+                'key' => 'the-key-of-the-billing-service',
                 'roles' => ['billing-service'],
                 'scopes' => ['invoice.read', 'invoice.write'],
             ],
         ]);
 
-        $result = $validator->validate(new ApiKeyCredential('billing-key-123'));
+        $result = $validator->validate(new ApiKeyCredential('the-key-of-the-billing-service'));
 
         self::assertTrue($result->valid);
         self::assertSame('svc-billing', $result->claims['sub']);
