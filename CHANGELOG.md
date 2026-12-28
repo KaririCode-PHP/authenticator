@@ -16,6 +16,11 @@ Changelog; versioning: Semantic Versioning.
 - Composer requires `ext-mbstring`: the login identifier and the diagnostic text call it, so an installation without
   it failed at run time.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its
+  feature families (Specification 4.11.0 §17.2, E-101).
+
 ## [7.2.0] - 2026-12-21
 
 Fixes from a review of every source file, and signing key rotation

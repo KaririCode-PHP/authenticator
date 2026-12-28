@@ -10,9 +10,23 @@
 
 Request verification over HTTP, gRPC and WebSocket, and login with passwords, MFA, sessions and tokens.
 
+An application has to answer two questions about its callers: who is this
+request from, and how did that person sign in. This library answers both, with
+one identity type. It checks the token, key, password or certificate that
+arrives with a request, and it runs the sign-in that hands those tokens and
+sessions out. With it you build an API that accepts JWTs and partner API keys,
+a website login with a second factor and "remember me", the token endpoint of
+your own mobile app, or password-reset and login links.
+
+It needs no framework: the adapters are PSR-15 middleware, a gRPC interceptor
+and a reader of WebSocket handshakes. Checking a JWT, a key or a certificate
+needs no running service; sessions, lockout and revocation need a store that
+your processes share, such as Redis or a SQL database.
+
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -32,33 +46,127 @@ Request verification over HTTP, gRPC and WebSocket, and login with passwords, MF
 
 ## Overview
 
-Authentication for PHP 8.4+, in two layers that share one identity type,
-one JWT verifier and one revocation store:
+The package has two layers, and you can use either one alone. *Verification*
+runs on every request: find a credential, check it, resolve an identity.
+*Login* runs once per sign-in: throttle, check the password, ask for the
+second factor, then start a session or issue tokens.
 
-- **Verification layer** — one pipeline (extract a credential, validate it,
-  resolve an identity) serves HTTP (PSR-15), gRPC and WebSocket. Supported
-  credentials: JWT/JWS (HS, RS and ES families), opaque tokens, API keys,
-  HTTP Basic and mTLS client certificates.
-- **Login layer** — password login with throttling and lockout, NIST SP
-  800-63B-4 password rules with breached-password checks, TOTP and recovery
-  codes, server-side sessions, remember-me, trusted devices, token issuance
-  (JWT pairs with refresh families, single-use purpose tokens, opaque
-  tokens), social login with PKCE, and audit events.
+Both answer with a typed result: a wrong password, an expired token or a
+locked account is a value your code reads, not an exception. A verification
+step that throws becomes a 503, never an authenticated request.
 
-Expected failures are typed results, never exceptions; every error path fails
-closed. Secure defaults: `exp` required, `none` impossible, keys bound to their
-algorithm family, no API keys from URLs, no certificates from client metadata
-unless you opt in, secrets stored only as digests, and one answer for an
-unknown account and a wrong password.
+| You want to … | Use | See |
+|---|---|---|
+| protect an HTTP API with the JWTs of an identity server | the verification pipeline and the PSR-15 middleware | [Usage](#verify-the-tokens-of-another-issuer) |
+| accept people with tokens and partners with API keys on one route | a chain of validators | [Several schemes at once](#several-schemes-at-once) |
+| let only known services call each other | client certificates checked by name and fingerprint | [mTLS client certificates](#mtls-client-certificates) |
+| sign users in on a website and keep them signed in | password login, server-side sessions, remember-me | [Log users in](#log-users-in), [Sessions](#sessions) |
+| ask for an authenticator-app code after the password | the TOTP second factor with recovery codes | [Second factor](#second-factor) |
+| give a mobile app an access token it can renew | JWT or opaque token pairs | [Issuing tokens](#issuing-tokens) |
+| send a password-reset, e-mail verification or login link | single-use purpose tokens | [Issuing tokens](#issuing-tokens) |
+| offer "sign in with …" | the social login flow, with an adapter you write for the provider | [Social login](#social-login) |
 
-Identities implement `KaririCode\Contract\Security\Identity`, so authorization,
-routers and handlers type against kariricode/contract instead of this package.
+What stays in your application: the user table, the registration and reset
+forms, the cookies and TLS, the limits of each rate limiter, and what an
+identity may do. Neighbouring packages cover some of it:
+[kariricode/authorization](https://github.com/KaririCode-PHP/authorization)
+decides access from the same identity,
+[kariricode/rate-limiter](https://github.com/KaririCode-PHP/rate-limiter)
+implements the limiters the login needs, and
+[kariricode/saml](https://github.com/KaririCode-PHP/saml) signs users in
+through a company's SAML identity provider. The identity implements
+`KaririCode\Contract\Security\Identity`, so handlers type against
+kariricode/contract instead of this package.
+
+## Features
+
+### Verify a request
+
+What each protocol adapter reads:
+
+| Credential | HTTP (PSR-7) | gRPC | WebSocket handshake | Checked by |
+|---|---|---|---|---|
+| JWT | `Authorization` | `authorization` metadata | `Authorization`, or a subprotocol for browsers | signature (HS, RS or ES, 256 to 512), expiry, and the issuer, audience and type you set |
+| Opaque token | `Authorization` | `authorization` metadata | as a JWT | lookup in your token storage |
+| API key | `X-API-Key`; a query parameter only if you name one | no | `X-API-Key` | SHA-256 digests, several keys valid at once for rotation |
+| HTTP Basic | `Authorization` | no | no | a map of password hashes, or your own check |
+| Client certificate | a request attribute set after TLS | metadata, only if you trust it | no | Subject DN allowlist, fingerprint pinning, roles by common name |
+
+- **Adapters.** PSR-15 middleware that answers 401 or 503 as RFC 9457 problem
+  details, and a gRPC interceptor; both can let anonymous callers through
+  ([HTTP](#usage), [gRPC](#grpc), [WebSocket](#websocket-handshake)).
+- **Identity.** Subject, roles, scopes and claims, straight from the token or
+  resolved by your own provider; readable anywhere in the request through the
+  request context ([Request context](#request-context)).
+- **Revocation and replay.** Refuse a token before it expires, by token or by
+  subject, and optionally accept each token id once
+  ([Revocation](#revocation), [JWT validation policy](#jwt-validation-policy)).
+- **Metrics and tracing.** Time and count every attempt by scheme and by
+  reason of failure, and send it to your own observer
+  ([Observability](#observability)).
+
+### Sign a user in
+
+- **Password login.** Argon2id or bcrypt, each verifying the other's hashes
+  and rehashing outdated ones; other sources, such as LDAP, plug in as your
+  own provider ([Password login](#password-login-and-throttling)).
+- **Protection from guessing.** Limits by address and by account, a growing
+  lockout, an optional detector of one address trying many accounts, and the
+  same answer for an unknown account and a wrong password
+  ([Password login](#password-login-and-throttling)).
+- **Password rules.** Length and context words as NIST SP 800-63B-4 sets
+  them, and a search in Have I Been Pwned that never sends the password
+  ([Password rules](#password-rules-and-breached-passwords)).
+- **Second factor.** Authenticator apps (TOTP) and recovery codes are
+  included, from enrolment to removal; SMS, e-mail and WebAuthn have a place
+  in the interface but no implementation. A device can be trusted for up to
+  30 days ([Second factor](#second-factor)).
+- **Sessions.** Server-side, with an idle and an absolute timeout, a new token
+  after a privilege change, and an end-all for one user
+  ([Sessions](#sessions)).
+- **Remember me.** A token replaced on every use; a copy that comes back later
+  revokes the family ([Remember me](#remember-me)).
+- **Social login.** The OAuth 2.0 authorization code flow with PKCE, state
+  and the mix-up defence; no adapter for a particular provider is included
+  ([Social login](#social-login)).
+- **Audit events.** Success, failure and second-factor request, to a PSR-3
+  log or to any listener ([Audit events](#audit-events)).
+
+### Issue tokens
+
+| | JWT pairs | Opaque pairs | Purpose tokens |
+|---|---|---|---|
+| For | several services that verify on their own | one service, or services that share the storage | reset, e-mail verification and login links |
+| Verified with | a key: HMAC, RSA or ECDSA | a lookup in the storage | the signing key and the revocation store |
+| Revoked | at every service that reads the revocation store | at once, everywhere | consumed by the first use |
+| Used refresh token returns | the whole family is revoked | only that token is refused | no refresh |
+| Roles after a refresh | read again from your user store | those stored at login | no roles |
+
+Signing keys can be replaced while the old one still verifies
+([Issuing tokens](#issuing-tokens)).
+
+### Store the state
+
+Counters live in memory or in Redis; tokens, sessions and devices in memory,
+in Redis or, through PDO, in PostgreSQL, MySQL, MariaDB or SQLite. Stores
+receive digests of the package's tokens, never the tokens
+([Storage](#storage)).
+
+### Replace a part
+
+Every step is an interface: extractor, validator, identity provider, login
+provider, password hasher, second factor, token issuer and stores
+([Architecture](#architecture)). The package's own helpers are public for
+those classes: the JSON form of an identity, typed reading of claims, the
+Base32 and base64url encodings, and escaping of request text for logs
+([Core/Token](src/Core/Token), [Integration](src/Integration)). Each failure
+has its own exception class and code ([Errors](#errors)).
 
 ## Requirements
 
 | Package | Needed for |
 |---|---|
-| PHP ≥ 8.4, `ext-openssl` | everything (RS*/ES* signing and verification) |
+| PHP ^8.4, `ext-openssl`, `ext-mbstring` | everything (RS*/ES* signing and verification, login identifiers) |
 | `psr/clock` ^1.0 | everything (installed automatically) |
 | `kariricode/contract` ^2.14.1 | `Security\Identity`, `Context\ContextStorage`, `Resilience\RateLimiter`, exception families |
 | `psr/http-server-middleware`, `psr/http-factory` | `HttpAuthenticationMiddleware` |
@@ -67,6 +175,7 @@ routers and handlers type against kariricode/contract instead of this package.
 | `psr/log` | `LoginAuditTrail` |
 | `ext-pdo` | `PdoOpaqueTokenStorage` (PostgreSQL, MySQL, MariaDB, SQLite) |
 | `ext-redis` | `RedisCounterStore`, `RedisOpaqueTokenStorage` |
+| `kariricode/rate-limiter` (optional) | the two `RateLimiter` that `LoginGuard` needs; any implementation of the contract works |
 | `kariricode/http` (optional) | PSR-7/17 implementation, `ClientCertificateMiddleware` for mTLS |
 | `kariricode/grpc` (optional) | `GrpcAuthenticationInterceptor` |
 | `kariricode/websocket` (optional) | handshake headers for `HandshakeCredentialExtractor` |
@@ -79,45 +188,96 @@ composer require kariricode/authenticator
 
 ## Usage
 
-### Verify requests
+### Protect an HTTP handler
+
+The example signs its own token, so it runs without an identity server. It
+needs a PSR-7 implementation and the PSR-15 interfaces:
+
+```bash
+composer require nyholm/psr7 psr/http-server-middleware
+```
 
 ```php
-// illustrative — $issuerPublicKeyPem comes from your application or an earlier example
+<?php
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
 use KaririCode\Authenticator\AuthenticationPipeline;
 use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
 use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
-use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
-use KaririCode\Authenticator\Core\Validator\JwtValidator;
+use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+use KaririCode\Authenticator\Core\Token\JwtIssuer;
+use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Integration\HttpAuthenticationMiddleware;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
-$pipeline = new AuthenticationPipeline(
-    extractor: new HttpCredentialExtractor(),
-    validator: new JwtValidator(
-        keys: ['2026-09' => $issuerPublicKeyPem],
-        policy: new JwtValidationPolicy(
-            allowedAlgorithms: ['ES256'],
-            issuer: 'https://auth.example.com',
-            audiences: ['orders-api'],
-        ),
+// Issue a token for user-42, valid for 15 minutes.
+$issuer = new JwtIssuer(new HmacJwtSigner(random_bytes(32)), 'https://auth.example.com', 'orders-api');
+$token = $issuer->issue(TokenType::Jwt, 'user-42', ['roles' => ['admin']], 900)->value;
+
+// Check it on every request: find it, validate it, resolve an identity.
+$middleware = new HttpAuthenticationMiddleware(
+    new AuthenticationPipeline(
+        extractor: new HttpCredentialExtractor(),
+        validator: $issuer->validator(TokenType::Jwt),
+        identityProvider: new ClaimsIdentityProvider(),
     ),
-    identityProvider: new ClaimsIdentityProvider(),
+    new Psr17Factory(),
+    realm: 'orders',
 );
 
-// Any PSR-17 response factory: kariricode/http's HttpFactory, nyholm/psr7, ...
-$middleware = new HttpAuthenticationMiddleware($pipeline, $responseFactory, realm: 'orders');
+$handler = new class () implements RequestHandlerInterface {
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $identity = $request->getAttribute(HttpAuthenticationMiddleware::IDENTITY_ATTRIBUTE);
 
-// In a handler behind the middleware:
-$identity = $request->getAttribute(HttpAuthenticationMiddleware::IDENTITY_ATTRIBUTE);
-$identity->subject;            // 'user-42'
-$identity->hasRole('admin');   // bool
+        return new Response(200, [], $identity->subject . ($identity->hasRole('admin') ? ' (admin)' : ''));
+    }
+};
+
+$request = new ServerRequest('GET', '/orders');
+$answer = $middleware->process($request->withHeader('Authorization', 'Bearer ' . $token), $handler);
+assert($answer->getStatusCode() === 200);
+assert((string) $answer->getBody() === 'user-42 (admin)');
+
+$refused = $middleware->process($request, $handler);
+assert($refused->getStatusCode() === 401);
+assert($refused->getHeaderLine('WWW-Authenticate') === 'Bearer realm="orders"');
 ```
 
-Without a token the client receives `401` with `WWW-Authenticate: Bearer
-realm="orders"`; with an invalid one, `error="invalid_token"` is added. The
+A request without a token receives that `401`; with an invalid one,
+`error="invalid_token"` is added to the header. The
 body is RFC 9457 problem details, the format of every other error of the
 pipeline (`{"type":"about:blank","title":"Unauthorized","status":401,"detail":"Authentication required"}`),
 with `Cache-Control: no-store`; it names no reason more precise than the
 detail, so a forged token cannot be told from a revoked one.
+
+### Verify the tokens of another issuer
+
+When an identity server signs the tokens, give the validator its public key
+and the policy your API demands. The rest of the example above stays.
+
+```php
+// illustrative — $issuerPublicKeyPem comes from your identity server
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+use KaririCode\Authenticator\Core\Validator\JwtValidator;
+
+$validator = new JwtValidator(
+    keys: ['2026-09' => $issuerPublicKeyPem],
+    policy: new JwtValidationPolicy(
+        allowedAlgorithms: ['ES256'],
+        issuer: 'https://auth.example.com',
+        audiences: ['orders-api'],
+    ),
+);
+```
 
 ### Log users in
 
@@ -152,7 +312,8 @@ if ($result->status === LoginStatus::Succeeded) {
 $identity = $sessions->resume($cookieValue);                // null once ended or expired
 ```
 
-Every refusal is a `LoginResult` with a status — `Failed`, `AccountLocked`,
+The in-memory counters above forget everything when the PHP process ends: under
+PHP-FPM they lock nobody out. Every refusal is a `LoginResult` with a status — `Failed`, `AccountLocked`,
 `RateLimited`, `ProviderUnavailable` — and an exception carrying its code for
 the log; show the user one generic message.
 
@@ -564,6 +725,16 @@ the subject in their storage.
 
 ## Limits
 
+- Login needs a `CounterStore` that all processes share, and the package has one for Redis only; `InMemoryCounterStore` protects a single long-lived process. An application with only a SQL database writes its own ([Storage](#storage)).
+- `InMemoryReplayGuard` is the only replay guard included. Under PHP-FPM, or with several workers, it does not see what another process accepted: implement `ReplayGuard` over a shared store.
+- The Redis stores take phpredis' `\Redis`, not `\RedisCluster` or Predis.
+- The verification pipeline has no rate limit: HTTP Basic and API keys can be guessed at the speed your server allows, unless you put a limiter in front ([SECURITY.md](SECURITY.md#authentication-pathways)).
+- Whoever sends wrong passwords for an account can keep it locked, up to an hour at a time by default ([SECURITY.md](SECURITY.md#throttling-and-lockout)).
+- There is no download of an issuer's key set (JWKS) and no OpenID Connect discovery: keys are configured as PEM or as a secret. ID tokens of a social login are checked by the adapter you write.
+- WebAuthn, SMS and e-mail codes are only cases of `MfaMethod`: implement `MfaProvider` to offer them. The package is no OAuth authorization server.
+- `revokeAll()` of the JWT tokens cuts off those issued before the current second; one issued in the same second stays valid.
+- An error of a login provider becomes `ProviderUnavailable`, but one of a limiter, a counter store or a token storage is thrown to your code. A listener that fails is ignored, so a lost audit event is silent.
+- `OpaqueTokens` rotates refresh tokens without the family revocation of `JwtTokens`: a stolen refresh token that is used first keeps working for the thief until `revokeAll()`.
 - JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
 - A client that never received the answer to a refresh and retries it looks like a reused token: its family is revoked ([ADR-016](docs/adr/ADR-016-deep-review-hardening.md)).
 - `JwtTokens::refresh()` builds the new access token from the account as it is now; scopes granted only to the first pair are not carried over.
@@ -573,7 +744,7 @@ the subject in their storage.
 
 ## Architecture
 
-```
+```text
 Verification (every request)
 source ──▶ CredentialExtractor ──▶ TokenValidator ──▶ IdentityProvider ──▶ AuthenticationResult
            HTTP / gRPC / WS         JWT, opaque, API     claims + scheme       authenticated, identity,
@@ -587,7 +758,7 @@ Credentials ──▶ LoginGuard ──▶ LoginProvider ──▶ SecondFactor 
                 SocialLogin ── OAuth 2.0 + PKCE ──┘ (afterFirstFactor)
 ```
 
-```
+```text
 Contract/            verification: Authenticator, Credential, CredentialExtractor, TokenValidator,
                      IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver
                      login: Login, LoginProvider, UserProvider, PasswordHasher, BreachedPasswordChecker,
@@ -657,7 +828,7 @@ maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 | ARFA 1.3 principle | How |
 |---|---|
@@ -707,6 +878,10 @@ The 171 public types tagged `@api` are covered: within 7.x, a release does not r
 
 ## Development
 
+The commands run on [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit):
+install once the `kcode` release that `.github/workflows/ci.yml` pins by
+version and SHA-256.
+
 ```bash
 composer install            # the runtime and the PSR test packages, from composer.lock
 kcode init                  # the toolchain pinned in devkit.php, into .kcode/
@@ -717,24 +892,15 @@ composer perf-cachegrind    # instruction lanes of a JWT validation and of the p
 composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```
 
-The tools come from the signed, admitted [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
-1.14.0 with the configs committed at the root (ADR-011). Its first-party
-cognitive complexity rule applies the E-099 numerical reference without
-changing the existing method, class or dependency ceilings. CI also runs `kcode spec:check`,
-`kcode perf:audit` and `kcode docs:examples:run`. The measured results of this
-revision are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
-those of 6.0.0 in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and
-those of 5.0.0 and 5.1.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+The tools read the configs committed at the root (ADR-011). CI also runs
+`kcode spec:check`, `kcode perf:audit` and `kcode docs:examples:run`.
 
 An application authenticates every request it serves, so `composer
-perf-cachegrind` keeps the speed of a JWT validation and of the whole
-pipeline: it counts the instructions of the lanes in
-[tools/quality](tools/quality), with OPcache and with the JIT, and fails when
-one grows more than 1% over the baseline committed in
-`tools/quality/devkit-instructions.json` (KaririCode Specification 4.8.1
-§13.4). Preserve the baseline's PHP 8.4.28 and
-`opcache.file_update_protection=0` setup when checking the historical
-instruction counts ([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
+perf-cachegrind` counts the instructions of a JWT validation and of the whole
+pipeline ([tools/quality](tools/quality)), with OPcache and with the JIT, and
+fails when one grows more than 1% over the committed baseline. That baseline
+holds for the PHP version and settings it records
+([ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
 ## Documentation
 

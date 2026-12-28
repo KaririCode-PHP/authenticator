@@ -3,7 +3,7 @@
 ## Requirements
 
 - PHP 8.4+ with ext-openssl; pcov or Xdebug for `composer mutation`
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) 1.9.0 (`kcode`), checked against its published SHA-256
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), the release that `.github/workflows/ci.yml` pins by version and SHA-256
 - Composer 2.x
 
 ## Setup
