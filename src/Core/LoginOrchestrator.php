@@ -19,8 +19,8 @@ use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
 /**
- * The login flow: throttling, the provider for the credentials, the second
- * factor and the audit events.
+ * Signs a user in, from the credentials to an identity: throttling, the
+ * provider for the credentials, the second factor and the audit events.
  *
  * ARFA 1.3 P2 (Explicit Dependency): the providers, the guard, the second
  * step and the event sink are injected; without a second step every login

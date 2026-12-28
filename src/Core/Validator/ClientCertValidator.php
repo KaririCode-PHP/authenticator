@@ -25,7 +25,8 @@ use KaririCode\Authenticator\Enum\FailureReason;
  * notation your TLS terminator emits.
  *
  * Preconditions: DNs are compared as exact strings in the notation of the
- * TLS terminator.
+ * TLS terminator; with both allowlists empty, every certificate the TLS
+ * layer accepted passes, so name at least one DN or fingerprint.
  *
  * Thread-safety: immutable.
  *

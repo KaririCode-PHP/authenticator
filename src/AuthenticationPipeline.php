@@ -14,7 +14,8 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Exception\DiagnosticText;
 
 /**
- * The authentication flow: extract → validate → resolve.
+ * Decides who sent a request, whatever the protocol: it extracts the
+ * credential, validates it and resolves the identity.
  *
  * ARFA 1.3 P2 (Reactive Flow Composition): three independent stages
  * composed into one decision. ARFA 1.3 P4 (Protocol Agnosticism): the

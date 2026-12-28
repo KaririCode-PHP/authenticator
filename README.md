@@ -20,8 +20,9 @@ your own mobile app, or password-reset and login links.
 
 It needs no framework: the adapters are PSR-15 middleware, a gRPC interceptor
 and a reader of WebSocket handshakes. Checking a JWT, a key or a certificate
-needs no running service; sessions, lockout and revocation need a store that
-your processes share, such as Redis or a SQL database.
+needs no running service; sessions need a store that
+your processes share, Redis or a SQL database; lockout and revocation need
+Redis or a counter store you write.
 
 ## Contents
 
@@ -389,6 +390,9 @@ $mtls = new ClientCertValidator(
     cnRoleMapping: ['billing-svc' => ['roles' => ['service']]],
 );
 ```
+
+Name at least one DN or fingerprint: with both lists empty, every certificate
+the TLS layer accepted is authenticated.
 
 `cnRoleMapping` reads the `CN` attribute itself, not text that looks like one
 inside another value. Prefer DNs in RFC 4514 notation: OpenSSL's `/C=BR/CN=x`

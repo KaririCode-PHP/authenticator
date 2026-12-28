@@ -15,7 +15,8 @@ use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use Psr\Clock\ClockInterface;
 
 /**
- * Verifies compact-serialized JWS tokens (JWT) and their claims.
+ * Accepts a JWT only when a key you configured signed it and its claims meet
+ * your policy.
  *
  * ARFA 1.3 P4 (Protocol Agnosticism): validates bearer tokens whatever
  * protocol carried them.
@@ -40,8 +41,9 @@ use Psr\Clock\ClockInterface;
  *      ASVS 5.0 9.2.1), iss, aud allowlist (ASVS 5.0 9.2.3)
  *   6. jti replay check when a ReplayGuard is configured
  *
- * Preconditions: keys come only from configuration; the jku, x5u and jwk
- * headers are ignored.
+ * Preconditions: at least one key, none empty. The issuer, the audience and
+ * the token type are checked only when the policy names them: name them
+ * whenever the issuer also signs tokens for other services.
  *
  * Thread-safety: immutable; state lives in the optional ReplayGuard.
  *
