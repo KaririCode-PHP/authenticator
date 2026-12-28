@@ -28,8 +28,16 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $cert = new ClientCertCredential(subjectDn: 'CN=billing-svc,O=Acme', fingerprint: 'ab:cd:...');
- *     $cert->commonName(); // 'billing-svc'
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ClientCertCredential;
+ *
+ * $certificate = new ClientCertCredential(
+ *     subjectDn: 'CN=billing-svc,O=Acme',
+ *     fingerprint: 'ab:cd:ef:01',
+ * );
+ *
+ * assert($certificate->commonName() === 'billing-svc');
+ * ```
  *
  * References: ADR-002, ADR-016; RFC 4514 §2; RFC 8705.
  *

@@ -42,8 +42,64 @@ use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
  *
  * Example:
  *
- *     $result = $secondFactor->begin($identity, $deviceCookie); // Succeeded or MfaRequired
- *     $result = $secondFactor->complete($result->challengeToken, MfaMethod::Totp, '123456');
+ * ```php
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+ * use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+ * use KaririCode\Authenticator\Core\Mfa\Totp;
+ * use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Core\SecondFactor;
+ * use KaririCode\Authenticator\Core\Security\AccountLockout;
+ * use KaririCode\Authenticator\Enum\AuthenticationLevel;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Enum\MfaMethod;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $secrets = new class () implements TotpSecretStore {
+ *     private array $secrets = [];
+ *
+ *     public function find(string $subject): ?string
+ *     {
+ *         return $this->secrets[$subject] ?? null;
+ *     }
+ *
+ *     public function save(string $subject, string $secret): void
+ *     {
+ *         $this->secrets[$subject] = $secret;
+ *     }
+ *
+ *     public function delete(string $subject): void
+ *     {
+ *         unset($this->secrets[$subject]);
+ *     }
+ * };
+ * $clock = new class () implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01 12:00:00 UTC');
+ *     }
+ * };
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $key = random_bytes(20);
+ * $secrets->save('u-42', Base32::encode($key));
+ * $counters = new InMemoryCounterStore();
+ * $secondFactor = new SecondFactor(
+ *     new MfaProviders(new TotpMfaProvider($secrets, new TotpVerifier($counters, $clock))),
+ *     new MfaChallenges(new InMemoryOpaqueTokenStorage()),
+ *     new AccountLockout($counters),
+ * );
+ *
+ * $pending = $secondFactor->begin($ana);   // LoginStatus::MfaRequired
+ * $code = Totp::at($key, $clock->now()->getTimestamp());
+ * $result = $secondFactor->complete((string) $pending->challengeToken, MfaMethod::Totp, $code);
+ *
+ * assert($result->satisfies(AuthenticationLevel::Mfa));
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §2.2 (AAL2) and §3.2.2 (rate
  * limiting); CWE-307.

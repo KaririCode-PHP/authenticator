@@ -33,9 +33,72 @@ use KaririCode\Authenticator\ValueObject\TotpEnrollment;
  *
  * Example:
  *
- *     $pending = $enroller->begin('ana@example.com', 'Acme');
- *     // … the user scans the QR code and types a code …
- *     $enroller->confirm('u-42', $pending, $code); // true: saved
+ * ```php
+ * use KaririCode\Authenticator\Contract\BackupCodeStore;
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\Totp;
+ * use KaririCode\Authenticator\Core\Mfa\TotpEnroller;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $secrets = new class () implements TotpSecretStore {
+ *     private array $secrets = [];
+ *
+ *     public function find(string $subject): ?string
+ *     {
+ *         return $this->secrets[$subject] ?? null;
+ *     }
+ *
+ *     public function save(string $subject, string $secret): void
+ *     {
+ *         $this->secrets[$subject] = $secret;
+ *     }
+ *
+ *     public function delete(string $subject): void
+ *     {
+ *         unset($this->secrets[$subject]);
+ *     }
+ * };
+ * $codes = new class () implements BackupCodeStore {
+ *     private array $hashes = [];
+ *
+ *     public function hashes(string $subject): array
+ *     {
+ *         return $this->hashes[$subject] ?? [];
+ *     }
+ *
+ *     public function consume(string $subject, string $hash): bool
+ *     {
+ *         $left = array_values(array_diff($this->hashes($subject), [$hash]));
+ *         $used = count($left) < count($this->hashes($subject));
+ *         $this->hashes[$subject] = $left;
+ *
+ *         return $used;
+ *     }
+ *
+ *     public function replace(string $subject, array $hashes): void
+ *     {
+ *         $this->hashes[$subject] = $hashes;
+ *     }
+ * };
+ * $clock = new class () implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01 12:00:00 UTC');
+ *     }
+ * };
+ * $verifier = new TotpVerifier(new InMemoryCounterStore(), $clock);
+ * $enroller = new TotpEnroller($secrets, $codes, new Argon2idHasher(), $verifier);
+ *
+ * $pending = $enroller->begin('ana@example.com', 'Acme');   // show the URI as a QR code
+ * $typed = Totp::at((string) Base32::decode($pending->secret), $clock->now()->getTimestamp());
+ *
+ * assert($enroller->confirm('u-42', $pending, $typed));
+ * assert($secrets->find('u-42') === $pending->secret);
+ * ```
  *
  * References: ADR-012; RFC 4226 §4 (R6); RFC 6238.
  *

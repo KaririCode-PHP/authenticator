@@ -25,8 +25,20 @@ use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
  *
  * Example:
  *
- *     $signer = new HmacJwtSigner(random_bytes(32));
- *     $signer->algorithm(); // 'HS256'
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ *
+ * $signer = new HmacJwtSigner(random_bytes(32), 'HS256', keyId: '2026-12');
+ * $issuer = new JwtIssuer($signer, 'https://auth.example.com', 'orders-api');
+ *
+ * $token = $issuer->issue(TokenType::Jwt, 'u-42', [], 900);
+ * $result = $issuer->validator(TokenType::Jwt)->validate(new BearerToken($token->value));
+ *
+ * assert($result->claims['sub'] === 'u-42');
+ * ```
  *
  * References: ADR-005 (redaction), ADR-012; RFC 7518 §3.2.
  *

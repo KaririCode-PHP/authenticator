@@ -22,8 +22,15 @@ namespace KaririCode\Authenticator\Core\Token;
  *
  * Example:
  *
- *     ClaimReader::string($claims, 'sub');  // '' when absent or not a string
- *     ClaimReader::integer($claims, 'exp'); // 0 when absent or not an integer
+ * ```php
+ * use KaririCode\Authenticator\Core\Token\ClaimReader;
+ *
+ * $claims = ['sub' => 'u-42', 'exp' => 1_796_212_800, 'roles' => ['billing']];
+ *
+ * assert(ClaimReader::string($claims, 'sub') === 'u-42');
+ * assert(ClaimReader::integer($claims, 'exp') === 1_796_212_800);
+ * assert(ClaimReader::string($claims, 'roles') === '');   // not a string
+ * ```
  *
  * References: ADR-012; RFC 7519 §4.1.
  *

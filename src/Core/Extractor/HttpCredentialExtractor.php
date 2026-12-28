@@ -39,8 +39,18 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * Example:
  *
- *     $extractor = new HttpCredentialExtractor(apiKeyHeader: 'X-Service-Key');
- *     $credential = $extractor->extract($psrRequest);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $extractor = new HttpCredentialExtractor(apiKeyHeader: 'X-Service-Key');
+ * $request = new ServerRequest('GET', '/stock', ['X-Service-Key' => 'sk_test_orders_1']);
+ *
+ * $credential = $extractor->extract($request);
+ *
+ * assert($credential instanceof ApiKeyCredential && $credential->key === 'sk_test_orders_1');
+ * ```
  *
  * References: ADR-002; RFC 6750 §2; RFC 9110 §11.1.
  *

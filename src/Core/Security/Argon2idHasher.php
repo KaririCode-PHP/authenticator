@@ -28,9 +28,17 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * Example:
  *
- *     $hasher = new Argon2idHasher();               // m=19456, t=2, p=1
- *     $hash = $hasher->hash($password);
- *     $hasher->verify($password, $hash);            // true
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Enum\HashAlgorithm;
+ *
+ * $hasher = new Argon2idHasher();   // m=19456, t=2, p=1
+ *
+ * $stored = $hasher->hash('correct horse battery staple');
+ *
+ * assert($hasher->verify('correct horse battery staple', $stored));
+ * assert($stored->algorithm() === HashAlgorithm::Argon2id && !$hasher->needsRehash($stored));
+ * ```
  *
  * References: ADR-012; OWASP Password Storage Cheat Sheet (Argon2id);
  * RFC 9106.

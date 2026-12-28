@@ -26,8 +26,15 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $token = new BearerToken('eyJhbGciOi...');
- *     $token->isJwtFormat(); // true
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ *
+ * $jwt = new BearerToken('eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ1LTQyIn0.c2ln');
+ * $opaque = new BearerToken('kat_9b1d4e');
+ *
+ * assert($jwt->isJwtFormat());
+ * assert(!$opaque->isJwtFormat());
+ * ```
  *
  * References: RFC 6750 §2.1.
  *

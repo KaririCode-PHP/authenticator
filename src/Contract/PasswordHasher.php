@@ -25,9 +25,16 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * Example:
  *
- *     $hash = $hasher->hash($password);
- *     $hasher->verify($password, $hash);   // true
- *     $hasher->needsRehash($legacyHash);   // true for a bcrypt hash under Argon2idHasher
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ *
+ * $legacy = (new BcryptHasher(cost: 10))->hash('correct horse battery staple');
+ * $hasher = new Argon2idHasher();
+ *
+ * assert($hasher->verify('correct horse battery staple', $legacy));
+ * assert($hasher->needsRehash($legacy));   // store $hasher->hash($password) after this login
+ * ```
  *
  * References: ADR-012; OWASP Password Storage Cheat Sheet.
  *

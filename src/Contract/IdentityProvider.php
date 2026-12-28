@@ -28,7 +28,18 @@ use KaririCode\Contract\Security\Identity;
  *
  * Example:
  *
- *     $identity = $provider->resolve(['sub' => 'user-1'], AuthenticationScheme::Bearer);
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * $provider = new ClaimsIdentityProvider();
+ *
+ * $claims = ['sub' => 'u-42', 'roles' => ['billing']];
+ * $identity = $provider->resolve($claims, AuthenticationScheme::Bearer);
+ *
+ * assert($identity?->hasRole('billing') === true);
+ * assert($provider->resolve([], AuthenticationScheme::Bearer) === null);
+ * ```
  *
  * References: ADR-001; OpenID Connect Core 1.0 §5.1.
  *

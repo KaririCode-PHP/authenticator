@@ -27,9 +27,39 @@ use KaririCode\Authenticator\Enum\MfaMethod;
  *
  * Example:
  *
- *     if ($totp->isEnrolled($subject) && $totp->verify($subject, $code)) {
- *         // second factor passed
+ * ```php
+ * use KaririCode\Authenticator\Contract\MfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+ * use KaririCode\Authenticator\Enum\MfaMethod;
+ *
+ * $sms = new class () implements MfaProvider {
+ *     public array $sent = [];
+ *
+ *     public function method(): MfaMethod
+ *     {
+ *         return MfaMethod::Sms;
  *     }
+ *
+ *     public function isEnrolled(string $subject): bool
+ *     {
+ *         return $subject === 'u-42';
+ *     }
+ *
+ *     public function challenge(string $subject): void
+ *     {
+ *         $this->sent[$subject] = '481516';
+ *     }
+ *
+ *     public function verify(string $subject, string $code): bool
+ *     {
+ *         return ($this->sent[$subject] ?? '') === $code;
+ *     }
+ * };
+ *
+ * assert((new MfaProviders($sms))->enrolled('u-42') === [MfaMethod::Sms]);
+ * $sms->challenge('u-42');
+ * assert($sms->verify('u-42', '481516'));
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3 (authenticator types).
  *

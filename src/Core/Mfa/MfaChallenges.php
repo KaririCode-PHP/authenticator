@@ -33,8 +33,19 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $token = $challenges->issue($identity)->value; // to the client
- *     $challenges->redeem($token);                    // the identity, once
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $challenges = new MfaChallenges(new InMemoryOpaqueTokenStorage(), lifetimeSeconds: 120);
+ * $token = $challenges->issue($ana)->value;   // goes to the client
+ *
+ * assert($challenges->redeem($token)?->subject === 'u-42');
+ * assert($challenges->redeem($token) === null);   // once only
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §5.1 (session secrets); CWE-294.
  *

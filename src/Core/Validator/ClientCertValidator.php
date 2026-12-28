@@ -33,11 +33,20 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Example:
  *
- *     $validator = new ClientCertValidator(
- *         allowedDns: ['CN=billing-svc,O=Acme'],
- *         allowedFingerprints: ['AB:CD:…'],
- *         cnRoleMapping: ['billing-svc' => ['roles' => ['service'], 'scopes' => ['invoices:write']]],
- *     );
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ClientCertCredential;
+ * use KaririCode\Authenticator\Core\Validator\ClientCertValidator;
+ *
+ * $validator = new ClientCertValidator(
+ *     allowedDns: ['CN=billing-svc,O=Acme'],
+ *     allowedFingerprints: ['AB:CD:EF:01'],
+ *     cnRoleMapping: ['billing-svc' => ['roles' => ['service']]],
+ * );
+ *
+ * $certificate = new ClientCertCredential('CN=billing-svc,O=Acme', fingerprint: 'abcdef01');
+ *
+ * assert($validator->validate($certificate)->claims['roles'] === ['service']);
+ * ```
  *
  * References: RFC 8705; Spec v4.3.3 §8.3.
  *

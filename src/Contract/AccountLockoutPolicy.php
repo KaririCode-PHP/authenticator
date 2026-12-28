@@ -23,8 +23,18 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $lockout->recordFailure('ana@example.com'); // null, or the end of the lock it started
- *     $lockout->lockedUntil('ana@example.com');   // DateTimeImmutable while locked
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\AccountLockout;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+ *
+ * $lockout = new AccountLockout(new InMemoryCounterStore(), new LockoutPolicy(threshold: 3));
+ *
+ * assert($lockout->recordFailure('ana@example.com') === null);
+ * assert($lockout->recordFailure('ana@example.com') === null);
+ * assert($lockout->recordFailure('ana@example.com') !== null);   // third failure locks
+ * assert($lockout->lockedUntil('ana@example.com') !== null);
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting).
  *

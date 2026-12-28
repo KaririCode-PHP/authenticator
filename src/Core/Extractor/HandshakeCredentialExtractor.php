@@ -34,9 +34,16 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $credential = (new HandshakeCredentialExtractor())->extract([
- *         'sec-websocket-protocol' => 'chat.v1, access_token.eyJ...',
- *     ]);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
+ *
+ * $credential = (new HandshakeCredentialExtractor())->extract([
+ *     'Sec-WebSocket-Protocol' => 'chat.v1, access_token.kat_9b1d4e',
+ * ]);
+ *
+ * assert($credential instanceof BearerToken && $credential->token === 'kat_9b1d4e');
+ * ```
  *
  * References: ADR-002; RFC 6455 §4.1, §4.2.2.
  *

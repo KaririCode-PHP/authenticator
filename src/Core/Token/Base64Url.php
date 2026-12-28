@@ -20,7 +20,11 @@ namespace KaririCode\Authenticator\Core\Token;
  *
  * Example:
  *
- *     Base64Url::encode("\xfb\xff"); // "-_8"
+ * ```php
+ * use KaririCode\Authenticator\Core\Token\Base64Url;
+ *
+ * assert(Base64Url::encode("\xfb\xff") === '-_8');   // no "+", "/" or padding
+ * ```
  *
  * References: ADR-012; RFC 7515 §2 (Base64url Encoding); RFC 4648 §5.
  *

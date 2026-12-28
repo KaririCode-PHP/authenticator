@@ -34,8 +34,25 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $revocations->revokeAll('u-42');                  // "log out everywhere"
- *     $revocations->isRevoked($jti, 'u-42', $issuedAt); // true for older tokens
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $clock = new class () implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01 12:00:00 UTC');
+ *     }
+ * };
+ * $revocations = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+ * $issuedAt = $clock->now()->getTimestamp() - 60;
+ *
+ * $revocations->revokeAll('u-42');   // "log out everywhere"
+ *
+ * assert($revocations->isRevoked('jti-1', 'u-42', $issuedAt));
+ * assert(!$revocations->isRevoked('jti-2', 'u-7', $issuedAt));
+ * ```
  *
  * References: ADR-008, ADR-010 rule 3, ADR-012; RFC 7009 §2.
  *

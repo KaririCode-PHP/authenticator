@@ -33,10 +33,22 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  *
  * Example:
  *
- *     $result = $pipeline->authenticate($request);
- *     $result->authenticated;      // bool
- *     $result->scheme;             // AuthenticationScheme::Bearer
- *     $identity = $result->requireIdentity(); // throws on failure
+ * ```php
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use KaririCode\Authenticator\Exception\AuthenticationException;
+ *
+ * $result = AuthenticationResult::failure(FailureReason::Expired, 'exp is in the past');
+ *
+ * try {
+ *     $result->requireIdentity();
+ * } catch (AuthenticationException $exception) {
+ *     $refused = $exception;
+ * }
+ *
+ * assert(isset($refused));
+ * assert(!$result->authenticated && $result->identity->isAnonymous());
+ * ```
  *
  * References: ADR-001; RFC 9110 §11.6.1.
  *

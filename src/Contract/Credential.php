@@ -26,8 +26,16 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $credential = new BearerToken('eyJ...');
- *     $credential->scheme(); // AuthenticationScheme::Bearer
+ * ```php
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $request = new ServerRequest('GET', '/', ['Authorization' => 'Bearer 7f9c2ba4e88f']);
+ * $credential = (new HttpCredentialExtractor())->extract($request);
+ *
+ * assert($credential?->scheme() === AuthenticationScheme::Bearer);
+ * ```
  *
  * References: ADR-002; RFC 9110 §11.
  *

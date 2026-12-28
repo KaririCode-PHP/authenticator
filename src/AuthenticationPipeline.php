@@ -41,12 +41,24 @@ use KaririCode\Authenticator\Exception\DiagnosticText;
  *
  * Example:
  *
- *     $pipeline = new AuthenticationPipeline(
- *         extractor: new HttpCredentialExtractor(),
- *         validator: new JwtValidator(['default' => $publicKeyPem]),
- *         identityProvider: new ClaimsIdentityProvider(),
- *     );
- *     $result = $pipeline->authenticate($psrRequest);
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $pipeline = new AuthenticationPipeline(
+ *     new HttpCredentialExtractor(),
+ *     ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']),
+ *     new ClaimsIdentityProvider(),
+ * );
+ *
+ * $request = new ServerRequest('GET', '/invoices', ['X-API-Key' => 'sk_test_orders_1']);
+ * $result = $pipeline->authenticate($request);
+ *
+ * assert($result->authenticated && $result->identity->subject === 'billing');
+ * ```
  *
  * References: ADR-001; Spec v4.3.3 §8.3 (fail closed); RFC 9110 §11.
  *

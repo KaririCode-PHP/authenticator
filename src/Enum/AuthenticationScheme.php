@@ -29,8 +29,12 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     AuthenticationScheme::Bearer->credentialsFrom('bearer eyJ...'); // 'eyJ...'
- *     AuthenticationScheme::Basic->credentialsFrom('Bearer eyJ...');  // null
+ * ```php
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * assert(AuthenticationScheme::Bearer->credentialsFrom('bearer kat_9b1d4e') === 'kat_9b1d4e');
+ * assert(AuthenticationScheme::Basic->credentialsFrom('Bearer kat_9b1d4e') === null);
+ * ```
  *
  * References: RFC 9110 §11.1, §11.4; IANA HTTP Authentication Scheme
  * Registry.

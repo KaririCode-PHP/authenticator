@@ -25,7 +25,26 @@ use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
  *
  * Example:
  *
- *     $checker->isBreached('password1'); // true
+ * ```php
+ * use KaririCode\Authenticator\Contract\BreachedPasswordChecker;
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\BreachedPasswordException;
+ *
+ * $blocklist = new class () implements BreachedPasswordChecker {
+ *     public function isBreached(string $password): bool
+ *     {
+ *         return in_array($password, ['password123456789', 'qwertyuiopasdfgh'], true);
+ *     }
+ * };
+ *
+ * try {
+ *     (new PasswordPolicyEnforcer($blocklist))->enforce('password123456789');
+ * } catch (BreachedPasswordException $exception) {
+ *     $refused = $exception;
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2 (blocklist).
  *

@@ -27,7 +27,17 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $key = new ApiKeyCredential('sk_live_...', source: 'header');
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * $validator = ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']);
+ * $key = new ApiKeyCredential('sk_test_orders_1', source: 'header');
+ *
+ * assert($key->scheme() === AuthenticationScheme::ApiKey);
+ * assert($validator->validate($key)->valid);
+ * ```
  *
  * References: ADR-002; CWE-598.
  *

@@ -24,8 +24,17 @@ namespace KaririCode\Authenticator\Core\Token;
  *
  * Example:
  *
- *     $signature = $signer->sign($signingInput);           // raw JOSE bytes
- *     $keys = [$signer->keyId() => $signer->verificationKey()];
+ * ```php
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ *
+ * $signer = new HmacJwtSigner(str_repeat('k', 32), keyId: '2026-12');
+ *
+ * $signature = $signer->sign('header.payload');   // raw JOSE bytes
+ * $keys = [$signer->keyId() => $signer->verificationKey()];
+ *
+ * assert($signer->algorithm() === 'HS256' && strlen($signature) === 32);
+ * assert(array_key_exists('2026-12', $keys));
+ * ```
  *
  * References: ADR-010 rule 3, ADR-012; RFC 7515 §5.1.
  *

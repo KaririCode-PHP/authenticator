@@ -24,8 +24,36 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $providers = new ProviderRegistry(new PasswordProvider($users, $hasher), $ldapProvider);
- *     $providers->find('password'); // PasswordProvider
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\ProviderRegistry;
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Provider\PasswordProvider;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $hasher = new Argon2idHasher();
+ * $users = new class ($hasher->hash('correct horse battery staple')) implements UserProvider {
+ *     public function __construct(private HashedPassword $hash) {}
+ *
+ *     public function findByPrincipal(string $principal): ?UserAccount
+ *     {
+ *         return $principal === 'ana@example.com' ? $this->findBySubject('u-42') : null;
+ *     }
+ *
+ *     public function findBySubject(string $subject): ?UserAccount
+ *     {
+ *         return new UserAccount($subject, $this->hash);
+ *     }
+ *
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ *
+ * $providers = new ProviderRegistry(new PasswordProvider($users, $hasher));
+ *
+ * assert($providers->find('password') instanceof PasswordProvider);
+ * assert($providers->find('ldap') === null);
+ * ```
  *
  * References: ADR-012.
  *

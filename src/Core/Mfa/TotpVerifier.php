@@ -31,8 +31,26 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $verifier->verify('u-42', $base32Secret, '287082'); // true once
- *     new TotpVerifier($counters, driftSteps: 0);         // the current step only
+ * ```php
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\Totp;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $clock = new class () implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01 12:00:00 UTC');
+ *     }
+ * };
+ * $key = '12345678901234567890';
+ * $verifier = new TotpVerifier(new InMemoryCounterStore(), $clock, driftSteps: 0);
+ * $code = Totp::at($key, $clock->now()->getTimestamp());
+ *
+ * assert($verifier->verify('u-42', Base32::encode($key), $code));
+ * assert(!$verifier->verify('u-42', Base32::encode($key), $code));   // already used
+ * ```
  *
  * References: ADR-012; RFC 4226 §4 (R6); RFC 6238 §5.2.
  *

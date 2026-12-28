@@ -49,12 +49,27 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $validator = new JwtValidator(
- *         keys: ['2026-01' => $publicKeyPem],
- *         policy: new JwtValidationPolicy(allowedAlgorithms: ['ES256'], audiences: ['orders-api']),
- *         replayGuard: new InMemoryReplayGuard(),
- *     );
- *     $result = $validator->validate(new BearerToken($jwt));
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ *
+ * $secret = str_repeat('k', 32);
+ * $issuer = new JwtIssuer(new HmacJwtSigner($secret), 'https://auth.example.com', 'orders-api');
+ * $jwt = $issuer->issue(TokenType::Jwt, 'u-42', [], 900)->value;
+ *
+ * $validator = new JwtValidator(
+ *     keys: ['default' => $secret],
+ *     policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['billing-api']),
+ * );
+ * $result = $validator->validate(new BearerToken($jwt));
+ *
+ * assert($result->reason === FailureReason::InvalidAudience);
+ * ```
  *
  * References: ADR-004; ADR-005; RFC 7515–7519; RFC 8725; OWASP ASVS 5.0 V9.
  *

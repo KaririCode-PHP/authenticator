@@ -35,8 +35,26 @@ use Psr\SimpleCache\CacheInterface;
  *
  * Example:
  *
- *     $checker = new HibpBreachedPasswordChecker($psr18Client, $psr17Factory, $psr16Cache);
- *     $checker->isBreached('P@ssw0rd'); // true
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
+ * use Nyholm\Psr7\Factory\Psr17Factory;
+ * use Nyholm\Psr7\Response;
+ * use Psr\Http\Client\ClientInterface;
+ * use Psr\Http\Message\RequestInterface;
+ * use Psr\Http\Message\ResponseInterface;
+ *
+ * $client = new class () implements ClientInterface {   // any PSR-18 client in production
+ *     public function sendRequest(RequestInterface $request): ResponseInterface
+ *     {
+ *         $suffix = substr(strtoupper(sha1('P@ssw0rd')), 5);
+ *
+ *         return new Response(200, [], "{$suffix}:52000\r\n");
+ *     }
+ * };
+ * $checker = new HibpBreachedPasswordChecker($client, new Psr17Factory());
+ *
+ * assert($checker->isBreached('P@ssw0rd'));
+ * ```
  *
  * References: ADR-012, ADR-016; NIST SP 800-63B-4 §3.1.1.2; Have I Been Pwned API v3
  * (Pwned Passwords, padding).

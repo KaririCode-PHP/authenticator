@@ -25,14 +25,27 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     final class RedisRevocationList implements RevocationList
+ * ```php
+ * use KaririCode\Authenticator\Contract\RevocationList;
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ *
+ * $withdrawn = new class () implements RevocationList {
+ *     public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool
  *     {
- *         public function isRevoked(string $tokenId, string $subject, int $issuedAt): bool
- *         {
- *             return $this->redis->exists("revoked:{$tokenId}") === 1
- *                 || $issuedAt < (int) $this->redis->get("revoked-before:{$subject}");
- *         }
+ *         return $tokenId === 'jti-lost-laptop';
  *     }
+ * };
+ * $signer = new HmacJwtSigner(str_repeat('k', 32));
+ * $issuer = new JwtIssuer($signer, 'https://auth.example.com', 'orders-api');
+ * $token = $issuer->issue(TokenType::Jwt, 'u-42', [], 900);
+ * $validator = new RevocationCheckingValidator($issuer->validator(TokenType::Jwt), $withdrawn);
+ *
+ * assert($validator->validate(new BearerToken($token->value))->valid);
+ * ```
  *
  * References: ADR-008; RFC 7009 (OAuth 2.0 Token Revocation); RFC 7519 §4.1.
  *

@@ -34,11 +34,17 @@ use KaririCode\Authenticator\Exception\InvalidUserEntryException;
  *
  * Example:
  *
- *     $validator = BasicValidator::fromHashMap([
- *         'alice' => ['hash' => password_hash('s3cret', PASSWORD_DEFAULT), 'roles' => ['admin']],
- *     ]);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BasicCredential;
+ * use KaririCode\Authenticator\Core\Validator\BasicValidator;
  *
- *     $validator = new BasicValidator($userRepository->verify(...)); // first-class callable
+ * $validator = BasicValidator::fromHashMap([
+ *     'ana' => ['hash' => password_hash('s3cret', PASSWORD_DEFAULT), 'roles' => ['admin']],
+ * ]);
+ *
+ * assert($validator->validate(new BasicCredential('ana', 's3cret'))->claims['roles'] === ['admin']);
+ * assert(!$validator->validate(new BasicCredential('ana', 'guess'))->valid);
+ * ```
  *
  * References: RFC 7617; OWASP ASVS 5.0 V6.
  *

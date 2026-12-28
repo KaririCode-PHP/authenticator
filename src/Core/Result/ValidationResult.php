@@ -26,8 +26,18 @@ use KaririCode\Authenticator\Exception\DiagnosticText;
  *
  * Example:
  *
- *     $result = $validator->validate($credential);
- *     $result->valid ? $result->claims['sub'] : $result->reason; // FailureReason
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ *
+ * $validator = ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']);
+ *
+ * $result = $validator->validate(new ApiKeyCredential('sk_test_unknown'));
+ *
+ * assert(!$result->valid && $result->claims === []);
+ * assert($result->reason === FailureReason::InvalidApiKey);
+ * ```
  *
  * References: ADR-005; RFC 7519 §4.1.
  *

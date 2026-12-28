@@ -20,7 +20,12 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     $result->level->satisfies(AuthenticationLevel::Mfa); // false after a password-only login
+ * ```php
+ * use KaririCode\Authenticator\Enum\AuthenticationLevel;
+ *
+ * assert(AuthenticationLevel::Mfa->satisfies(AuthenticationLevel::Password));
+ * assert(!AuthenticationLevel::Remembered->satisfies(AuthenticationLevel::Password));
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §2 (authenticator assurance
  * levels).

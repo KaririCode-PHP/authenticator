@@ -39,8 +39,46 @@ use KaririCode\Contract\Resilience\RateLimiter;
  *
  * Example:
  *
- *     $guard = new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters));
- *     $guard->refusal('ana@example.com', '203.0.113.7'); // null, or a RateLimited/AccountLocked result
+ * ```php
+ * use KaririCode\Authenticator\Core\LoginGuard;
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Core\Security\AccountLockout;
+ * use KaririCode\Authenticator\Enum\LoginStatus;
+ * use KaririCode\Authenticator\Exception\LoginDeniedException;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+ * use KaririCode\Contract\Resilience\RateLimitDecision;
+ * use KaririCode\Contract\Resilience\RateLimiter;
+ *
+ * $unlimited = new class () implements RateLimiter {
+ *     public function attempt(string $key, int $cost = 1): RateLimitDecision
+ *     {
+ *         return $this->peek($key);
+ *     }
+ *
+ *     public function peek(string $key): RateLimitDecision
+ *     {
+ *         return new class () implements RateLimitDecision {
+ *             public bool $allowed = true;
+ *             public int $limit = 10;
+ *             public int $remaining = 9;
+ *             public int $retryAfter = 0;
+ *             public int $resetAfter = 0;
+ *         };
+ *     }
+ *
+ *     public function reset(string $key): void {}
+ * };
+ * $lockout = new AccountLockout(new InMemoryCounterStore(), new LockoutPolicy(threshold: 1));
+ * $guard = new LoginGuard($unlimited, $unlimited, $lockout);
+ * assert($guard->refusal('ana@example.com', '203.0.113.7') === null);
+ *
+ * $wrong = LoginResult::failed(LoginDeniedException::invalidCredentials());
+ * $guard->failed('ana@example.com', '203.0.113.7', $wrong);
+ *
+ * $refusal = $guard->refusal('ana@example.com', '203.0.113.7');
+ * assert($refusal?->status === LoginStatus::AccountLocked);
+ * ```
  *
  * References: ADR-012, ADR-016; NIST SP 800-63B-4 §3.2.2 (rate limiting); OWASP
  * Authentication Cheat Sheet (protect against automated attacks).

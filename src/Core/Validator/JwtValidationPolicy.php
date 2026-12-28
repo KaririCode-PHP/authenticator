@@ -45,12 +45,19 @@ use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
  *
  * Example:
  *
- *     $policy = new JwtValidationPolicy(
- *         allowedAlgorithms: ['ES256'],
- *         issuer: 'https://auth.example.com',
- *         audiences: ['orders-api'],
- *         tokenType: 'at+jwt',
- *     );
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ *
+ * $policy = new JwtValidationPolicy(
+ *     allowedAlgorithms: ['ES256'],
+ *     issuer: 'https://auth.example.com',
+ *     audiences: ['orders-api'],
+ *     tokenType: 'at+jwt',
+ * );
+ *
+ * assert($policy->acceptsType('application/at+jwt'));
+ * assert(!$policy->acceptsType('refresh+jwt'));
+ * ```
  *
  * References: ADR-005; RFC 8725; OWASP ASVS 5.0 V9.
  *

@@ -27,8 +27,14 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $credential = BasicCredential::fromBase64(base64_encode('alice:s3cret'));
- *     $credential?->username; // 'alice'
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BasicCredential;
+ *
+ * $credential = BasicCredential::fromBase64(base64_encode('ana:s3cret'));
+ *
+ * assert($credential?->username === 'ana' && $credential->password === 's3cret');
+ * assert(BasicCredential::fromBase64('%%%') === null);
+ * ```
  *
  * References: RFC 7617 §2.
  *

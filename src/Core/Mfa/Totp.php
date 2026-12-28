@@ -24,8 +24,15 @@ namespace KaririCode\Authenticator\Core\Mfa;
  *
  * Example:
  *
- *     Totp::hotp('12345678901234567890', 1, 6);         // '287082' (RFC 4226 appendix D)
- *     Totp::match($key, $code, time(), 1);               // the matching step, or null
+ * ```php
+ * use KaririCode\Authenticator\Core\Mfa\Totp;
+ *
+ * $key = '12345678901234567890';
+ *
+ * assert(Totp::hotp($key, 1) === '287082');   // RFC 4226 appendix D
+ * assert(Totp::at($key, unixTime: 59) === '287082');
+ * assert(Totp::match($key, '287082', unixTime: 61, window: 1) === 1);
+ * ```
  *
  * References: ADR-012; RFC 4226 §5.3; RFC 6238 §4, §5.2.
  *

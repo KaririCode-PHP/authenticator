@@ -28,8 +28,16 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * Example:
  *
- *     $hasher = new BcryptHasher(cost: 12);
- *     $hasher->verify($password, new HashedPassword($legacyHash)); // any $2y$ hash
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ *
+ * $hasher = new BcryptHasher(cost: 10);
+ * $stored = new HashedPassword(password_hash('s3cret-passphrase', PASSWORD_BCRYPT));
+ *
+ * assert($hasher->verify('s3cret-passphrase', $stored));
+ * assert((new BcryptHasher(cost: 13))->needsRehash($hasher->hash('s3cret-passphrase')));
+ * ```
  *
  * References: ADR-012; OWASP Password Storage Cheat Sheet (bcrypt,
  * pre-hashing).

@@ -30,8 +30,22 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  *
  * Example:
  *
- *     $identity = new Identity(subject: 'user-1', scheme: AuthenticationScheme::Bearer, roles: ['admin']);
- *     $identity->hasAnyRole('admin', 'ops'); // true
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * $identity = new Identity(
+ *     subject: 'u-42',
+ *     scheme: AuthenticationScheme::Bearer,
+ *     roles: ['support'],
+ *     scopes: ['orders:read'],
+ *     claims: ['tid' => 'acme'],
+ * );
+ *
+ * assert($identity->hasAnyRole('admin', 'support'));
+ * assert(!$identity->hasAllScopes('orders:read', 'orders:write'));
+ * assert($identity->claim('tid') === 'acme');
+ * ```
  *
  * References: ADR-003; kariricode/contract Security\Identity; OpenID Connect
  * Core 1.0 §5.1.

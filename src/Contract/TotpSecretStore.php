@@ -22,7 +22,38 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $secrets->find('u-42'); // 'JBSWY3DPEHPK3PXP…', or null when not enrolled
+ * ```php
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $secrets = new class () implements TotpSecretStore {
+ *     private array $secrets = [];
+ *
+ *     public function find(string $subject): ?string
+ *     {
+ *         return $this->secrets[$subject] ?? null;
+ *     }
+ *
+ *     public function save(string $subject, string $secret): void
+ *     {
+ *         $this->secrets[$subject] = $secret;
+ *     }
+ *
+ *     public function delete(string $subject): void
+ *     {
+ *         unset($this->secrets[$subject]);
+ *     }
+ * };
+ *
+ * $provider = new TotpMfaProvider($secrets, new TotpVerifier(new InMemoryCounterStore()));
+ * assert(!$provider->isEnrolled('u-42'));
+ *
+ * $secrets->save('u-42', Base32::encode(random_bytes(20)));
+ * assert($provider->isEnrolled('u-42'));
+ * ```
  *
  * References: ADR-012; RFC 6238 §5.1 (secret protection).
  *

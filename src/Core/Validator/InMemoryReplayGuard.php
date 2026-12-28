@@ -29,9 +29,15 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $guard = new InMemoryReplayGuard();
- *     $guard->consume('jti-1', ttl: 60); // true
- *     $guard->consume('jti-1', ttl: 60); // false
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
+ *
+ * $guard = new InMemoryReplayGuard();
+ *
+ * assert($guard->consume('jti-1', 60));
+ * assert(!$guard->consume('jti-1', 60));
+ * assert($guard->size() === 1);
+ * ```
  *
  * References: ADR-005; RFC 7519 §4.1.7.
  *

@@ -31,15 +31,32 @@ use KaririCode\Authenticator\Core\Result\AuthenticationResult;
  *
  * Example:
  *
- *     final class LogObserver implements AuthenticationObserver
- *     {
- *         public function __construct(private LoggerInterface $log) {}
+ * ```php
+ * use KaririCode\Authenticator\Contract\AuthenticationObserver;
+ * use KaririCode\Authenticator\Contract\Authenticator;
+ * use KaririCode\Authenticator\Core\Observability\ObservedAuthenticator;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Enum\FailureReason;
  *
- *         public function observe(AuthenticationResult $result, float $durationSeconds): void
- *         {
- *             $this->log->info('auth', ['ok' => $result->authenticated, 'reason' => $result->reason?->value]);
- *         }
+ * $log = new class () implements AuthenticationObserver {
+ *     public array $lines = [];
+ *
+ *     public function observe(AuthenticationResult $result, float $durationSeconds): void
+ *     {
+ *         $this->lines[] = $result->reason?->value ?? 'ok';
  *     }
+ * };
+ * $expired = new class () implements Authenticator {
+ *     public function authenticate(mixed $source): AuthenticationResult
+ *     {
+ *         return AuthenticationResult::failure(FailureReason::Expired);
+ *     }
+ * };
+ *
+ * (new ObservedAuthenticator($expired, $log))->authenticate('request');
+ *
+ * assert($log->lines === ['expired']);
+ * ```
  *
  * References: ADR-006; ARFA 1.3 P5; OpenTelemetry error handling.
  *

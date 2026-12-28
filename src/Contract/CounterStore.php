@@ -25,8 +25,17 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $counters->increment('auth.otp.claimed.42', 1, 90) === 1; // first use of the code
- *     $counters->get('auth.otp.claimed.42');                   // 1
+ * ```php
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $counters = new InMemoryCounterStore();
+ *
+ * assert($counters->increment('otp.claimed.42', 1, ttlSeconds: 90) === 1);   // first use
+ * assert($counters->increment('otp.claimed.42', 1, ttlSeconds: 90) === 2);   // a replay
+ *
+ * $counters->delete('otp.claimed.42');
+ * assert($counters->get('otp.claimed.42') === 0);
+ * ```
  *
  * References: ADR-012; CWE-367 (time-of-check time-of-use).
  *

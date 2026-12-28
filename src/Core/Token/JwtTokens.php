@@ -47,9 +47,47 @@ use KaririCode\Authenticator\ValueObject\TokenPolicy;
  *
  * Example:
  *
- *     $tokens = new JwtTokens($issuer, $revocations, $users);
- *     $pair = $tokens->issuePair($loginResult->identity);
- *     $result = $tokens->refresh($pair->refreshToken->value);
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Token\JwtTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $hasher = new Argon2idHasher();
+ * $users = new class ($hasher->hash('correct horse battery staple')) implements UserProvider {
+ *     public function __construct(private HashedPassword $hash) {}
+ *
+ *     public function findByPrincipal(string $principal): ?UserAccount
+ *     {
+ *         return $principal === 'ana@example.com' ? $this->findBySubject('u-42') : null;
+ *     }
+ *
+ *     public function findBySubject(string $subject): ?UserAccount
+ *     {
+ *         return new UserAccount($subject, $this->hash);
+ *     }
+ *
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ *
+ * $issuer = new JwtIssuer(
+ *     new HmacJwtSigner(random_bytes(32)),
+ *     'https://auth.example.com',
+ *     'orders-api',
+ * );
+ * $tokens = new JwtTokens($issuer, new RevocationStore(new InMemoryCounterStore()), $users);
+ * $pair = $tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert($tokens->refresh($pair->refreshToken->value)->isSuccess());
+ * assert(!$tokens->refresh($pair->refreshToken->value)->isSuccess());   // reuse is refused
+ * ```
  *
  * References: ADR-006, ADR-008, ADR-010 rule 3, ADR-012, ADR-016; RFC 9068;
  * RFC 9700 §4.14.2.

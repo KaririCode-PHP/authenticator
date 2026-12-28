@@ -34,10 +34,18 @@ use KaririCode\Authenticator\Exception\RateLimitExceededException;
  *
  * Example:
  *
- *     $result = $login->authenticate($credentials, $context);
- *     if ($result->satisfies(AuthenticationLevel::Password)) {
- *         $sessions->start($result->identity);
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\AuthenticationLevel;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $result = LoginResult::succeeded($ana);
+ *
+ * assert($result->satisfies(AuthenticationLevel::Password));
+ * assert(!$result->satisfies(AuthenticationLevel::Mfa));   // ask for a second factor first
+ * ```
  *
  * References: ADR-010 rule 2, ADR-012; Spec v4.3.3 §8.
  *

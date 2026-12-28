@@ -21,7 +21,14 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     HashAlgorithm::of($storedHash); // HashAlgorithm::Bcrypt for "$2y$12$…"
+ * ```php
+ * use KaririCode\Authenticator\Enum\HashAlgorithm;
+ *
+ * $stored = password_hash('s3cret', PASSWORD_BCRYPT);
+ *
+ * assert(HashAlgorithm::of($stored) === HashAlgorithm::Bcrypt);
+ * assert(HashAlgorithm::of('5f4dcc3b5aa765d61d8327deb882cf99') === null);   // bare MD5
+ * ```
  *
  * References: ADR-012; OWASP Password Storage Cheat Sheet.
  *
