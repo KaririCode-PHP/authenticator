@@ -29,9 +29,10 @@ use Psr\Clock\ClockInterface;
  *   1. JOSE header: `alg`/`kid` are strings, no `crit` (RFC 7515 §4.1.11),
  *      `alg` in the allowlist, `typ` when the policy requires one
  *   2. key by `kid`, then "default", then the only key configured
- *   3. key/algorithm binding — HS* never with a PEM key and at least as
- *      long as the hash (RFC 7518 §3.2); RS* only with RSA ≥ 2048 bits
- *      (§3.3); ES* only with an EC key on the algorithm's curve (§3.4).
+ *   3. key/algorithm binding — HS* never with a PEM key, or the path of
+ *      one, and at least as long as the hash (RFC 7518 §3.2); RS* only
+ *      with RSA ≥ 2048 bits (§3.3); ES* only with an EC key on the
+ *      algorithm's curve (§3.4).
  *      This is the "additional control against key confusion" ASVS 5.0
  *      9.1.2 asks for when symmetric and asymmetric algorithms are mixed,
  *      and RFC 8725 §3.1's "each key used with exactly one algorithm".
@@ -248,7 +249,7 @@ final readonly class JwtValidator implements TokenValidator
 
     private static function checkHmac(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult
     {
-        if (str_contains($key, '-----BEGIN')) {
+        if (self::isPublicKey($key)) {
             return self::keyRejected($algorithm, 'a PEM key can never be an HMAC secret');
         }
 
@@ -262,6 +263,12 @@ final readonly class JwtValidator implements TokenValidator
         return hash_equals($expected, $signature)
             ? null
             : ValidationResult::failure(FailureReason::InvalidSignature, 'Signature mismatch');
+    }
+
+    /** PEM text, or the file:// path OpenSSL reads a public key from: neither is a secret. */
+    private static function isPublicKey(string $key): bool
+    {
+        return str_contains($key, '-----BEGIN') || (str_starts_with($key, 'file://') && openssl_pkey_get_public($key) !== false);
     }
 
     private static function checkAsymmetric(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult

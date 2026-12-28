@@ -332,8 +332,9 @@ the log; show the user one generic message.
 | `tokenType` | not checked | RFC 8725 §3.11, ASVS 9.2.2 |
 
 Keys are matched by `kid`, then `"default"`, then the only key configured.
-HS* keys must be secrets of at least the hash size and never PEM; RS* keys
-RSA ≥ 2048 bits; ES* keys EC on the algorithm's curve (ADR-005).
+HS* keys must be secrets of at least the hash size, never PEM nor the
+`file://` path of a public key; RS* keys RSA ≥ 2048 bits; ES* keys EC on the
+algorithm's curve (ADR-005).
 
 ```php
 // illustrative — $hmacSecretOf32BytesOrMore comes from your application or an earlier example

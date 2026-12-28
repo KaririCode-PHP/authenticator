@@ -18,6 +18,10 @@ Changelog; versioning: Semantic Versioning.
   as any other; before, `JwtValidator` told the guard to forget it after a
   second. `InMemoryReplayGuard` no longer fails with a `TypeError` on such a
   lifetime.
+- `JwtValidator` refuses an HS* token when the configured key is a `file://`
+  path that OpenSSL reads a public key from, as it does for PEM text; before,
+  the text of the path worked as the secret when the allowlist had HS* and
+  RS* or ES* together.
 
 ### Fixed
 
