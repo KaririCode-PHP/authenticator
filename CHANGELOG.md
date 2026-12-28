@@ -11,6 +11,11 @@ Changelog; versioning: Semantic Versioning.
   cognitive complexity checks without changing runtime behavior.
   Remove the abandoned engineering dependency.
 
+### Fixed
+
+- Composer requires `ext-mbstring`: the login identifier and the diagnostic text call it, so an installation without
+  it failed at run time.
+
 ## [7.2.0] - 2026-12-21
 
 Fixes from a review of every source file, and signing key rotation

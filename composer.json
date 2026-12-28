@@ -29,6 +29,7 @@
     ],
     "require": {
         "php": "^8.4",
+        "ext-mbstring": "*",
         "ext-openssl": "*",
         "kariricode/contract": "^2.14.1",
         "psr/clock": "^1.0"
