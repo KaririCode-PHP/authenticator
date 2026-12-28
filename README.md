@@ -430,7 +430,7 @@ $pipeline->authenticate($request)->identity->scheme; // scheme actually validate
 use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
 use KaririCode\Grpc\Core\Handler\InterceptorPipeline;
 
-$interceptors = (new InterceptorPipeline())->pipe(new GrpcAuthenticationInterceptor($pipeline));
+$interceptors = new InterceptorPipeline([new GrpcAuthenticationInterceptor($pipeline)]);
 // handler: $request->metadata->get(GrpcAuthenticationInterceptor::SUBJECT_KEY)
 ```
 
@@ -807,7 +807,7 @@ category takes every class of its block.
 | Code | Class | Meaning |
 |---|---|---|
 | 8400–8407 | `NoSigningKeysException`, `InvalidSigningKeyException`, `UnsupportedSigningAlgorithmException`, `EmptyAlgorithmAllowlistException`, `InvalidClockSkewException`, `InvalidApiKeyEntryException`, `InvalidUserEntryException`, `InvalidRealmException` | the configuration of the verification layer: no keys, empty key, unsupported algorithm (including `none`), empty allowlist, clock skew outside 0–300 s, API key entry, Basic user entry, realm |
-| 8410–8426 | one class per `FailureReason`, from `MissingCredentialException` (8410) to `RevokedCredentialException` (8426) | an authentication that failed; `AuthenticationException::forFailure()` builds the class of a reason |
+| 8410–8426 | one class per `FailureReason`, from `MissingCredentialException` (8410) to `RevokedCredentialException` (8426) | an authentication that failed; `AuthenticationException::forFailure()` builds the class of a reason. The detail for logs is `$diagnostic`: `ReplayDetectedException::$tokenId` and `UnsupportedTokenAlgorithmException::$algorithm` are null when the library raises the failure |
 | 8800 | `LoginDeniedException` | invalid credentials — wrong password and unknown account alike |
 | 8801 | `ForeignIdentityException` | a social provider answered with the identity of another provider |
 | 8802 | `AccountNotFoundException` | no account: a social login without a link or a registration, a refresh for a deleted account |

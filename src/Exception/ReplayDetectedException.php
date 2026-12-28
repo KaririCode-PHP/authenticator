@@ -48,7 +48,7 @@ use KaririCode\Contract\Exception\Unauthenticated;
  * } catch (ReplayDetectedException $refused) {
  *     assert($refused->getCode() === 8417);
  *     assert(str_starts_with($refused->diagnostic, 'Replayed jti: '));
- *     assert($refused->tokenId === null);   // set only by ReplayDetectedException::forToken()
+ *     assert($refused->tokenId === null);   // the library never sets it
  * }
  * assert(isset($refused));
  * ```
@@ -63,7 +63,7 @@ final class ReplayDetectedException extends AuthenticationException implements U
 {
     public const int CODE = 8417;
 
-    /** The jti of the replayed token, when the validator knows it. */
+    /** The jti given to forToken(). Null when the library raises the failure: its jti is only in `$diagnostic`. */
     public private(set) ?string $tokenId = null;
 
     private function __construct(string $diagnostic, ?\Throwable $previous)

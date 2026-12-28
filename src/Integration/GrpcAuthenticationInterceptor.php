@@ -16,8 +16,8 @@ use KaririCode\Grpc\Core\Message\Status;
  *
  * ARFA 1.3 P4 (Protocol Agnosticism): the gRPC adapter around any
  * {@see Authenticator}; implements kariricode/grpc's Interceptor contract,
- * so it can be registered with InterceptorPipeline::pipe(). Loading this
- * class requires kariricode/grpc.
+ * so it goes into an InterceptorPipeline, through its constructor or
+ * with(). Loading this class requires kariricode/grpc.
  *
  * Spec v4.3.3: Stateless service (`final readonly`). Trust boundary: the
  * identity metadata keys below are written only here — values a client

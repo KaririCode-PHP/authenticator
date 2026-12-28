@@ -22,6 +22,11 @@ Changelog; versioning: Semantic Versioning.
 
 - The README opens with what the library is for, its use cases and its
   feature families (Specification 4.11.0 §17.2, E-101).
+- `ReplayDetectedException::$tokenId` and
+  `UnsupportedTokenAlgorithmException::$algorithm` are documented as they are:
+  null when the library raises the failure.
+- The gRPC example passes the interceptor to the constructor of
+  `InterceptorPipeline`, which has no `pipe()`.
 
 ## [7.2.0] - 2026-12-21
 
