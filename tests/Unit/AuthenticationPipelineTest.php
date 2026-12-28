@@ -17,6 +17,7 @@ use KaririCode\Authenticator\Core\Result\ValidationResult;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Contract\Security\Identity as IdentityContract;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -80,6 +81,7 @@ final class AuthenticationPipelineTest extends TestCase
     // ── Validator Exception ──────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function validatorExceptionMapsToInternalError(): void
     {
         $pipeline = new AuthenticationPipeline(
@@ -98,6 +100,7 @@ final class AuthenticationPipelineTest extends TestCase
     // ── Identity Not Found ───────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function subjectNotFoundWhenProviderReturnsNull(): void
     {
         $pipeline = new AuthenticationPipeline(
@@ -116,6 +119,7 @@ final class AuthenticationPipelineTest extends TestCase
     // ── Identity Provider Exception ──────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function identityProviderExceptionMapsToInternalError(): void
     {
         $pipeline = new AuthenticationPipeline(
@@ -270,6 +274,7 @@ final class AuthenticationPipelineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function extractorExceptionFailsClosed(): void
     {
         $extractor = new class implements CredentialExtractor {

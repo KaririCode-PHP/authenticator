@@ -15,6 +15,7 @@ use KaririCode\Grpc\Core\Message\GrpcRequest;
 use KaririCode\Grpc\Core\Message\GrpcResponse;
 use KaririCode\Grpc\Core\Message\Metadata;
 use KaririCode\Grpc\Enum\StatusCode;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -43,6 +44,7 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function clientSuppliedIdentityMetadataIsRemovedInOptionalMode(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor(
@@ -61,6 +63,7 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function optionalModeStillRejectsInvalidCredentials(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor(
@@ -75,6 +78,7 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function missingCredentialIsUnauthenticatedInRequiredMode(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::MissingCredential)));
@@ -83,6 +87,7 @@ final class GrpcAuthenticationInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function internalErrorMapsToUnavailable(): void
     {
         $interceptor = new GrpcAuthenticationInterceptor($this->returning(AuthenticationResult::failure(FailureReason::InternalError)));

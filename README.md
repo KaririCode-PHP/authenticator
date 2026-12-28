@@ -891,7 +891,7 @@ composer install            # the runtime and the PSR test packages, from compos
 kcode init                  # the toolchain pinned in devkit.php, into .kcode/
 composer check              # cs-check + phpstan + psalm + complexity + the three suites + mutation
 composer test-conformance   # Spec rules (AST), fail-closed security suite, error codes
-composer security           # validate, audit of both locks, secret scan
+composer security           # validate, audit of both locks, secret scan, fail-closed tests
 composer perf-cachegrind    # instruction lanes of a JWT validation and of the pipeline (needs Valgrind)
 composer sbom               # CycloneDX 1.5 → sbom.cdx.json
 ```

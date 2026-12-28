@@ -16,6 +16,7 @@ use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -49,6 +50,7 @@ final class MfaChallengesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function onlyChallengeTokensAreRead(): void
     {
         $storage = new InMemoryOpaqueTokenStorage();

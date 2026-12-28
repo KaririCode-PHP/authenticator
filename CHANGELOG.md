@@ -10,6 +10,8 @@ Changelog; versioning: Semantic Versioning.
 - Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
   cognitive complexity checks without changing runtime behavior.
   Remove the abandoned engineering dependency.
+- The tests that refuse a hostile credential form the group `fail-closed`, and
+  `composer security` runs it.
 
 ### Fixed
 

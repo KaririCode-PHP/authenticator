@@ -25,6 +25,7 @@ use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -110,6 +111,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function refreshTokenUsedTwiceRevokesItsFamily(): void
     {
         $first = $this->tokens->issuePair(self::identity())->refreshToken->value;
@@ -125,6 +127,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function refreshFailsForAnInvalidToken(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
@@ -151,6 +154,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function refreshFailsWhenTheAccountIsGone(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
@@ -163,6 +167,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function refreshTokenWithoutAFamilyIsMalformed(): void
     {
         $token = $this->issuer->issue(TokenType::Refresh, 'u-42', [], 600)->value;
@@ -171,6 +176,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function refreshTokenWithoutASubjectIsMalformed(): void
     {
         $token = $this->issuer->issue(TokenType::Refresh, '', ['fam' => 'f1'], 600)->value;
@@ -190,6 +196,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function revokedTokenFailsAtTheEdge(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
@@ -202,6 +209,7 @@ final class JwtTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function revokeAllInvalidatesEarlierAccessTokens(): void
     {
         $old = $this->tokens->issuePair(self::identity())->accessToken->value;
@@ -271,6 +279,7 @@ final class JwtTokensTest extends TestCase
 
     /** Two exchanges that both passed the checks: the claim lets one succeed and ends the family. */
     #[Test]
+    #[Group('fail-closed')]
     public function aConcurrentExchangeLosesTheClaimAndRevokesTheFamily(): void
     {
         $pair = $this->tokens->issuePair(self::identity());

@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
 use KaririCode\Authenticator\ValueObject\PasswordPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -117,6 +118,7 @@ final class PasswordPolicyTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function breachedPasswordIsRefused(): void
     {
         $asked = [];
@@ -145,6 +147,7 @@ final class PasswordPolicyTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function blocklistOutageRefusesThePassword(): void
     {
         $enforcer = new PasswordPolicyEnforcer(self::checker(static fn(): never => throw BreachCheckUnavailableException::checkerFailed()));

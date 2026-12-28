@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -83,6 +84,7 @@ final class AccountLockoutTest extends TestCase
     // ── AccountLockout ───────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function accountLocksAtTheThresholdAndUnlocksWhenTheLockEnds(): void
     {
         $clock = new SteppingClock(self::NOW);
@@ -176,6 +178,7 @@ final class AccountLockoutTest extends TestCase
     // ── CredentialStuffingDetector ───────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function manyDistinctPrincipalsFromOneAddressAreSuspicious(): void
     {
         $distinct = new InMemoryRateLimiter(3);
@@ -212,6 +215,7 @@ final class AccountLockoutTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function verdictIsARateLimitDecision(): void
     {
         $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));

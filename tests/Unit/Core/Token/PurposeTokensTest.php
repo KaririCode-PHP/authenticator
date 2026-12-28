@@ -14,6 +14,7 @@ use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -50,6 +51,7 @@ final class PurposeTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function claimRaceLeavesOneWinner(): void
     {
         // Another request consumed the token between this one's check and its claim.
@@ -78,6 +80,7 @@ final class PurposeTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function purposesDoNotOpenEachOther(): void
     {
         $reset = $this->purposes->issue(TokenType::PasswordReset, 'u-42', 3600)->value;
@@ -88,6 +91,7 @@ final class PurposeTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function revokeAllInvalidatesPendingTokens(): void
     {
         $token = $this->purposes->issue(TokenType::EmailVerification, 'u-42', 86400)->value;
@@ -98,6 +102,7 @@ final class PurposeTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function expiredTokenFails(): void
     {
         $token = $this->purposes->issue(TokenType::LoginLink, 'u-42', 900)->value;

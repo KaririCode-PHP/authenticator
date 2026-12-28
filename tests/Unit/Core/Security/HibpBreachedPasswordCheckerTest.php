@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
 use KaririCode\Authenticator\Tests\Fixture\ArrayCache;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -78,6 +79,7 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function failedCallRefusesThePassword(): void
     {
         $failure = new class ('connection refused') extends \RuntimeException implements ClientExceptionInterface {};
@@ -95,6 +97,7 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
     /** ADR-016: a 200 that is no range is not an answer; reading it as "not breached" would fail open. */
     #[DataProvider('bodiesThatAreNoRange')]
     #[Test]
+    #[Group('fail-closed')]
     public function aBodyThatIsNoRangeRefusesThePasswordAndIsNotCached(string $body): void
     {
         $cache = new ArrayCache();
@@ -129,6 +132,7 @@ final class HibpBreachedPasswordCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function errorStatusRefusesThePassword(): void
     {
         $checker = new HibpBreachedPasswordChecker(

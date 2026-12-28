@@ -15,6 +15,7 @@ use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -63,6 +64,7 @@ final class OpaqueTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function accessTokenCannotRefresh(): void
     {
         $pair = $this->tokens->issuePair(self::identity());
@@ -103,6 +105,7 @@ final class OpaqueTokensTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function validatorRefusesUnknownAndForeignTokens(): void
     {
         $validator = $this->tokens->accessTokenValidator();

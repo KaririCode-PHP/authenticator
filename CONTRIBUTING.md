@@ -25,7 +25,7 @@ Every pull request must pass `composer check` and `composer security`.
 | Complexity | `composer complexity` | `kcode complexity` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
 | Tests | `composer test` | `phpunit.xml.dist` — unit, integration, conformance |
 | Mutation | `composer mutation` | `infection.json5` — MSI and covered MSI ≥ 80 % |
-| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan` |
+| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan`, `kcode test --group=fail-closed` |
 | SBOM | `composer sbom` | `kcode sbom` → `sbom.cdx.json` (CycloneDX 1.5) |
 
 ## Code Standards
@@ -56,6 +56,9 @@ Section markers are exactly 72 characters.
 
 - Every fix has a regression test; security fixes go to
   `tests/Conformance/FailClosedTest.php`.
+- A test that puts a fault or a hostile input into a control of SECURITY.md
+  and checks the refusal carries `#[Group('fail-closed')]`; run them with
+  `kcode test --group=fail-closed`.
 - Doubles only at non-deterministic or I/O boundaries (PSR-20 clocks,
   `ContextStorage`, `RevocationList`).
 - The Redis, PostgreSQL, MySQL and MariaDB stores also run against servers

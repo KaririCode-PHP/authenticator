@@ -19,6 +19,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryMfaStore;
 use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\BackupCodeSet;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,7 @@ final class MfaTest extends TestCase
     // ── TotpVerifier ─────────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function codePassesOnceWithinTheWindow(): void
     {
         $code = self::code(0);
@@ -90,6 +92,7 @@ final class MfaTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedCodesAndWeakSecretsFail(): void
     {
         foreach (['12345', '1234567', 'abcdef', ' ' . self::code(0), self::code(0) . "\n", ''] as $code) {
@@ -165,6 +168,7 @@ final class MfaTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function backupCodeFailsWhenWrongMalformedOrLostInARace(): void
     {
         $hasher = new CheapHasher();

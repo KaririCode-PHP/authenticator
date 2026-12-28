@@ -11,6 +11,7 @@ use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +47,7 @@ final class JwtValidatorEcdsaTest extends TestCase
 
     #[DataProvider('curves')]
     #[Test]
+    #[Group('fail-closed')]
     public function tamperedEcdsaSignatureRejected(string $alg, string $curve): void
     {
         $pair = Jwt::ecKeyPair($curve);
@@ -60,6 +62,7 @@ final class JwtValidatorEcdsaTest extends TestCase
 
     #[DataProvider('curves')]
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsKeyOnAnotherCurve(string $alg, string $curve): void
     {
         $signing = Jwt::ecKeyPair($curve);
@@ -73,6 +76,7 @@ final class JwtValidatorEcdsaTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function ecdsaTokenRejectedWhenAlgNotAllowed(): void
     {
         $pair = Jwt::ecKeyPair('prime256v1');
@@ -84,6 +88,7 @@ final class JwtValidatorEcdsaTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsWrongSignatureLength(): void
     {
         $pair = Jwt::ecKeyPair('prime256v1');

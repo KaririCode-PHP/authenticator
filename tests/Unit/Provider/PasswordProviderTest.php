@@ -17,6 +17,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryUserProvider;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -67,6 +68,7 @@ final class PasswordProviderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function wrongPasswordIsRefused(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('ana@example.com', 'wrong password')));
@@ -74,6 +76,7 @@ final class PasswordProviderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unknownAccountCostsOneVerificationAgainstADecoy(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('nobody@example.com', self::PASSWORD)));
@@ -84,6 +87,7 @@ final class PasswordProviderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function accountWithoutPasswordAnswersLikeAnUnknownOne(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('bob@example.com', self::PASSWORD)));
@@ -91,6 +95,7 @@ final class PasswordProviderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedCredentialsAreRefusedBeforeAnyLookup(): void
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('ana@example.com', '')));

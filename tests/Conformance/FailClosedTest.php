@@ -27,6 +27,7 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
 use KaririCode\Grpc\Core\Message\GrpcRequest;
 use KaririCode\Grpc\Core\Message\Metadata;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -41,6 +42,7 @@ final class FailClosedTest extends TestCase
 
     /** RFC 8725 §3.1, ASVS 5.0 9.1.2 — HS256 forged with the RSA public key. */
     #[Test]
+    #[Group('fail-closed')]
     public function algorithmConfusionIsRejected(): void
     {
         $pair = Jwt::rsaKeyPair();
@@ -55,6 +57,7 @@ final class FailClosedTest extends TestCase
 
     /** RFC 7518 §3.2 — HMAC keys shorter than the hash output. */
     #[Test]
+    #[Group('fail-closed')]
     public function shortHmacKeyIsRejected(): void
     {
         $key = 'short-secret-16b';
@@ -65,6 +68,7 @@ final class FailClosedTest extends TestCase
 
     /** RFC 7518 §3.3 — RSA keys below 2048 bits. */
     #[Test]
+    #[Group('fail-closed')]
     public function weakRsaKeyIsRejected(): void
     {
         $pair = Jwt::rsaKeyPair(1024);
@@ -78,6 +82,7 @@ final class FailClosedTest extends TestCase
 
     /** RFC 7515 §4.1.11 — unknown critical extensions invalidate the JWS. */
     #[Test]
+    #[Group('fail-closed')]
     public function criticalHeaderIsRejected(): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: ['crit' => ['x-ext'], 'x-ext' => true]);
@@ -93,6 +98,7 @@ final class FailClosedTest extends TestCase
      */
     #[DataProvider('invalidValidityWindows')]
     #[Test]
+    #[Group('fail-closed')]
     public function malformedOrMissingExpirationIsRejected(array $claims): void
     {
         $token = Jwt::hmac($claims);
@@ -117,6 +123,7 @@ final class FailClosedTest extends TestCase
      */
     #[DataProvider('mistypedHeaders')]
     #[Test]
+    #[Group('fail-closed')]
     public function mistypedHeaderParametersAreMalformed(array $header): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], header: $header);
@@ -134,6 +141,7 @@ final class FailClosedTest extends TestCase
 
     /** The "none" algorithm can be neither configured nor accepted (ASVS 5.0 9.1.2). */
     #[Test]
+    #[Group('fail-closed')]
     public function noneAlgorithmCannotBeConfigured(): void
     {
         $this->expectExceptionCode(UnsupportedSigningAlgorithmException::CODE);
@@ -143,6 +151,7 @@ final class FailClosedTest extends TestCase
 
     /** Spec V4.3 §8.3 — fingerprint pinning without a fingerprint fails closed. */
     #[Test]
+    #[Group('fail-closed')]
     public function pinningRejectsCertificatesWithoutFingerprint(): void
     {
         $validator = new ClientCertValidator(allowedFingerprints: ['aa:bb:cc']);
@@ -171,6 +180,7 @@ final class FailClosedTest extends TestCase
 
     /** Client-controlled metadata never becomes a certificate unless explicitly trusted. */
     #[Test]
+    #[Group('fail-closed')]
     public function certificateMetadataIsUntrustedByDefault(): void
     {
         $spoofed = $this->grpc(['x-validated-client-cert' => 'CN=admin', 'x-client-cert-dn' => 'CN=admin']);
@@ -181,6 +191,7 @@ final class FailClosedTest extends TestCase
     /** A throwable in any stage yields InternalError, never an identity. */
     #[DataProvider('failingStages')]
     #[Test]
+    #[Group('fail-closed')]
     public function stageExceptionsFailClosed(string $stage): void
     {
         $credential = new BearerToken('a.b.c');
@@ -252,6 +263,7 @@ final class FailClosedTest extends TestCase
 
     /** Tokens the issuer revoked are rejected even though their signature and exp are valid. */
     #[Test]
+    #[Group('fail-closed')]
     public function revokedTokensAreRejected(): void
     {
         $validator = new \KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator(

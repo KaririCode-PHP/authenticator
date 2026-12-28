@@ -19,6 +19,7 @@ use KaririCode\Authenticator\Exception\InvalidApiKeyEntryException;
 use KaririCode\Authenticator\Exception\InvalidUserEntryException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -43,6 +44,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function basicRejectsWrongPassword(): void
     {
         $hash = password_hash('correct', PASSWORD_BCRYPT);
@@ -57,6 +59,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function basicRejectsUnknownUser(): void
     {
         $validator = BasicValidator::fromHashMap([
@@ -70,6 +73,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function basicRejectsEmptyUsername(): void
     {
         $validator = BasicValidator::fromHashMap([]);
@@ -81,6 +85,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function basicRejectsEmptyPassword(): void
     {
         $validator = BasicValidator::fromHashMap([]);
@@ -131,6 +136,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function apiKeyRejectsWrongKey(): void
     {
         $validator = ApiKeyValidator::fromPlaintext([
@@ -211,6 +217,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function certRejectsEmptyDn(): void
     {
         $validator = new ClientCertValidator();
@@ -222,6 +229,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function certDnAllowlist(): void
     {
         $validator = new ClientCertValidator(
@@ -233,6 +241,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function certFingerprintPinning(): void
     {
         $validator = new ClientCertValidator(
@@ -244,6 +253,20 @@ final class ValidatorTest extends TestCase
 
         self::assertTrue($validator->validate($good)->valid);
         self::assertFalse($validator->validate($bad)->valid);
+    }
+
+    /** ADR-016: the role belongs to the CN attribute, not to text that looks like one. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function certCommonNameInsideAnotherAttributeGrantsNoRole(): void
+    {
+        $validator = new ClientCertValidator(cnRoleMapping: ['admin' => ['roles' => ['admin'], 'scopes' => ['all']]]);
+
+        foreach (['O=Acme\\,CN=admin', 'CN=guest,O="Acme,CN=admin"', '/CN=guest/CN=admin'] as $subjectDn) {
+            $claims = $validator->validate(new ClientCertCredential($subjectDn))->claims;
+
+            self::assertSame([[], []], [$claims['roles'] ?? [], $claims['scopes'] ?? []], $subjectDn);
+        }
     }
 
     #[Test]
@@ -307,6 +330,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function chainValidateUnsupportedReturnsMalformed(): void
     {
         $chain = new ChainValidator(ApiKeyValidator::fromPlaintext(['k' => 's']));
@@ -329,6 +353,7 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function replayGuardRejectsSecondConsume(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(1000));
@@ -360,6 +385,7 @@ final class ValidatorTest extends TestCase
     // ── 4.1.0 hardening ──────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function certPinningFailsClosedWithoutFingerprint(): void
     {
         $validator = new ClientCertValidator(allowedFingerprints: ['aa:bb:cc:dd']);

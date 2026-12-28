@@ -42,6 +42,7 @@ use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -103,6 +104,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function blankPrincipalIsRefusedWithoutCountingAnything(): void
     {
         $result = $this->login()->login(new Credentials("  \t", self::PASSWORD), $this->context);
@@ -127,6 +129,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function failureThatLocksAnswersWithTheLockAndRefusesTheNextTry(): void
     {
         $login = $this->login();
@@ -140,6 +143,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rateLimitRefusesBeforeTheProvider(): void
     {
         $guard = new LoginGuard($this->addresses, new InMemoryRateLimiter(1), new AccountLockout(new InMemoryCounterStore($this->clock), clock: $this->clock));
@@ -153,6 +157,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unknownProviderKeyIsAConfigurationProblemNotAGuess(): void
     {
         $result = $this->login()->login(new Credentials('ana@example.com', self::PASSWORD, 'radius'), $this->context);
@@ -165,6 +170,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function throwingProviderIsReportedUnavailableWithItsCause(): void
     {
         $cause = new \PDOException('connection refused');
@@ -212,6 +218,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unknownChallengeIsAuditedWithoutAnAccount(): void
     {
         $result = $this->login(secondFactor: $this->secondFactor())->completeMfa('kmc_unknown', MfaMethod::Totp, '123456', $this->context);
@@ -221,6 +228,7 @@ final class LoginOrchestratorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function completingWithoutASecondStepIsAConfigurationProblem(): void
     {
         $result = $this->login()->completeMfa('kmc_any', MfaMethod::BackupCode, '1234', $this->context);

@@ -12,6 +12,7 @@ use KaririCode\Authenticator\Core\Extractor\ChainExtractor;
 use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
 use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
 use KaririCode\Authenticator\Core\Extractor\MetadataCredentialExtractor;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -534,6 +535,7 @@ final class ExtractorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function httpIgnoresQueryApiKeyByDefault(): void
     {
         $request = $this->mockRequest(queryParams: ['api_key' => 'leaks-into-logs']);
@@ -542,6 +544,7 @@ final class ExtractorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function httpRejectsBasicWithControlCharacters(): void
     {
         $request = $this->mockRequest(headers: ['Authorization' => 'Basic ' . base64_encode("admin\x00:secret")]);
@@ -550,6 +553,7 @@ final class ExtractorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function metadataIgnoresCertificateMetadataByDefault(): void
     {
         $spoofed = $this->mockGrpcRequest(['x-validated-client-cert' => 'CN=admin', 'x-client-cert-dn' => 'CN=admin']);
