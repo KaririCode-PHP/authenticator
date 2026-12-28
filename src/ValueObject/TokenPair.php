@@ -24,8 +24,20 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $pair = $tokens->issuePair($identity);
- *     $response->json(['access_token' => $pair->accessToken->value, 'refresh_token' => $pair->refreshToken->value]);
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $tokens = new OpaqueTokens(new InMemoryOpaqueTokenStorage());
+ *
+ * $pair = $tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert(str_starts_with($pair->accessToken->value, 'kat_'));
+ * assert($pair->refreshToken->type === TokenType::Refresh);
+ * ```
  *
  * References: ADR-006 (refresh rotation), ADR-012; RFC 6749 §1.5.
  *

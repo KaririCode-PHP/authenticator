@@ -46,8 +46,39 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Example:
  *
- *     $middleware = new HttpAuthenticationMiddleware($pipeline, new HttpFactory(), realm: 'orders');
- *     $identity = $request->getAttribute(HttpAuthenticationMiddleware::IDENTITY_ATTRIBUTE);
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Integration\HttpAuthenticationMiddleware;
+ * use Nyholm\Psr7\Factory\Psr17Factory;
+ * use Nyholm\Psr7\Response;
+ * use Nyholm\Psr7\ServerRequest;
+ * use Psr\Http\Message\ResponseInterface;
+ * use Psr\Http\Message\ServerRequestInterface;
+ * use Psr\Http\Server\RequestHandlerInterface;
+ *
+ * $pipeline = new AuthenticationPipeline(new HttpCredentialExtractor(),
+ *     ApiKeyValidator::fromPlaintext(['warehouse' => 'demo-key']), new ClaimsIdentityProvider());
+ * $middleware = new HttpAuthenticationMiddleware($pipeline, new Psr17Factory(), realm: 'orders');
+ * $handler = new class implements RequestHandlerInterface {
+ *     public function handle(ServerRequestInterface $request): ResponseInterface
+ *     {
+ *         $identity = $request->getAttribute(HttpAuthenticationMiddleware::IDENTITY_ATTRIBUTE);
+ *
+ *         return new Response(200, body: $identity->subject);
+ *     }
+ * };
+ *
+ * $request = new ServerRequest('GET', '/orders');
+ * $granted = $middleware->process($request->withHeader('X-API-Key', 'demo-key'), $handler);
+ * $refused = $middleware->process($request, $handler);
+ *
+ * assert((string) $granted->getBody() === 'warehouse');
+ * assert($refused->getStatusCode() === 401);
+ * assert($refused->getHeaderLine('WWW-Authenticate') === 'Bearer realm="orders"');
+ * ```
  *
  * References: ADR-007; RFC 6750 §3; RFC 9110 §11.6.1; RFC 9457 §3;
  * kariricode/http ADR-008.

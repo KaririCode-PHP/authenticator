@@ -28,7 +28,27 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     throw InvalidTokenTypeException::detected('…');
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Exception\InvalidTokenTypeException;
+ *
+ * $issuer = new JwtIssuer(new HmacJwtSigner(random_bytes(32)), 'https://id.acme.test', 'orders');
+ * $refresh = $issuer->issue(TokenType::Refresh, 'u-42', [], 3600)->value;
+ *
+ * // a refresh token presented where an access token belongs
+ * $verdict = $issuer->validator(TokenType::Jwt)->validate(new BearerToken($refresh));
+ *
+ * try {
+ *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
+ * } catch (InvalidTokenTypeException $refused) {
+ *     assert($refused->getCode() === 8425);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *

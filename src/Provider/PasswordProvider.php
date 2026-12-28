@@ -37,8 +37,30 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $provider = new PasswordProvider($users, new Argon2idHasher());
- *     $provider->login(new Credentials('ana@example.com', $password)); // LoginResult
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\Provider\PasswordProvider;
+ * use KaririCode\Authenticator\ValueObject\Credentials;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $hasher = new BcryptHasher();
+ * $users = new class ($hasher->hash('a long passphrase')) implements UserProvider {
+ *     public function __construct(private HashedPassword $hash) {}
+ *     public function findByPrincipal(string $principal): ?UserAccount
+ *     {
+ *         return new UserAccount('u-42', $this->hash);
+ *     }
+ *     public function findBySubject(string $subject): ?UserAccount { return null; }
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ * $provider = new PasswordProvider($users, $hasher);
+ *
+ * $result = $provider->login(new Credentials('ana@example.com', 'a long passphrase'));
+ *
+ * assert($result->isSuccess() && $result->identity?->subject === 'u-42');
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2 (password verifiers);
  * OWASP Authentication Cheat Sheet; CWE-204; CWE-208.

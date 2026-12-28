@@ -24,8 +24,25 @@ use KaririCode\Contract\Exception\Validation;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Contract\BreachedPasswordChecker;
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\BreachedPasswordException;
+ *
+ * $enforcer = new PasswordPolicyEnforcer(new class implements BreachedPasswordChecker {
+ *     public function isBreached(string $password): bool
+ *     {
+ *         return $password === 'correct horse battery staple';
+ *     }
+ * });
+ *
+ * try {
  *     $enforcer->enforce('correct horse battery staple');
- *     // BreachedPasswordException 8891 when the breach list holds it
+ * } catch (BreachedPasswordException $refused) {
+ *     assert($refused->getCode() === 8891);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; NIST SP 800-63B-4 §3.1.1.2; Have I
  * Been Pwned (Pwned Passwords).

@@ -21,7 +21,13 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     MfaMethod::Sms->isOutOfBand(); // true: the code travels through another channel
+ * ```php
+ * use KaririCode\Authenticator\Enum\MfaMethod;
+ *
+ * assert(MfaMethod::Sms->isOutOfBand());   // the code travels through another channel
+ * assert(!MfaMethod::Sms->requiresEnrollment());
+ * assert(MfaMethod::Totp->requiresEnrollment());
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3 (authenticator types).
  *

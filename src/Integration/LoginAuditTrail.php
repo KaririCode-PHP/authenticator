@@ -33,7 +33,27 @@ use Psr\Log\LoggerInterface;
  *
  * Example:
  *
- *     $events = new EventSink((new LoginAuditTrail($logger))(...));
+ * ```php
+ * use KaririCode\Authenticator\Event\EventSink;
+ * use KaririCode\Authenticator\Event\SecondFactorRequested;
+ * use KaririCode\Authenticator\Integration\LoginAuditTrail;
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ * use Psr\Log\AbstractLogger;
+ *
+ * $logger = new class extends AbstractLogger {
+ *     public array $records = [];
+ *     public function log($level, string|Stringable $message, array $context = []): void
+ *     {
+ *         $this->records[] = [$level, $context['event'], $context['subject']];
+ *     }
+ * };
+ * $events = new EventSink((new LoginAuditTrail($logger))(...));
+ *
+ * $context = new AuthenticationContext(ipAddress: '203.0.113.9');
+ * $events->emit(new SecondFactorRequested('u-42', 'password', $context));
+ *
+ * assert($logger->records === [['info', 'login.second_factor', 'u-42']]);
+ * ```
  *
  * References: ADR-012; PSR-3; OWASP Logging Cheat Sheet (which events,
  * which data to exclude).

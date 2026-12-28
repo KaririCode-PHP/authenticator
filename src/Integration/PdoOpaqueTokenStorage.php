@@ -33,10 +33,22 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     foreach (PdoOpaqueTokenStorage::createTableStatements('auth_sessions') as $sql) {
- *         $pdo->exec($sql);
- *     }
- *     $sessions = new Sessions(new PdoOpaqueTokenStorage($pdo, 'auth_sessions'));
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\Sessions;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
+ *
+ * $pdo = new PDO('sqlite::memory:');
+ * foreach (PdoOpaqueTokenStorage::createTableStatements('auth_sessions') as $sql) {
+ *     $pdo->exec($sql);
+ * }
+ * $sessions = new Sessions(new PdoOpaqueTokenStorage($pdo, 'auth_sessions'));
+ *
+ * $token = $sessions->start(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert($sessions->resume($token->value)?->subject === 'u-42');
+ * ```
  *
  * References: ADR-012; CWE-362; OWASP Session Management Cheat Sheet.
  *

@@ -28,8 +28,27 @@ namespace KaririCode\Authenticator\Exception;
  *
  * Example:
  *
- *     $result = $login->login($credentials, $context);
- *     $result->failure?->getCode(); // 8800 for a wrong password or an unknown account
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\Exception\LoginFailedException;
+ * use KaririCode\Authenticator\Provider\PasswordProvider;
+ * use KaririCode\Authenticator\ValueObject\Credentials;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $users = new class implements UserProvider {
+ *     public function findByPrincipal(string $principal): ?UserAccount { return null; }
+ *     public function findBySubject(string $subject): ?UserAccount { return null; }
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ *
+ * $result = (new PasswordProvider($users, new BcryptHasher()))
+ *     ->login(new Credentials('nobody@example.com', 'a long passphrase'));
+ *
+ * assert($result->failure instanceof LoginFailedException);   // the cause, for the audit log
+ * assert($result->failure->getCode() === 8800);
+ * ```
  *
  * References: ADR-010, ADR-012, ADR-013, ADR-015; OWASP Authentication Cheat
  * Sheet (authentication responses).

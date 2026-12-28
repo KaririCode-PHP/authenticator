@@ -20,7 +20,13 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     TokenType::PasswordReset->isSingleUse(); // true
+ * ```php
+ * use KaririCode\Authenticator\Enum\TokenType;
+ *
+ * assert(TokenType::PasswordReset->isSingleUse());
+ * assert(TokenType::Jwt->jwtType() === 'at+jwt');   // the typ header of an access token
+ * assert(TokenType::Opaque->jwtType() === null && !TokenType::Opaque->requiresJti());
+ * ```
  *
  * References: ADR-003 (mandatory jti), ADR-012; RFC 8725 §3.11 (explicit
  * typing).

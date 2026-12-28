@@ -26,11 +26,19 @@ namespace KaririCode\Authenticator\Exception;
  *
  * Example:
  *
- *     try {
- *         new JwtValidator(['default' => $pem], new JwtValidationPolicy(allowedAlgorithms: ['none']));
- *     } catch (ConfigurationException $e) {
- *         $e->getCode(); // 8402, UnsupportedSigningAlgorithmException
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Exception\ConfigurationException;
+ * use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+ *
+ * try {
+ *     new JwtValidationPolicy(allowedAlgorithms: ['none']);
+ * } catch (ConfigurationException $refused) {
+ *     assert($refused instanceof UnsupportedSigningAlgorithmException);
+ *     assert($refused->getCode() === 8402);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; Spec v4.3.3 §8.4–§8.5; RFC 8725
  * §3.1.

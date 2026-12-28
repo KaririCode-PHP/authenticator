@@ -23,9 +23,30 @@ namespace KaririCode\Authenticator\ValueObject;
  *
  * Example:
  *
- *     $pending = $enroller->begin('ana@example.com', 'Acme');
- *     $session->set('mfa.pending', $pending);
- *     $view->qr($pending->provisioningUri);
+ * ```php
+ * use KaririCode\Authenticator\Contract\BackupCodeStore;
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Mfa\TotpEnroller;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $store = new class implements TotpSecretStore, BackupCodeStore {
+ *     public function find(string $subject): ?string { return null; }
+ *     public function save(string $subject, string $secret): void {}
+ *     public function delete(string $subject): void {}
+ *     public function hashes(string $subject): array { return []; }
+ *     public function consume(string $subject, string $hash): bool { return false; }
+ *     public function replace(string $subject, array $hashes): void {}
+ * };
+ * $enroller = new TotpEnroller($store, $store, new BcryptHasher(),
+ *     new TotpVerifier(new InMemoryCounterStore()));
+ *
+ * $pending = $enroller->begin('ana@example.com', 'Acme');   // keep it in the session
+ *
+ * assert(str_starts_with($pending->provisioningUri, 'otpauth://totp/Acme:'));   // the QR code
+ * assert(count($pending->backupCodes->revealPlain()) === 10);
+ * ```
  *
  * References: ADR-005, ADR-012; RFC 6238.
  *

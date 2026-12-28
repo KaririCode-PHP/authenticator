@@ -23,7 +23,24 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
  *
  * Example:
  *
- *     new SessionPolicy(idleSeconds: 900, absoluteSeconds: 28800); // 15 min idle, 8 h total
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\Sessions;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ * use KaririCode\Authenticator\ValueObject\SessionPolicy;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $clock = new class implements ClockInterface {
+ *     public function now(): DateTimeImmutable { return new DateTimeImmutable('2027-01-04 10:00'); }
+ * };
+ * $policy = new SessionPolicy(idleSeconds: 900, absoluteSeconds: 28800);   // 15 min, 8 h
+ * $sessions = new Sessions(new InMemoryOpaqueTokenStorage($clock), $policy, $clock);
+ *
+ * $token = $sessions->start(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert($token->expiresAt->format('H:i') === '10:15');
+ * ```
  *
  * References: ADR-012; OWASP Session Management Cheat Sheet (session
  * expiration).

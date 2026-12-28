@@ -26,8 +26,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Exception\InvalidPolicyException;
+ * use KaririCode\Authenticator\ValueObject\TokenPolicy;
+ *
+ * try {
  *     new TokenPolicy(accessSeconds: 0);
- *     // InvalidPolicyException 8881; $e->subject === 'TokenPolicy'
+ * } catch (InvalidPolicyException $refused) {
+ *     assert($refused->getCode() === 8881);
+ *     assert($refused->subject === 'TokenPolicy' && $refused->setting === 'lifetimes');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; NIST SP 800-63B-4.
  *

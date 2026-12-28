@@ -24,11 +24,20 @@ namespace KaririCode\Authenticator\Exception;
  *
  * Example:
  *
- *     try {
- *         $enforcer->enforce($password, $email);
- *     } catch (PasswordRejectedException $e) {
- *         $e->violations; // ['at least 15 characters'], or the breach text
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\PasswordRejectedException;
+ * use KaririCode\Authenticator\ValueObject\PasswordPolicy;
+ *
+ * $enforcer = new PasswordPolicyEnforcer(null, new PasswordPolicy(checkBreached: false));
+ *
+ * try {
+ *     $enforcer->enforce('ana@example.com', 'ana@example.com');   // the account name as context
+ * } catch (PasswordRejectedException $refused) {
+ *     assert(count($refused->violations) === 1);   // text to show next to the password field
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; NIST SP 800-63B-4 §3.1.1.2.
  *

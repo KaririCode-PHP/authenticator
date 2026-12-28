@@ -26,8 +26,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new PdoOpaqueTokenStorage($pdo, table: 'tokens; DROP TABLE users');
- *     // InvalidValueException 8882 (invalidTableName())
+ * ```php
+ * use KaririCode\Authenticator\Exception\InvalidValueException;
+ * use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
+ *
+ * try {
+ *     new PdoOpaqueTokenStorage(new PDO('sqlite::memory:'), table: 'tokens; DROP TABLE users');
+ * } catch (InvalidValueException $refused) {
+ *     assert($refused->getCode() === 8882);
+ *     assert($refused->subject === 'PdoOpaqueTokenStorage');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; OWASP SQL Injection Prevention Cheat
  * Sheet.

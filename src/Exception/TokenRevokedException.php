@@ -24,7 +24,37 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     $result->failure?->getCode(); // 8834: a retired refresh token came back
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Token\JwtTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Exception\TokenRevokedException;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $users = new class implements UserProvider {
+ *     public function findByPrincipal(string $principal): ?UserAccount { return null; }
+ *     public function findBySubject(string $subject): ?UserAccount { return new UserAccount('u-42'); }
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ * $tokens = new JwtTokens(
+ *     new JwtIssuer(new HmacJwtSigner(random_bytes(32)), 'https://id.acme.test', 'orders'),
+ *     new RevocationStore(new InMemoryCounterStore()),
+ *     $users,
+ * );
+ * $pair = $tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password));
+ * $tokens->refresh($pair->refreshToken->value);
+ *
+ * $reused = $tokens->refresh($pair->refreshToken->value);   // the retired token comes back
+ *
+ * assert($reused->failure instanceof TokenRevokedException);
+ * assert($reused->failure->getCode() === 8834);
+ * ```
  *
  * Family Unauthenticated (ADR-013).
  *

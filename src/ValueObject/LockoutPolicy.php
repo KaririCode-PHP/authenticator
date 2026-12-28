@@ -24,9 +24,15 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
  *
  * Example:
  *
- *     $policy = new LockoutPolicy(threshold: 5);
- *     $policy->lockSeconds(4); // 0
- *     $policy->lockSeconds(7); // 4
+ * ```php
+ * use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+ *
+ * $policy = new LockoutPolicy(threshold: 5);
+ *
+ * assert($policy->lockSeconds(4) === 0);
+ * assert($policy->lockSeconds(5) === 1);
+ * assert($policy->lockSeconds(8) === 8);   // doubles with every further failure
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.2.2 (rate limiting).
  *

@@ -22,11 +22,21 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     match ($result->status) {
- *         LoginStatus::Succeeded => $session->start($result->identity),
- *         LoginStatus::MfaRequired => $view->challenge($result->challengeToken),
- *         default => $view->loginFailed(),
- *     };
+ * ```php
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\LoginStatus;
+ *
+ * $status = LoginResult::mfaRequired('kmc_challenge')->status;
+ *
+ * $page = match ($status) {
+ *     LoginStatus::Succeeded => 'dashboard',
+ *     LoginStatus::MfaRequired => 'second-factor',
+ *     default => 'login',
+ * };
+ *
+ * assert($page === 'second-factor');
+ * assert($status->requiresAction() && !$status->isTerminalFailure());
+ * ```
  *
  * References: ADR-010 rule 2; ADR-012.
  *

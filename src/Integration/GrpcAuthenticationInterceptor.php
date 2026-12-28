@@ -36,10 +36,31 @@ use KaririCode\Grpc\Core\Message\Status;
  *
  * Example:
  *
- *     $pipeline = (new InterceptorPipeline())
- *         ->pipe(new GrpcAuthenticationInterceptor($authenticator));
- *     // in a handler:
- *     $subject = $request->metadata->get(GrpcAuthenticationInterceptor::SUBJECT_KEY);
+ * ```php
+ * use KaririCode\Authenticator\Contract\Authenticator;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\GrpcAuthenticationInterceptor;
+ * use KaririCode\Grpc\Core\Handler\InterceptorPipeline;
+ * use KaririCode\Grpc\Core\Message\GrpcRequest;
+ * use KaririCode\Grpc\Core\Message\GrpcResponse;
+ *
+ * $authenticator = new class implements Authenticator {
+ *     public function authenticate(mixed $source): AuthenticationResult
+ *     {
+ *         return AuthenticationResult::success(new Identity('u-42', AuthenticationScheme::Bearer));
+ *     }
+ * };
+ * $pipeline = new InterceptorPipeline([new GrpcAuthenticationInterceptor($authenticator)]);
+ * $handler = fn (GrpcRequest $request): GrpcResponse => GrpcResponse::ok(
+ *     (string) $request->metadata->get(GrpcAuthenticationInterceptor::SUBJECT_KEY),
+ * );
+ *
+ * $response = $pipeline->process(new GrpcRequest('shop.Orders', 'List'), $handler);
+ *
+ * assert($response->message === 'u-42');
+ * ```
  *
  * References: ADR-007; gRPC status codes.
  *

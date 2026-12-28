@@ -24,8 +24,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Exception\InvalidClockSkewException;
+ *
+ * try {
  *     new JwtValidationPolicy(clockSkew: 900);
- *     // InvalidClockSkewException 8404; $e->maximum === 300
+ * } catch (InvalidClockSkewException $refused) {
+ *     assert($refused->getCode() === 8404);
+ *     assert($refused->maximum === 300);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 7519 §4.1.4.
  *

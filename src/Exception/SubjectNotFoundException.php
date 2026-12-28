@@ -27,7 +27,30 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     throw SubjectNotFoundException::detected('…');
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Contract\IdentityProvider;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Exception\SubjectNotFoundException;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $deleted = new class implements IdentityProvider {
+ *     public function resolve(array $claims, AuthenticationScheme $scheme): null { return null; }
+ * };
+ * $pipeline = new AuthenticationPipeline(new HttpCredentialExtractor(),
+ *     ApiKeyValidator::fromPlaintext(['warehouse' => 'demo-key']), $deleted);
+ * $request = new ServerRequest('GET', '/orders', ['X-API-Key' => 'demo-key']);
+ *
+ * try {
+ *     $pipeline->authenticate($request)->requireIdentity();
+ * } catch (SubjectNotFoundException $refused) {
+ *     assert($refused->getCode() === 8423);
+ *     assert($refused->diagnostic === 'No identity for subject "warehouse"');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *

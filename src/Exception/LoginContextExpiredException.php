@@ -24,8 +24,28 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     $result = $orchestrator->completeMfa($expiredChallenge, MfaMethod::Totp, '123456', $context);
- *     $result->failure; // LoginContextExpiredException 8803
+ * ```php
+ * use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
+ * use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+ * use KaririCode\Authenticator\Core\SecondFactor;
+ * use KaririCode\Authenticator\Core\Security\AccountLockout;
+ * use KaririCode\Authenticator\Enum\MfaMethod;
+ * use KaririCode\Authenticator\Exception\LoginContextExpiredException;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $second = new SecondFactor(
+ *     new MfaProviders(),
+ *     new MfaChallenges(new InMemoryOpaqueTokenStorage()),
+ *     new AccountLockout(new InMemoryCounterStore()),
+ * );
+ *
+ * // the challenge is unknown here: it expired or was already redeemed
+ * $failure = $second->complete('kmc_expired', MfaMethod::Totp, '123456')->failure;
+ *
+ * assert($failure instanceof LoginContextExpiredException);
+ * assert($failure->getCode() === 8803);
+ * ```
  *
  * References: ADR-010, ADR-012, ADR-013, ADR-015; OWASP Multifactor
  * Authentication Cheat Sheet.

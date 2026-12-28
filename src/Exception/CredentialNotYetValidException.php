@@ -27,7 +27,34 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     throw CredentialNotYetValidException::detected('…');
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Exception\CredentialNotYetValidException;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $signer = new HmacJwtSigner(random_bytes(32));
+ * $issuer = new JwtIssuer($signer, 'https://id.acme.test', 'orders');
+ * $token = $issuer->issue(TokenType::Jwt, 'u-42', [], 900)->value;
+ * $anHourAgo = new class implements ClockInterface {
+ *     public function now(): DateTimeImmutable { return new DateTimeImmutable('-1 hour'); }
+ * };
+ * $validator = new JwtValidator(['default' => $signer->verificationKey()],
+ *     new JwtValidationPolicy(allowedAlgorithms: ['HS256']), clock: $anHourAgo);
+ * $verdict = $validator->validate(new BearerToken($token));
+ *
+ * try {
+ *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
+ * } catch (CredentialNotYetValidException $refused) {
+ *     assert($refused->getCode() === 8414);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *

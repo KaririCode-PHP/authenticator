@@ -23,7 +23,18 @@ use KaririCode\Contract\Exception\ResourceExhausted;
  *
  * Example:
  *
- *     $failure->retryAfterSeconds; // seconds for a Retry-After header
+ * ```php
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\LoginStatus;
+ * use KaririCode\Authenticator\Exception\RateLimitExceededException;
+ *
+ * // the login guard builds it from the limiter's decision and returns it in the result
+ * $result = LoginResult::rateLimited(RateLimitExceededException::login(30));
+ *
+ * assert($result->status === LoginStatus::RateLimited);
+ * assert($result->failure->getCode() === 8870);
+ * assert($result->failure->retryAfterSeconds === 30);   // for a Retry-After header
+ * ```
  *
  * Family ResourceExhausted (kariricode/contract 2.14): an edge answers 429
  * with Retry-After, and a retry waits retryAfterSeconds (ADR-013).

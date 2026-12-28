@@ -30,12 +30,18 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $account = new UserAccount(
- *         subject: $user->id,
- *         passwordHash: new HashedPassword($user->passwordHash),
- *         roles: $user->roles,
- *         claims: ['tid' => $user->tenantId, 'email' => $user->email],
- *     );
+ * ```php
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $account = new UserAccount('u-42', roles: ['buyer', 'buyer'], claims: ['tid' => 'acme']);
+ *
+ * $at = new DateTimeImmutable('2027-01-04 10:00 UTC');
+ * $identity = $account->identity(AuthenticationScheme::Password, $at);
+ *
+ * assert($identity->roles === ['buyer']);
+ * assert($identity->claim('auth_time') === $at->getTimestamp());
+ * ```
  *
  * References: ADR-010 rule 1, ADR-012; OpenID Connect Core 1.0 §2.
  *

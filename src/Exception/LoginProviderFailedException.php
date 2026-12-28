@@ -25,9 +25,37 @@ use KaririCode\Contract\Exception\Runtime;
  *
  * Example:
  *
- *     $result = $orchestrator->login(new Credentials('ana', $secret, provider: 'ldap'), $context);
- *     $result->failure; // LoginProviderFailedException 8805 when the directory is down;
- *                      // getPrevious() is its exception
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\Exception\LoginProviderFailedException;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $github = new class implements SocialProvider {
+ *     public function name(): string { return 'github'; }
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return "https://github.example/authorize?state={$state}";
+ *     }
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         throw new RuntimeException('token endpoint timeout');
+ *     }
+ * };
+ * $accounts = new class implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount { return null; }
+ *     public function register(ExternalIdentity $identity): ?UserAccount { return null; }
+ * };
+ * $social = new SocialLogin($accounts, null, $github);
+ * $pending = $social->begin('github');
+ *
+ * $failure = $social->complete($pending, 'code-from-callback', $pending->state)->failure;
+ *
+ * assert($failure instanceof LoginProviderFailedException && $failure->provider === 'github');
+ * assert($failure->getPrevious()?->getMessage() === 'token endpoint timeout');
+ * ```
  *
  * References: ADR-010, ADR-012, ADR-013, ADR-015; OWASP Authentication Cheat
  * Sheet.

@@ -25,8 +25,14 @@ namespace KaririCode\Authenticator\ValueObject;
  *
  * Example:
  *
- *     $credentials = new Credentials(principal: $email, secret: $password);
- *     var_dump($credentials); // secret: [REDACTED]
+ * ```php
+ * use KaririCode\Authenticator\ValueObject\Credentials;
+ *
+ * $credentials = new Credentials(principal: 'ana@example.com', secret: 'a long passphrase');
+ *
+ * assert($credentials->isWellFormed() && $credentials->provider === 'password');
+ * assert(!str_contains(print_r($credentials, true), 'passphrase'));   // dumps redact the secret
+ * ```
  *
  * References: ADR-005 (secret redaction), ADR-012; OWASP Authentication
  * Cheat Sheet (password length).

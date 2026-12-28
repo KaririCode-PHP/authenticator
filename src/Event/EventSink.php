@@ -26,8 +26,22 @@ namespace KaririCode\Authenticator\Event;
  *
  * Example:
  *
- *     $events = new EventSink(static fn(object $event) => $dispatcher->dispatch($event));
- *     $events = new EventSink((new LoginAuditTrail($logger))(...));
+ * ```php
+ * use KaririCode\Authenticator\Event\EventSink;
+ * use KaririCode\Authenticator\Event\SecondFactorRequested;
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ *
+ * $seen = [];
+ * $events = new EventSink(function (object $event) use (&$seen): void {
+ *     $seen[] = $event::class;
+ *     throw new RuntimeException('metrics server down');
+ * });
+ *
+ * // a failing listener never breaks the login
+ * $events->emit(new SecondFactorRequested('u-42', 'password', new AuthenticationContext()));
+ *
+ * assert($seen === [SecondFactorRequested::class]);
+ * ```
  *
  * References: ADR-012; PSR-14 (event dispatcher); OWASP Logging Cheat Sheet.
  *

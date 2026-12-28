@@ -25,7 +25,30 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
  *
  * Example:
  *
- *     new RememberMePolicy(lifetimeSeconds: 1_209_600, graceSeconds: 10); // 14 days
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Session\RememberMe;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ * use KaririCode\Authenticator\ValueObject\RememberMePolicy;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $clock = new class implements ClockInterface {
+ *     public function now(): DateTimeImmutable { return new DateTimeImmutable('2027-01-04 10:00'); }
+ * };
+ * $rememberMe = new RememberMe(
+ *     new InMemoryOpaqueTokenStorage($clock),
+ *     new RevocationStore(new InMemoryCounterStore($clock), $clock),
+ *     new RememberMePolicy(lifetimeSeconds: 1_209_600, graceSeconds: 10),
+ *     $clock,
+ * );
+ *
+ * $token = $rememberMe->issue(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert($token->expiresAt->format('Y-m-d') === '2027-01-18');   // 14 days
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §2 (reauthentication at AAL1: at
  * most 30 days); Okta refresh token rotation (30-second default grace).

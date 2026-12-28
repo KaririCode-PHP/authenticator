@@ -26,8 +26,16 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $hash = new HashedPassword($row['password_hash']);
- *     $hash->algorithm(); // HashAlgorithm::Argon2id, or null for a legacy algorithm
+ * ```php
+ * use KaririCode\Authenticator\Enum\HashAlgorithm;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ *
+ * $stored = password_hash('a long passphrase', PASSWORD_ARGON2ID);
+ *
+ * $hash = new HashedPassword($stored);
+ *
+ * assert($hash->algorithm() === HashAlgorithm::Argon2id);
+ * ```
  *
  * References: ADR-005 (redaction), ADR-012; OWASP Password Storage Cheat
  * Sheet.

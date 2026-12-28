@@ -26,8 +26,18 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     LoginResult::accountLocked(AccountPermanentlyLockedException::untilUnlocked());
- *     // 8811 for an account an administrator locked; lockedUntil is null
+ * ```php
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\LoginStatus;
+ * use KaririCode\Authenticator\Exception\AccountPermanentlyLockedException;
+ *
+ * // an application's own lockout returns this after an administrator blocks the account
+ * $result = LoginResult::accountLocked(AccountPermanentlyLockedException::untilUnlocked());
+ *
+ * assert($result->status === LoginStatus::AccountLocked);
+ * assert($result->failure->getCode() === 8811);
+ * assert($result->failure->lockedUntil === null);
+ * ```
  *
  * References: ADR-012, ADR-013, ADR-015; NIST SP 800-63B-4 §3.2.2 (rate
  * limiting).

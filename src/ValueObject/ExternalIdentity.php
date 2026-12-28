@@ -26,7 +26,21 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     new ExternalIdentity('google', $claims['sub'], $claims['email_verified'] ? $claims['email'] : null, $claims);
+ * ```php
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ *
+ * // claims from an ID token the provider's adapter has already verified
+ * $claims = ['sub' => '1001', 'email' => 'ana@example.com', 'email_verified' => false];
+ *
+ * $external = new ExternalIdentity(
+ *     'google',
+ *     $claims['sub'],
+ *     $claims['email_verified'] ? $claims['email'] : null,
+ *     $claims,
+ * );
+ *
+ * assert($external->verifiedEmail === null);   // never trust an unverified address
+ * ```
  *
  * References: ADR-012; OpenID Connect Core 1.0 §5.1 (standard claims) and
  * §5.7 (claim stability).

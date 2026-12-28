@@ -28,9 +28,28 @@ use KaririCode\Authenticator\ValueObject\AuthenticationContext;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\LoginStatus;
+ * use KaririCode\Authenticator\Event\EventSink;
+ * use KaririCode\Authenticator\Event\LoginFailed;
+ * use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ *
+ * $warned = [];
+ * $events = new EventSink(function (object $event) use (&$warned): void {
  *     if ($event instanceof LoginFailed && $event->result->status === LoginStatus::AccountLocked) {
- *         $mailer->warnAccountLocked($event->account);
+ *         $warned[] = $event->account;
  *     }
+ * });
+ *
+ * $locked = AccountTemporarilyLockedException::until(new DateTimeImmutable('2027-01-04 10:00'));
+ * $context = new AuthenticationContext(ipAddress: '203.0.113.9');
+ * $result = LoginResult::accountLocked($locked);
+ * $events->emit(new LoginFailed('ana@example.com', 'password', $result, $context));
+ *
+ * assert($warned === ['ana@example.com']);
+ * ```
  *
  * References: ADR-012; OWASP Logging Cheat Sheet (authentication failures).
  *

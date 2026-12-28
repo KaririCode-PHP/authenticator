@@ -23,9 +23,20 @@ use KaririCode\Authenticator\ValueObject\AuthenticationContext;
  *
  * Example:
  *
- *     if ($event instanceof SecondFactorRequested) {
- *         $logger->info('second factor requested', ['subject' => $event->subject]);
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Event\EventSink;
+ * use KaririCode\Authenticator\Event\SecondFactorRequested;
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ *
+ * $waiting = [];
+ * $events = new EventSink(function (SecondFactorRequested $event) use (&$waiting): void {
+ *     $waiting[$event->subject] = $event->provider;
+ * });
+ *
+ * $events->emit(new SecondFactorRequested('u-42', 'password', new AuthenticationContext()));
+ *
+ * assert($waiting === ['u-42' => 'password']);
+ * ```
  *
  * References: ADR-012; OWASP Logging Cheat Sheet.
  *
