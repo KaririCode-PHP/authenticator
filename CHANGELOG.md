@@ -14,6 +14,10 @@ Changelog; versioning: Semantic Versioning.
   accepted again; the refresh token gave a new pair. Update soon if you use
   `JwtTokens` or `PurposeTokens`. Revocations now stay in the counter store
   300 seconds longer.
+- With a `ReplayGuard`, a token whose `exp` is beyond the integers is used once
+  as any other; before, `JwtValidator` told the guard to forget it after a
+  second. `InMemoryReplayGuard` no longer fails with a `TypeError` on such a
+  lifetime.
 
 ### Fixed
 

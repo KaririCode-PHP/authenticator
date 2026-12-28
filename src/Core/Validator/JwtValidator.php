@@ -107,6 +107,9 @@ final readonly class JwtValidator implements TokenValidator
     /** Replay TTL for tokens without exp (only reachable when exp is optional). */
     private const int DEFAULT_REPLAY_TTL = 3600;
 
+    /** The longest replay TTL, 100 years: an exp beyond the integers must not wrap to a short one. */
+    private const float MAX_REPLAY_TTL = 3_155_760_000.0;
+
     /**
      * @param array<array-key, string> $keys  kid => HMAC secret or PEM public key;
      *                                     "default" is the fallback key
@@ -425,7 +428,7 @@ final readonly class JwtValidator implements TokenValidator
         }
 
         $ttl = isset($claims['exp']) && (is_int($claims['exp']) || is_float($claims['exp']))
-            ? (int) ceil((float) $claims['exp'] + (float) $this->policy->clockSkew - (float) $now)
+            ? (int) min(self::MAX_REPLAY_TTL, ceil((float) $claims['exp'] + (float) $this->policy->clockSkew - (float) $now))
             : self::DEFAULT_REPLAY_TTL;
 
         return $this->replayGuard->consume($tokenId, max(1, $ttl))

@@ -15,6 +15,7 @@ use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
 use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
+use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -583,6 +584,23 @@ final class JwtValidatorTest extends TestCase
         $validator->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'jti' => 'd', 'exp' => self::NOW - 29.5])));
 
         self::assertSame([130, 130, 3600, 1], $guard->ttls);
+    }
+
+    /** An exp beyond the integers must not shorten the memory of the guard. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aTokenWithAnExtremeExpirationIsUsedOnce(): void
+    {
+        foreach (['1e300', '1e400', '9223372036854775807'] as $expiration) {
+            $clock = new SteppingClock(self::NOW);
+            $validator = new JwtValidator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['HS256']), new InMemoryReplayGuard($clock), $clock);
+            $input = Jwt::b64('{"alg":"HS256","typ":"JWT"}') . '.' . Jwt::b64('{"sub":"u","jti":"extreme","exp":' . $expiration . '}');
+            $token = new BearerToken($input . '.' . Jwt::b64(hash_hmac('sha256', $input, Jwt::SECRET, true)));
+
+            self::assertTrue($validator->validate($token)->valid);
+            $clock->advance(365 * 86400);
+            self::assertSame(FailureReason::ReplayDetected, $validator->validate($token)->reason, "exp {$expiration}");
+        }
     }
 
     // ── Keys and the order of the checks ─────────────────────────────────

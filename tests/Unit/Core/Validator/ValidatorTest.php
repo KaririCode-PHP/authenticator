@@ -457,6 +457,20 @@ final class ValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function replayGuardRemembersTheLongestTtlThroughACleanup(): void
+    {
+        $guard = new InMemoryReplayGuard(new FrozenClock(1000));
+        $guard->consume('forever', PHP_INT_MAX);
+
+        for ($i = 1; $i <= 99; ++$i) {
+            $guard->consume("jti-{$i}", 60);
+        }
+
+        self::assertFalse($guard->consume('forever', PHP_INT_MAX));
+    }
+
+    #[Test]
     public function replayGuardEvictsExpiredEntriesEveryHundredCalls(): void
     {
         $clock = new SteppingClock(1000);

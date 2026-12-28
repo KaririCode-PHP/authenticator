@@ -72,7 +72,7 @@ final class InMemoryReplayGuard implements ReplayGuard
             return false;
         }
 
-        $this->consumed[$jti] = $now + max(1, $ttl);
+        $this->consumed[$jti] = $now + min(max(1, $ttl), PHP_INT_MAX - $now);
 
         return true;
     }
