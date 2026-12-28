@@ -7,6 +7,7 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Session;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Security\RevocationStore;
 use KaririCode\Authenticator\Core\Session\RememberMe;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
@@ -147,7 +148,7 @@ final class RememberMeTest extends TestCase
 
         $rememberMe->restore($first);
 
-        self::assertSame([3600], $counters->ttls);
+        self::assertSame([3600 + JwtValidationPolicy::MAX_CLOCK_SKEW], $counters->ttls);
     }
 
     #[Test]

@@ -279,7 +279,9 @@ refresh pairs (900 s and 14 days by default, at most 30 days), rotates
 refresh tokens within a family and revokes the family when a retired one
 returns (8834); it claims the presented token only after the account was read. `PurposeTokens::consume()` accepts a single-use token once.
 `RevocationStore` keeps token, subject-cutoff and family revocations in the
-counter store.
+counter store until no validator accepts the token: its expiry, or the
+longest lifetime for a cut-off or a family, plus the greatest clock skew
+(300 s).
 
 ## 8. Error Model
 

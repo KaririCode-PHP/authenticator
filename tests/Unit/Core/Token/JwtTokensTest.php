@@ -208,6 +208,53 @@ final class JwtTokensTest extends TestCase
         self::assertSame(TokenRevokedException::CODE, $this->tokens->refresh($pair->refreshToken->value)->failure?->getCode());
     }
 
+    /** The validator accepts the token until its exp plus the clock skew of 30 s. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRevokedTokenIsRefusedWithinTheClockSkew(): void
+    {
+        $access = $this->tokens->issuePair(self::identity())->accessToken;
+        $this->tokens->revoke($access);
+
+        foreach ([900, 29] as $seconds) {
+            $this->clock->advance($seconds);
+            self::assertSame(FailureReason::Revoked, $this->tokens->accessTokenValidator()->validate(new BearerToken($access->value))->reason);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRevokedOrRotatedRefreshTokenGivesNoPairWithinTheClockSkew(): void
+    {
+        $revoked = $this->tokens->issuePair(self::identity())->refreshToken;
+        $rotated = $this->tokens->issuePair(self::identity())->refreshToken;
+        $this->tokens->revoke($revoked);
+        self::assertTrue($this->tokens->refresh($rotated->value)->isSuccess());
+
+        foreach ([3600, 29] as $seconds) {
+            $this->clock->advance($seconds);
+
+            foreach ([$revoked, $rotated] as $token) {
+                self::assertSame(TokenRevokedException::CODE, $this->tokens->refresh($token->value)->failure?->getCode());
+            }
+        }
+
+        self::assertTrue($this->revocations->isFamilyRevoked((string) self::payload($rotated)['fam']), 'the reuse ends the family');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function revokeAllCoversATokenOfTheLongestLifetimeWithinTheClockSkew(): void
+    {
+        $tokens = new JwtTokens($this->issuer, $this->revocations, $this->users, new TokenPolicy(accessSeconds: 900, refreshSeconds: TokenPolicy::MAX_LIFETIME_SECONDS));
+        $refresh = $tokens->issuePair(self::identity())->refreshToken->value;
+        $this->clock->advance(1);
+        $this->revocations->revokeAll('u-42');
+        $this->clock->advance(TokenPolicy::MAX_LIFETIME_SECONDS + 28);
+
+        self::assertSame(FailureReason::Revoked, self::reason($tokens->refresh($refresh)->failure));
+    }
+
     #[Test]
     #[Group('fail-closed')]
     public function revokeAllInvalidatesEarlierAccessTokens(): void

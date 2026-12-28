@@ -6,6 +6,7 @@ namespace KaririCode\Authenticator\Core\Security;
 
 use KaririCode\Authenticator\Contract\CounterStore;
 use KaririCode\Authenticator\Contract\RevocationList;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use Psr\Clock\ClockInterface;
 
@@ -26,7 +27,9 @@ use Psr\Clock\ClockInterface;
  *
  * Preconditions: token identifiers are the verified jti; a token
  * identifier is kept until its token expires, a cut-off and a family for
- * the longest token lifetime (30 days).
+ * the longest token lifetime (30 days), each with the greatest clock skew
+ * a validator allows ({@see JwtValidationPolicy::MAX_CLOCK_SKEW}) on top:
+ * until then an expired token can still be accepted.
  *
  * Thread-safety: immutable; the store carries the concurrency.
  *
@@ -62,6 +65,9 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class RevocationStore implements RevocationList
 {
+    /** How long a validator can accept the token that lives longest. */
+    private const int LONGEST_SECONDS = TokenPolicy::MAX_LIFETIME_SECONDS + JwtValidationPolicy::MAX_CLOCK_SKEW;
+
     public function __construct(
         private CounterStore $counters,
         private ?ClockInterface $clock = null,
@@ -79,7 +85,7 @@ final readonly class RevocationStore implements RevocationList
         return $this->counters->get(self::key('token', $tokenId)) > 0;
     }
 
-    /** Revokes one token until it expires. */
+    /** Revokes one token until no validator accepts it: its expiry plus the greatest clock skew. */
     public function revoke(string $tokenId, \DateTimeImmutable $expiresAt): void
     {
         $this->claim($tokenId, $expiresAt);
@@ -88,18 +94,18 @@ final readonly class RevocationStore implements RevocationList
     /** Revokes one token and returns true only for the first caller: single use without a race. */
     public function claim(string $tokenId, \DateTimeImmutable $expiresAt): bool
     {
-        return $this->counters->increment(key: self::key('token', $tokenId), by: 1, ttlSeconds: $this->secondsUntil($expiresAt)) === 1;
+        return $this->counters->increment(key: self::key('token', $tokenId), by: 1, ttlSeconds: $this->secondsAccepted($expiresAt)) === 1;
     }
 
     /** Revokes every token of the subject issued before the current second. */
     public function revokeAll(string $subject): void
     {
-        $this->counters->put(key: self::key('subject', $subject), value: $this->now(), ttlSeconds: TokenPolicy::MAX_LIFETIME_SECONDS);
+        $this->counters->put(key: self::key('subject', $subject), value: $this->now(), ttlSeconds: self::LONGEST_SECONDS);
     }
 
     public function revokeFamily(string $family): void
     {
-        $this->counters->put(key: self::key('family', $family), value: 1, ttlSeconds: TokenPolicy::MAX_LIFETIME_SECONDS);
+        $this->counters->put(key: self::key('family', $family), value: 1, ttlSeconds: self::LONGEST_SECONDS);
     }
 
     public function isFamilyRevoked(string $family): bool
@@ -112,9 +118,10 @@ final readonly class RevocationStore implements RevocationList
         return 'auth.revoked.' . $kind . '.' . hash('sha256', $id);
     }
 
-    private function secondsUntil(\DateTimeImmutable $expiresAt): int
+    /** Seconds from now until every validator refuses a token that ends at $expiresAt. */
+    private function secondsAccepted(\DateTimeImmutable $expiresAt): int
     {
-        return max(1, $expiresAt->getTimestamp() - $this->now());
+        return max(1, $expiresAt->getTimestamp() + JwtValidationPolicy::MAX_CLOCK_SKEW - $this->now());
     }
 
     private function now(): int

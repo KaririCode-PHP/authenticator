@@ -5,18 +5,28 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
-### Changed
+### Security
 
-- Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
-  cognitive complexity checks without changing runtime behavior.
-  Remove the abandoned engineering dependency.
-- The tests that refuse a hostile credential form the group `fail-closed`, and
-  `composer security` runs it.
+- A revoked or used token stays refused through the clock skew of the
+  validators. Before, `RevocationStore` forgot it at its `exp`, and for the
+  clock skew after that (30 seconds by default) a revoked access token, a used
+  password reset or login link, and a revoked or rotated refresh token were
+  accepted again; the refresh token gave a new pair. Update soon if you use
+  `JwtTokens` or `PurposeTokens`. Revocations now stay in the counter store
+  300 seconds longer.
 
 ### Fixed
 
-- Composer requires `ext-mbstring`: the login identifier and the diagnostic text call it, so an installation without
-  it failed at run time.
+- Composer requires `ext-mbstring`: the login identifier, the password policy
+  and the diagnostic text call it, so an installation without it failed at run
+  time.
+
+### Changed
+
+- The quality gates run on KaririCode DevKit 1.14.0. Applications are not
+  affected.
+- The tests that refuse a hostile credential form the group `fail-closed`, and
+  `composer security` runs it.
 
 ### Documentation
 

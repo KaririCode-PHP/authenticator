@@ -50,6 +50,20 @@ final class PurposeTokensTest extends TestCase
         self::assertSame(FailureReason::Revoked, $second->reason);
     }
 
+    /** The validator accepts the token until its exp plus the clock skew of 30 s. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aConsumedTokenIsRefusedWithinTheClockSkew(): void
+    {
+        $token = $this->purposes->issue(TokenType::PasswordReset, 'u-42', 900)->value;
+        self::assertTrue($this->purposes->consume($token, TokenType::PasswordReset)->valid);
+
+        foreach ([900, 29] as $seconds) {
+            $this->clock->advance($seconds);
+            self::assertSame(FailureReason::Revoked, $this->purposes->consume($token, TokenType::PasswordReset)->reason);
+        }
+    }
+
     #[Test]
     #[Group('fail-closed')]
     public function claimRaceLeavesOneWinner(): void

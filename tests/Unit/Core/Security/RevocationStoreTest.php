@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Core\Security;
 
 use KaririCode\Authenticator\Core\Security\RevocationStore;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
@@ -16,7 +17,7 @@ final class RevocationStoreTest extends TestCase
     private const int NOW = 1_800_000_000;
 
     #[Test]
-    public function revokedTokenStaysRevokedUntilItExpires(): void
+    public function revokedTokenStaysRevokedUntilNoValidatorAcceptsIt(): void
     {
         $clock = new SteppingClock(self::NOW);
         $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
@@ -25,7 +26,7 @@ final class RevocationStoreTest extends TestCase
         self::assertTrue($store->isTokenRevoked('jti-1'));
         self::assertTrue($store->isRevoked('jti-1', 'u-42', self::NOW));
         self::assertFalse($store->isTokenRevoked('jti-2'));
-        $clock->advance(59);
+        $clock->advance(60 + JwtValidationPolicy::MAX_CLOCK_SKEW - 1);
         self::assertTrue($store->isTokenRevoked('jti-1'));
         $clock->advance(1);
         self::assertFalse($store->isTokenRevoked('jti-1'));
@@ -36,7 +37,7 @@ final class RevocationStoreTest extends TestCase
     {
         $clock = new SteppingClock(self::NOW);
         $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
-        $store->revoke('jti-1', new \DateTimeImmutable('@' . (self::NOW - 100)));
+        $store->revoke('jti-1', new \DateTimeImmutable('@' . (self::NOW - 1000)));
 
         self::assertTrue($store->isTokenRevoked('jti-1'));
         $clock->advance(1);
@@ -67,14 +68,14 @@ final class RevocationStoreTest extends TestCase
         self::assertFalse($store->isRevoked('jti-1', 'u-7', self::NOW - 1));
         self::assertFalse($store->isTokenRevoked('jti-1'));
 
-        $clock->advance(2_592_000 - 1);
+        $clock->advance(2_592_000 + JwtValidationPolicy::MAX_CLOCK_SKEW - 1);
         self::assertTrue($store->isRevoked('jti-1', 'u-42', self::NOW - 1));
         $clock->advance(1);
-        self::assertFalse($store->isRevoked('jti-1', 'u-42', self::NOW - 1), 'the cut-off lasts as long as the longest token');
+        self::assertFalse($store->isRevoked('jti-1', 'u-42', self::NOW - 1), 'the cut-off lasts as long as the longest token is accepted');
     }
 
     #[Test]
-    public function familiesAreRevokedForThirtyDays(): void
+    public function familiesAreRevokedAsLongAsTheLongestToken(): void
     {
         $clock = new SteppingClock(self::NOW);
         $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
@@ -82,7 +83,9 @@ final class RevocationStoreTest extends TestCase
 
         self::assertTrue($store->isFamilyRevoked('fam-1'));
         self::assertFalse($store->isFamilyRevoked('fam-2'));
-        $clock->advance(2_592_000);
+        $clock->advance(2_592_000 + JwtValidationPolicy::MAX_CLOCK_SKEW - 1);
+        self::assertTrue($store->isFamilyRevoked('fam-1'));
+        $clock->advance(1);
         self::assertFalse($store->isFamilyRevoked('fam-1'));
     }
 
