@@ -2,7 +2,7 @@
 
 ## Version
 
-7.2.1 — 2026-12-28: revoked tokens stay refused through the clock skew, and a
+7.2.1 — 2026-12-29: revoked tokens stay refused through the clock skew, and a
 `file://` path is no HMAC secret (ADR-017). 7.2.0 — 2026-12-21: key rotation
 and the hardening of ADR-016; 7.0.0 and 6.1.0 are ADR-015 and ADR-014. 5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
 and the TOTP drift option (ADR-012, amendment). 5.0.0, of the same day,

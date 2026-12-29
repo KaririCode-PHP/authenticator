@@ -5,7 +5,7 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
-## [7.2.1] - 2026-12-28
+## [7.2.1] - 2026-12-29
 
 ### Security
 
