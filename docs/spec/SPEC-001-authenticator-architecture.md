@@ -2,8 +2,9 @@
 
 ## Version
 
-7.2.0 — 2026-12-21: key rotation and the hardening of ADR-016; 7.0.0 and
-6.1.0 are ADR-015 and ADR-014. 5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
+7.2.1 — 2026-12-28: revoked tokens stay refused through the clock skew, and a
+`file://` path is no HMAC secret (ADR-017). 7.2.0 — 2026-12-21: key rotation
+and the hardening of ADR-016; 7.0.0 and 6.1.0 are ADR-015 and ADR-014. 5.1.0 — 2026-12-07: the mix-up check in social login, log-safe messages
 and the TOTP drift option (ADR-012, amendment). 5.0.0, of the same day,
 superseded 4.2.0 of 2026-10-01, never tagged, and the 4.1 login code base
 (ADR-012).
@@ -50,7 +51,7 @@ Declared in `composer.json` (Specification 4.8.1 §4):
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.8.1",
+                           "spec": "4.11.0",
                            "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
@@ -355,7 +356,7 @@ family from an edge that encodes failures by category.
 ## 10. Quality Gates
 
 The runs, the commands and the numbers of the last measured release are in
-`docs/quality/QD-V480-COMPLIANCE.md`.
+`docs/quality/QD-V4110-COMPLIANCE.md`.
 
 ## 11. Known Limitations
 
@@ -388,3 +389,4 @@ The runs, the commands and the numbers of the last measured release are in
 | [014](../adr/ADR-014-specification-4-8-1.md) | Specification 4.8.1 — rules with fixed texts, typed failure data, instruction lanes |
 | [015](../adr/ADR-015-one-class-per-failure.md) | One class per failure, categories for the catch, names of the domain |
 | [016](../adr/ADR-016-deep-review-hardening.md) | Hardening after a Full Review, and Signing Key Rotation |
+| [017](../adr/ADR-017-a-path-is-no-secret.md) | A `file://` Path Is Never an HMAC Secret |

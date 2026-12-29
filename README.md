@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Request verification over HTTP, gRPC and WebSocket, and login with passwords, MFA, sessions and tokens.
 
@@ -332,9 +332,9 @@ the log; show the user one generic message.
 | `tokenType` | not checked | RFC 8725 §3.11, ASVS 9.2.2 |
 
 Keys are matched by `kid`, then `"default"`, then the only key configured.
-HS* keys must be secrets of at least the hash size, never PEM nor the
-`file://` path of a public key; RS* keys RSA ≥ 2048 bits; ES* keys EC on the
-algorithm's curve (ADR-005).
+HS* keys must be secrets of at least the hash size, never PEM nor a `file://`
+path; RS* keys RSA ≥ 2048 bits; ES* keys EC on the algorithm's curve (ADR-005,
+ADR-017).
 
 ```php
 // illustrative — $hmacSecretOf32BytesOrMore comes from your application or an earlier example
@@ -833,7 +833,7 @@ maps by adding 1790 (7010 → 8800); ADR-012 lists the codes that were dropped.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | ARFA 1.3 principle | How |
 |---|---|
@@ -855,12 +855,12 @@ This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS
 Requirement by requirement, with what stays with the application and the
 tests behind each row: [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
-`composer.json` declares the levels as KaririCode Specification 4.8.1 §4 requires:
+`composer.json` declares the levels as KaririCode Specification 4.11.0 §4 requires:
 
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },
                            "asvs": { "version": "5.0", "level": 2 },
-                           "spec": "4.8.1",
+                           "spec": "4.11.0",
                            "error-code-range": "AU 8400–8499, 8800–8899" } }
 ```
 
@@ -879,7 +879,9 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 171 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
+The 171 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
+
+There is one exception, for security. Up to 7.2.0, `JwtValidator` took the text of a `file://` path as an HMAC secret; since 7.2.1 it refuses HS* tokens for such a key, because a path is no secret and may name the public key of another algorithm ([ADR-017](docs/adr/ADR-017-a-path-is-no-secret.md)).
 
 ## Development
 
@@ -910,7 +912,8 @@ holds for the PHP version and settings it records
 ## Documentation
 
 - [SPEC-001: KaririCode Authenticator — Verification and Login Layers](docs/spec/SPEC-001-authenticator-architecture.md)
-- [Architecture decision records](docs/adr) (16)
+- [Architecture decision records](docs/adr) (17)
+- [QD-V4110-COMPLIANCE: kariricode/authenticator 7.2.1](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433 Compliance — kariricode/authenticator 5.0.0 and 5.1.0](docs/quality/QD-V433-COMPLIANCE.md)

@@ -27,6 +27,24 @@ Report it privately through GitHub's
 or by e-mail to [security@kariricode.org](mailto:security@kariricode.org). Please do not open a public
 issue.
 
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
+
 ## Threat model
 
 The package decides who a request or a login belongs to. It sees passwords,
@@ -35,7 +53,7 @@ out the secrets that later stand in for them.
 
 | Threat | Defence |
 |---|---|
-| A forged JWT through algorithm confusion, `none`, or a key named in the header (`jku`, `x5u`, `jwk`) | an algorithm allowlist per validator; `none` cannot be configured (8402); each algorithm needs its key type (RSA from 2048 bits, EC on its curve, HMAC keys as long as the hash); keys come from configuration only (ADR-005) |
+| A forged JWT through algorithm confusion, `none`, or a key named in the header (`jku`, `x5u`, `jwk`) | an algorithm allowlist per validator; `none` cannot be configured (8402); each algorithm needs its key type (RSA from 2048 bits, EC on its curve, HMAC keys as long as the hash and never PEM text or a `file://` path); keys come from configuration only (ADR-005, ADR-017) |
 | A token minted for one purpose used for another: a refresh token as an access token, a reset link as a login link | every token type has its own `typ`; the validators `JwtIssuer` builds demand it, with the issuer and the audience (RFC 8725 §3.11); a policy built by hand names them itself |
 | A stolen refresh token | `JwtTokens` rotates refresh tokens in a family; a used one that comes back revokes the family (8834). `OpaqueTokens` rotates them too, without the family revocation |
 | A token used after logout or revocation | `RevocationCheckingValidator` on every edge that accepts the issuer's JWTs; `revokeAll()` cuts off every token of the subject issued before that second |

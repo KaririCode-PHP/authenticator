@@ -13,7 +13,7 @@ composer install     # the runtime and the PSR test packages, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-011)
 ```
 
-## Quality Gates (Spec v4.3.3 §29.1)
+## Quality Gates (Spec v4.11.0 §29.1)
 
 Every pull request must pass `composer check` and `composer security`.
 
@@ -44,7 +44,7 @@ Every pull request must pass `composer check` and `composer security`.
 7. Shared types come from kariricode/contract (`Security\Identity`,
    `Context\ContextStorage`, exception families); clocks from PSR-20.
 
-### Documentation (Spec v4.3.3 §17)
+### Documentation (Spec v4.11.0 §17)
 
 Each type's docblock: domain role (C1), the ARFA 1.3 principle and Spec
 classification, then the labelled sections `Preconditions:` and

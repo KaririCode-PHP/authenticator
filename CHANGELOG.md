@@ -5,6 +5,8 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+## [7.2.1] - 2026-12-28
+
 ### Security
 
 - A revoked or used token stays refused through the clock skew of the
@@ -18,10 +20,14 @@ Changelog; versioning: Semantic Versioning.
   as any other; before, `JwtValidator` told the guard to forget it after a
   second. `InMemoryReplayGuard` no longer fails with a `TypeError` on such a
   lifetime.
-- `JwtValidator` refuses an HS* token when the configured key is a `file://`
-  path that OpenSSL reads a public key from, as it does for PEM text; before,
-  the text of the path worked as the secret when the allowlist had HS* and
-  RS* or ES* together.
+- `JwtValidator` refuses every HS* token when the configured key is a `file://`
+  path, as it does for PEM text; before, the text of the path worked as the
+  secret. This is an exception to the [compatibility promise](README.md#compatibility),
+  for security ([ADR-017](docs/adr/ADR-017-a-path-is-no-secret.md)). If you
+  configured the path of a file that holds the HMAC secret, pass the content of
+  the file: the library never read it.
+- `RevocationStore` no longer fails with a `TypeError` when it revokes a token
+  whose `exp` is at the end of the integers.
 
 ### Fixed
 
@@ -31,10 +37,13 @@ Changelog; versioning: Semantic Versioning.
 
 ### Changed
 
-- The quality gates run on KaririCode DevKit 1.14.0. Applications are not
+- The quality gates run on KaririCode DevKit 1.15.0. Applications are not
   affected.
 - The tests that refuse a hostile credential form the group `fail-closed`, and
   `composer security` runs it.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 
