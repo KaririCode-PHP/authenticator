@@ -27,6 +27,24 @@ Report it privately through GitHub's
 or by e-mail to [security@kariricode.org](mailto:security@kariricode.org). Please do not open a public
 issue.
 
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
+
 ## Threat model
 
 The package decides who a request or a login belongs to. It sees passwords,
@@ -35,7 +53,7 @@ out the secrets that later stand in for them.
 
 | Threat | Defence |
 |---|---|
-| A forged JWT through algorithm confusion, `none`, or a key named in the header (`jku`, `x5u`, `jwk`) | an algorithm allowlist per validator; `none` cannot be configured (8402); each algorithm needs its key type (RSA from 2048 bits, EC on its curve, HMAC keys as long as the hash); keys come from configuration only (ADR-005) |
+| A forged JWT through algorithm confusion, `none`, or a key named in the header (`jku`, `x5u`, `jwk`) | an algorithm allowlist per validator; `none` cannot be configured (8402); each algorithm needs its key type (RSA from 2048 bits, EC on its curve, HMAC keys as long as the hash and never PEM text or a `file://` path); keys come from configuration only (ADR-005, ADR-017) |
 | A token minted for one purpose used for another: a refresh token as an access token, a reset link as a login link | every token type has its own `typ`; the validators `JwtIssuer` builds demand it, with the issuer and the audience (RFC 8725 §3.11); a policy built by hand names them itself |
 | A stolen refresh token | `JwtTokens` rotates refresh tokens in a family; a used one that comes back revokes the family (8834). `OpaqueTokens` rotates them too, without the family revocation |
 | A token used after logout or revocation | `RevocationCheckingValidator` on every edge that accepts the issuer's JWTs; `revokeAll()` cuts off every token of the subject issued before that second |
@@ -159,7 +177,7 @@ authorization servers and OpenID providers. Evidence names tests in
 | V6.3.4 consistent pathways | 2 | a first factor checked elsewhere (social login) gets the same second step and audit through `afterFirstFactor()` | send every pathway through `Login`; a limiter in front of Basic | `LoginOrchestratorTest::firstFactorCheckedElsewhereGoesThroughTheSameSecondStep` |
 | V6.3.5 suspicious attempts | 3 | every answer is an event with account, provider, status, code, address and user agent | decide what is unusual and notify | `AuditTest::failureIsLoggedAtWarningWithItsCodeAndNoMessage`, `AuditTest::secondFactorRequestIsLoggedAtInfo` |
 | V6.3.8 no user enumeration | 3 | one answer (8800) and one hash verification for unknown accounts (a decoy), accounts without a password and wrong passwords; `BasicValidator::fromHashMap()` verifies unknown users against a dummy hash of the same cost | the same for registration and reset | `PasswordProviderTest::unknownAccountCostsOneVerificationAgainstADecoy`, `PasswordProviderTest::accountWithoutPasswordAnswersLikeAnUnknownOne`, `ValidatorTest::basicRejectsUnknownUser` |
-| V6.4.1 activation codes | 1 | `PurposeTokens` for e-mail verification and login links: signed, typed, a random `jti`, consumed on first use | short lifetimes; never a long-term password | `PurposeTokensTest::tokenIsConsumedOnce`, `PurposeTokensTest::claimRaceLeavesOneWinner`, `PurposeTokensTest::expiredTokenFails` |
+| V6.4.1 activation codes | 1 | `PurposeTokens` for e-mail verification and login links: signed, typed, a random `jti`, consumed on first use | short lifetimes; never a long-term password | `PurposeTokensTest::tokenIsConsumedOnce`, `PurposeTokensTest::aConsumedTokenIsRefusedWithinTheClockSkew`, `PurposeTokensTest::claimRaceLeavesOneWinner`, `PurposeTokensTest::expiredTokenFails` |
 | V6.4.2 no hints or secret questions | 1 | none exist | — | — |
 | V6.4.3 password reset | 2 | reset tokens of their own type, single use, voided by `revokeAll()`; `SecondFactor::begin()` can follow the reset | ask an enrolled second factor before the new password is set; end sessions, remembered logins and trusted devices afterwards | `PurposeTokensTest::purposesDoNotOpenEachOther`, `PurposeTokensTest::revokeAllInvalidatesPendingTokens` |
 | V6.4.4 lost factor | 2 | recovery codes; `TotpEnroller::disable()` | identity proofing before a factor is replaced | `MfaTest::codesCanBeRegeneratedAndTheFactorDisabled` |
@@ -183,7 +201,7 @@ authorization servers and OpenID providers. Evidence names tests in
 | V7.2.4 new token on login | 1 | `start()` mints a token per login; `regenerate()` moves a session to a new token and ends the old one | end the previous session at login; `regenerate()` on a privilege change | `SessionsTest::regenerateMovesTheSessionToANewToken` |
 | V7.3.1 inactivity timeout | 2 | `SessionPolicy::$idleSeconds`, renewed by each `resume()` | — | `SessionsTest::resumeRenewsTheIdleTimeoutUpToTheAbsoluteOne` |
 | V7.3.2 absolute lifetime | 2 | `SessionPolicy::$absoluteSeconds`, counted from the start and never moved | — | `SessionsTest::sessionEndsAtTheAbsoluteTimeout` |
-| V7.4.1 termination | 1 | `Sessions::end()` deletes the session; a revoked JWT fails wherever `RevocationCheckingValidator` runs; opaque tokens are deleted | `RevocationCheckingValidator` on every edge that accepts JWTs | `SessionsTest::endAndEndAll`, `JwtTokensTest::revokedTokenFailsAtTheEdge`, `OpaqueTokensTest::revokeAndRevokeAllRemoveTokens` |
+| V7.4.1 termination | 1 | `Sessions::end()` deletes the session; a revoked JWT fails wherever `RevocationCheckingValidator` runs; opaque tokens are deleted | `RevocationCheckingValidator` on every edge that accepts JWTs | `SessionsTest::endAndEndAll`, `JwtTokensTest::revokedTokenFailsAtTheEdge`, `JwtTokensTest::aRevokedTokenIsRefusedWithinTheClockSkew`, `OpaqueTokensTest::revokeAndRevokeAllRemoveTokens` |
 | V7.4.2 disabled accounts | 1 | `endAll()`, `revokeAll()` and `forgetAll()` per subject; a refresh for a deleted account fails (8802) | call them when it disables or deletes an account | `SessionsTest::endAndEndAll`, `JwtTokensTest::revokeAllInvalidatesEarlierAccessTokens`, `JwtTokensTest::refreshFailsWhenTheAccountIsGone` |
 | V7.4.3 end other sessions after a change | 2 | the same calls; `revokeAll()` cuts off earlier seconds only, so the session started right after the change survives | offer it after a password or second-factor change | `RevocationStoreTest::revokeAllCutsOffEarlierSecondsOnly`, `RememberMeTest::forgetAllRemovesTheSubjectsTokens`, `TrustedDevicesTest::forgetAndForgetAll` |
 | V7.4.4 visible logout | 2 | — | a logout on every authenticated page | — |
@@ -191,7 +209,7 @@ authorization servers and OpenID providers. Evidence names tests in
 | V7.5.1 reauthentication for account changes | 2 | `LoginResult::satisfies()` and the `auth_time` claim | a fresh login before e-mail, phone, second-factor or recovery data change | `LoginResultTest::successCarriesTheIdentityAndItsLevel` |
 | V7.5.2 sessions visible to the user | 2 | no listing; `end()` per token, `endAll()` per subject | an index of the subject's sessions | — |
 | V9.1.1 signature before contents | 1 | the signature or MAC is verified before the payload is read | — | `JwtValidatorTest::rejectsInvalidSignature`, `JwtValidatorTest::rejectsTamperedPayload` |
-| V9.1.2 algorithm allowlist | 1 | an allowlist per validator; `none` refused at configuration (8402); RS* needs an RSA key, ES* a key on its curve, HS* a key as long as its hash | — | `JwtValidationPolicyTest::rejectsUnsupportedAlgorithms`, `FailClosedTest::algorithmConfusionIsRejected`, `JwtValidatorTest::rsaAlgorithmsRejectEcKeys` |
+| V9.1.2 algorithm allowlist | 1 | an allowlist per validator; `none` refused at configuration (8402); RS* needs an RSA key, ES* a key on its curve, HS* a secret as long as its hash, never PEM text or a `file://` path | — | `JwtValidationPolicyTest::rejectsUnsupportedAlgorithms`, `FailClosedTest::algorithmConfusionIsRejected`, `JwtValidatorTest::rsaAlgorithmsRejectEcKeys`, `JwtValidatorTest::thePathOfAKeyFileIsNeverAnHmacSecret` |
 | V9.1.3 trusted keys | 1 | keys come from configuration only; `kid` picks among them; `jku`, `x5u` and `jwk` are ignored | — | `JwtValidatorTest::keysNamedInTheHeaderAreIgnored`, `JwtValidatorTest::rejectsUnknownKidWithMultipleKeys` |
 | V9.2.1 validity window | 1 | `exp` and `nbf` with a skew of 0–300 s; `exp` required unless the policy says otherwise | — | `JwtValidatorTest::rejectsExpiredToken`, `JwtValidatorTest::rejectsNotYetValidToken`, `FailClosedTest::malformedOrMissingExpirationIsRejected` |
 | V9.2.2 token type | 2 | `JwtIssuer::validator()` demands the type's `typ`: `at+jwt`, `refresh+jwt` and one per purpose; a `JwtValidationPolicy` checks `typ` when `tokenType` is set | set `tokenType` in the policies it builds | `JwtIssuerTest::validatorAcceptsItsOwnTypeOnly`, `JwtTokensTest::accessValidatorAcceptsAccessTokensOnly`, `PurposeTokensTest::purposesDoNotOpenEachOther` |
@@ -226,14 +244,31 @@ authorization servers and OpenID providers. Evidence names tests in
 | V16.5.2 external failures | 2 | a breach-check outage refuses the password (8892); a throwing provider is `ProviderUnavailable`; a failing listener changes nothing | — | `PasswordPolicyTest::blocklistOutageRefusesThePassword`, `LoginOrchestratorTest::throwingProviderIsReportedUnavailableWithItsCause`, `AuditTest::listenerFailureNeverEscapes` |
 | V16.5.3 no fail-open | 2 | an exception in any pipeline stage is an `InternalError` (503), never an authenticated request | — | `FailClosedTest::stageExceptionsFailClosed`, `AuthenticationPipelineTest::extractorExceptionFailsClosed` |
 
+## Supply chain
+
+- Runtime dependencies: `kariricode/contract` (shared interfaces and exception
+  families), `psr/clock` (the clock that the application can pass in), and the
+  PHP extensions openssl (RSA and ECDSA signatures) and mbstring (passwords and
+  account names as characters, not bytes). The application installs the packages
+  of the [optional parts](README.md#requirements) that it uses.
+- `composer.lock` and `devkit.lock` are committed. `composer security` audits
+  the runtime and the toolchain, scans the tree for secrets and runs the
+  fail-closed tests.
+- `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
+  artifact.
+- CI checks the SHA-256 of KaririCode DevKit before it runs, pins every action
+  by its full commit SHA and the images of the test servers by their digest,
+  and runs the dependency review on pull requests.
+- Each release is a signed tag (Specification 4.11.0 §32.2).
+
 ## Hardening checklist
 
 - Keep `Argon2idHasher`; use `BcryptHasher` for hashes another system wrote.
 - Set `issuer`, `audiences` and `tokenType` in every `JwtValidationPolicy`
   it builds; `JwtIssuer::validator()` does so for the package's own tokens.
-- Share one `CounterStore` and one `OpaqueTokenStorage` (Redis or PDO)
-  between all workers; the in-memory stores and `InMemoryReplayGuard` see one
-  process only.
+- Share one `CounterStore` (Redis or your own), one `OpaqueTokenStorage`
+  (Redis or PDO) and the state of your `RateLimiter`s between all workers; the
+  in-memory stores and `InMemoryReplayGuard` see one process only.
 - Give each service its own table or key prefix: `endAll()` and
   `forgetAll()` remove every token of the subject in their storage.
 - Carry tokens in `Secure`, `HttpOnly`, `SameSite` cookies named with the

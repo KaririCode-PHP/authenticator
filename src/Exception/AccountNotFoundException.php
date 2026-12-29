@@ -23,8 +23,37 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     $result = $social->complete($pending, $code, $state);
- *     $result->failure; // AccountNotFoundException 8802 when the identity links to no account
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\Exception\AccountNotFoundException;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $github = new class implements SocialProvider {
+ *     public function name(): string { return 'github'; }
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return "https://github.example/authorize?state={$state}";
+ *     }
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         return new ExternalIdentity('github', '1001');   // no verified e-mail
+ *     }
+ * };
+ * $accounts = new class implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount { return null; }
+ *     public function register(ExternalIdentity $identity): ?UserAccount { return null; }
+ * };
+ * $social = new SocialLogin($accounts, null, $github);
+ * $pending = $social->begin('github');
+ *
+ * $result = $social->complete($pending, 'code-from-callback', $pending->state);
+ *
+ * assert($result->failure instanceof AccountNotFoundException);
+ * assert($result->failure->getCode() === 8802);
+ * ```
  *
  * References: ADR-010, ADR-012, ADR-013, ADR-015; OWASP Authentication Cheat
  * Sheet.

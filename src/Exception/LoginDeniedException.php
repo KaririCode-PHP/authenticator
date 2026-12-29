@@ -25,8 +25,27 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     $result = $orchestrator->login(new Credentials('ana@example.com', 'wrong'), $context);
- *     $result->failure; // LoginDeniedException 8800, also for an unknown account
+ * ```php
+ * use KaririCode\Authenticator\Contract\UserProvider;
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\Exception\LoginDeniedException;
+ * use KaririCode\Authenticator\Provider\PasswordProvider;
+ * use KaririCode\Authenticator\ValueObject\Credentials;
+ * use KaririCode\Authenticator\ValueObject\HashedPassword;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $users = new class implements UserProvider {
+ *     public function findByPrincipal(string $principal): ?UserAccount { return null; }
+ *     public function findBySubject(string $subject): ?UserAccount { return null; }
+ *     public function updatePasswordHash(string $subject, HashedPassword $hash): void {}
+ * };
+ * $provider = new PasswordProvider($users, new BcryptHasher());
+ *
+ * $result = $provider->login(new Credentials('nobody@example.com', 'a long passphrase'));
+ *
+ * assert($result->failure instanceof LoginDeniedException);
+ * assert($result->failure->getCode() === 8800);   // the same answer as for a wrong password
+ * ```
  *
  * References: ADR-010, ADR-012, ADR-013, ADR-015; OWASP Authentication Cheat
  * Sheet (authentication responses).

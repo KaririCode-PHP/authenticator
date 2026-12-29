@@ -42,8 +42,26 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $cookie = $rememberMe->issue($identity);
- *     $restored = $rememberMe->restore($cookieValue); // RememberedLogin, or null
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Session\RememberMe;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $rememberMe = new RememberMe(
+ *     new InMemoryOpaqueTokenStorage(),
+ *     new RevocationStore(new InMemoryCounterStore()),
+ * );
+ * $cookie = $rememberMe->issue($ana);
+ *
+ * $restored = $rememberMe->restore($cookie->value);
+ *
+ * assert($restored?->identity->subject === 'u-42');
+ * assert($restored->token->value !== $cookie->value);   // set the new cookie
+ * ```
  *
  * References: ADR-012; RFC 9700 §4.14.2 (refresh token rotation and reuse
  * detection); NIST SP 800-63B-4 §5.1 (session bindings); OWASP Session

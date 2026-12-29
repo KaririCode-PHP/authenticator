@@ -23,7 +23,25 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $credential = (new HttpCredentialExtractor())->extract($psrRequest);
+ * ```php
+ * use KaririCode\Authenticator\Contract\Credential;
+ * use KaririCode\Authenticator\Contract\CredentialExtractor;
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Extractor\ChainExtractor;
+ * use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
+ *
+ * $cookie = new class () implements CredentialExtractor {
+ *     public function extract(mixed $source): ?Credential
+ *     {
+ *         return isset($source['api_key']) ? new ApiKeyCredential($source['api_key']) : null;
+ *     }
+ * };
+ * $extractor = new ChainExtractor(new HandshakeCredentialExtractor(), $cookie);
+ *
+ * $credential = $extractor->extract(['api_key' => 'sk_test_orders_1']);
+ *
+ * assert($credential instanceof ApiKeyCredential);
+ * ```
  *
  * References: ADR-002; RFC 9110 §11.6.2.
  *

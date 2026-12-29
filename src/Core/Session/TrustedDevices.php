@@ -38,8 +38,19 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $deviceToken = $devices->trust($identity);
- *     $devices->isTrusted($cookieValue, $subject); // true for 30 days
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\TrustedDevices;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $devices = new TrustedDevices(new InMemoryOpaqueTokenStorage());
+ * $cookie = $devices->trust($ana)->value;
+ *
+ * assert($devices->isTrusted($cookie, 'u-42'));
+ * assert(!$devices->isTrusted($cookie, 'u-7'));   // bound to one subject
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §5.1 (session bindings) and §2
  * (authenticator assurance levels).

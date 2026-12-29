@@ -31,8 +31,24 @@ use KaririCode\Authenticator\ValueObject\PasswordPolicy;
  *
  * Example:
  *
- *     $enforcer = new PasswordPolicyEnforcer($breaches, PasswordPolicy::singleFactor());
- *     $enforcer->enforce($newPassword, $account->claims['email'], 'acme');
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+ * use KaririCode\Authenticator\ValueObject\PasswordPolicy;
+ *
+ * $enforcer = new PasswordPolicyEnforcer(
+ *     null,
+ *     new PasswordPolicy(minimumLength: 15, checkBreached: false),
+ * );
+ *
+ * try {
+ *     $enforcer->enforce('short1', 'ana@example.com', 'acme');
+ * } catch (PasswordPolicyViolationException $exception) {
+ *     $refused = $exception;
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2.
  *

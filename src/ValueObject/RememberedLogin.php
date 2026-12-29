@@ -25,8 +25,25 @@ use KaririCode\Authenticator\Core\Identity\Identity;
  *
  * Example:
  *
- *     $restored = $rememberMe->restore($cookieValue);
- *     $cookies->set('remember', $restored?->token->value);
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Session\RememberMe;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $rememberMe = new RememberMe(
+ *     new InMemoryOpaqueTokenStorage(),
+ *     new RevocationStore(new InMemoryCounterStore()),
+ * );
+ * $cookie = $rememberMe->issue(new Identity('u-42', AuthenticationScheme::Password))->value;
+ *
+ * $restored = $rememberMe->restore($cookie);
+ *
+ * assert($restored?->identity->subject === 'u-42');
+ * assert($restored->token->value !== $cookie);   // send this one back to the browser
+ * ```
  *
  * References: ADR-012; OWASP Session Management Cheat Sheet.
  *

@@ -32,13 +32,26 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Example:
  *
- *     try {
- *         $identity = $pipeline->authenticate($request)->requireIdentity();
- *     } catch (AuthenticationException $e) {
- *         $e->reason;            // FailureReason::Expired
- *         $e->getCode();         // 8413
- *         $e->httpStatusCode();  // 401
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use KaririCode\Authenticator\Exception\AuthenticationException;
+ *
+ * $validator = new JwtValidator(['default' => random_bytes(32)],
+ *     new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
+ * $verdict = $validator->validate(new BearerToken('not.a.jwt'));
+ *
+ * try {
+ *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
+ * } catch (AuthenticationException $refused) {
+ *     assert($refused->reason === FailureReason::MalformedCredential);
+ *     assert($refused->getCode() === 8411 && $refused->httpStatusCode() === 401);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * Each class implements the family of its reason: Unauthenticated, an edge
  * answers 401 with a challenge and gRPC UNAUTHENTICATED, or Runtime for

@@ -24,11 +24,15 @@ namespace KaririCode\Authenticator\Enum;
  *
  * Example:
  *
- *     $reason = FailureReason::Expired;
- *     $reason->value;            // 'expired'      (metric label)
- *     $reason->errorCode();      // 8413           (package code)
- *     $reason->clientMessage();  // 'Token has expired'
- *     $reason->httpStatusCode(); // 401
+ * ```php
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ *
+ * $reason = FailureReason::Expired;
+ *
+ * assert($reason->value === 'expired');   // metric label
+ * assert($reason->errorCode() === 8413 && $reason->httpStatusCode() === 401);
+ * assert($reason->clientMessage() === 'Token has expired');
+ * ```
  *
  * References: ADR-006; RFC 9110 §15.5.2.
  *

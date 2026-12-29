@@ -23,8 +23,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\BasicValidator;
+ * use KaririCode\Authenticator\Exception\InvalidUserEntryException;
+ *
+ * try {
  *     BasicValidator::fromHashMap(['ana' => ['roles' => ['admin']]]);
- *     // InvalidUserEntryException 8406; $e->username === 'ana'
+ * } catch (InvalidUserEntryException $refused) {
+ *     assert($refused->getCode() === 8406);
+ *     assert($refused->username === 'ana');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 7617.
  *

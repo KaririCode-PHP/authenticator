@@ -44,11 +44,17 @@ use KaririCode\Contract\Exception\ExceptionInterface;
  *
  * Example:
  *
- *     try {
- *         $validator = new JwtValidator(keys: []);
- *     } catch (AuthenticatorException $e) {
- *         $e->getCode(); // 8400
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Exception\AuthenticatorException;
+ *
+ * try {
+ *     new JwtValidator(keys: []);
+ * } catch (AuthenticatorException $refused) {
+ *     assert($refused->getCode() === 8400);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Spec v4.3.3 §8.4; kariricode/contract 2.11.0 ADR-005.
  *

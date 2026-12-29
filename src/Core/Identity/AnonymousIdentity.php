@@ -26,8 +26,14 @@ use KaririCode\Contract\Security\Identity as IdentityContract;
  *
  * Example:
  *
- *     $identity = new AnonymousIdentity();
- *     $identity->hasRole('admin'); // false
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\AnonymousIdentity;
+ *
+ * $identity = new AnonymousIdentity();
+ *
+ * assert($identity->isAnonymous());
+ * assert(!$identity->hasRole('admin') && !$identity->hasScope('orders:read'));
+ * ```
  *
  * References: ADR-003; kariricode/contract Security\Identity.
  *

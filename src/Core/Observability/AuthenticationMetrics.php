@@ -29,12 +29,22 @@ use KaririCode\Authenticator\Core\Result\AuthenticationResult;
  *
  * Example:
  *
- *     $metrics = new AuthenticationMetrics();
- *     $authenticator = new ObservedAuthenticator($pipeline, $metrics);
- *     // ...
- *     $metrics->attempts;                // 120
- *     $metrics->failed;                  // 7
- *     $metrics->attemptsByScheme;        // ['Bearer' => 110, 'none' => 10]
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Observability\AuthenticationMetrics;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ *
+ * $metrics = new AuthenticationMetrics();
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Bearer);
+ * $metrics->observe(AuthenticationResult::success($ana, AuthenticationScheme::Bearer), 0.002);
+ * $metrics->observe(AuthenticationResult::failure(FailureReason::Expired), 0.001);
+ *
+ * assert($metrics->attempts === 2 && $metrics->failed === 1);
+ * assert($metrics->failuresByReason === ['expired' => 1]);
+ * ```
  *
  * References: ADR-006; OpenTelemetry metrics semantic conventions.
  *

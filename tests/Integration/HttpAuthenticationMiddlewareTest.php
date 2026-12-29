@@ -20,6 +20,7 @@ use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use KaririCode\Contract\Security\Identity as IdentityContract;
 use Nyholm\Psr7\Factory\Psr17Factory;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -58,6 +59,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function missingCredentialGetsABearerChallengeWithoutErrorCode(): void
     {
         $response = $this->middleware()->process($this->request(), $this->handler());
@@ -70,6 +72,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function invalidTokenGetsInvalidTokenChallenge(): void
     {
         $forged = Jwt::hmac(['sub' => 'admin', 'exp' => self::NOW + 60], str_repeat('x', 64));
@@ -82,6 +85,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function failedBasicCredentialsGetABasicChallenge(): void
     {
         $response = $this->middleware(realm: 'orders')->process(
@@ -107,6 +111,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function optionalModeStillRejectsInvalidTokens(): void
     {
         $expired = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW - 3600]);
@@ -119,6 +124,7 @@ final class HttpAuthenticationMiddlewareTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function internalErrorsAnswer503WithoutChallenge(): void
     {
         $broken = new AuthenticationPipeline(

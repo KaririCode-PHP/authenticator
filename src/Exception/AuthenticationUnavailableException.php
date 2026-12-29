@@ -28,7 +28,32 @@ use KaririCode\Contract\Exception\Runtime;
  *
  * Example:
  *
- *     throw AuthenticationUnavailableException::detected('…');
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Contract\IdentityProvider;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Exception\AuthenticationUnavailableException;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $directory = new class implements IdentityProvider {
+ *     public function resolve(array $claims, AuthenticationScheme $scheme): never
+ *     {
+ *         throw new RuntimeException('directory timeout');
+ *     }
+ * };
+ * $pipeline = new AuthenticationPipeline(new HttpCredentialExtractor(),
+ *     ApiKeyValidator::fromPlaintext(['warehouse' => 'demo-key']), $directory);
+ * $request = new ServerRequest('GET', '/orders', ['X-API-Key' => 'demo-key']);
+ *
+ * try {
+ *     $pipeline->authenticate($request)->requireIdentity();
+ * } catch (AuthenticationUnavailableException $undecided) {
+ *     assert($undecided->httpStatusCode() === 503);   // not the caller's fault: retry later
+ * }
+ * assert(isset($undecided));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *

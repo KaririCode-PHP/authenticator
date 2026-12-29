@@ -23,8 +23,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new JwtValidator(keys: ['k1' => '']); // InvalidSigningKeyException 8401
- *     // $e->keyId === 'k1'
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
+ *
+ * try {
+ *     new JwtValidator(keys: ['2027-01' => '']);
+ * } catch (InvalidSigningKeyException $refused) {
+ *     assert($refused->getCode() === 8401);
+ *     assert($refused->keyId === '2027-01');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 7515 §5.2.
  *

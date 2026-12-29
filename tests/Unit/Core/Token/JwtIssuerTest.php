@@ -20,6 +20,7 @@ use KaririCode\Authenticator\Tests\Fixture\Keys;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -115,6 +116,7 @@ final class JwtIssuerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function validatorDemandsTheIssuerTheAudienceAndTheKey(): void
     {
         $token = self::issuer()->issue(TokenType::Jwt, 'u-42', [], 600)->value;
@@ -184,6 +186,7 @@ final class JwtIssuerTest extends TestCase
 
     /** RFC 8725 §3.1: listing an HMAC key beside an EC key opens no algorithm confusion. */
     #[Test]
+    #[Group('fail-closed')]
     public function aPublicKeyIsNeverAnHmacSecretAfterARotation(): void
     {
         $signer = new OpenSslJwtSigner(Keys::ec('prime256v1'), 'ES256', 'new');

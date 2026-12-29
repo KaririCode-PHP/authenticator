@@ -26,9 +26,16 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $set = BackupCodeSet::generate($hasher);
- *     $set->revealPlain(); // ['3f2a-91c0-77de-0b14', …] — show once
- *     $set->hashes;        // store these
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\BcryptHasher;
+ * use KaririCode\Authenticator\ValueObject\BackupCodeSet;
+ *
+ * $set = BackupCodeSet::generate(new BcryptHasher(), count: 2);
+ * $plain = $set->revealPlain();   // show once
+ *
+ * assert(count($plain) === 2 && count($set->hashes) === 2);   // store the hashes
+ * assert(preg_match('/^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/', $plain[0]) === 1);
+ * ```
  *
  * References: ADR-005 (redaction), ADR-012; OWASP Multifactor
  * Authentication Cheat Sheet (recovery codes).

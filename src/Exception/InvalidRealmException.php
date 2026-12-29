@@ -23,8 +23,27 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new HttpAuthenticationMiddleware($authenticator, $responses, realm: 'a"b');
- *     // InvalidRealmException 8407
+ * ```php
+ * use KaririCode\Authenticator\Contract\Authenticator;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Exception\InvalidRealmException;
+ * use KaririCode\Authenticator\Integration\HttpAuthenticationMiddleware;
+ * use Nyholm\Psr7\Factory\Psr17Factory;
+ *
+ * $anonymous = new class implements Authenticator {
+ *     public function authenticate(mixed $source): AuthenticationResult
+ *     {
+ *         return AuthenticationResult::anonymous();
+ *     }
+ * };
+ *
+ * try {
+ *     new HttpAuthenticationMiddleware($anonymous, new Psr17Factory(), realm: 'a"b');
+ * } catch (InvalidRealmException $refused) {
+ *     assert($refused->getCode() === 8407);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 9110 §11.5.
  *

@@ -17,7 +17,10 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Preconditions: increment() is atomic across processes (Redis INCRBY, an
  * UPDATE … SET n = n + ?), never a read followed by a write (CWE-367); a key
- * expires $ttlSeconds after the last increment() or put().
+ * expires $ttlSeconds after the last increment() or put(). That can be more
+ * than 30 days: RevocationStore asks for 30 days and 300 seconds, and for 100
+ * years at most. A store that reads a great number as a date, as Memcached
+ * does, has to be given time() + $ttlSeconds.
  *
  * Thread-safety: implementations must allow concurrent calls.
  *
@@ -25,8 +28,17 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $counters->increment('auth.otp.claimed.42', 1, 90) === 1; // first use of the code
- *     $counters->get('auth.otp.claimed.42');                   // 1
+ * ```php
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $counters = new InMemoryCounterStore();
+ *
+ * assert($counters->increment('otp.claimed.42', 1, ttlSeconds: 90) === 1);   // first use
+ * assert($counters->increment('otp.claimed.42', 1, ttlSeconds: 90) === 2);   // a replay
+ *
+ * $counters->delete('otp.claimed.42');
+ * assert($counters->get('otp.claimed.42') === 0);
+ * ```
  *
  * References: ADR-012; CWE-367 (time-of-check time-of-use).
  *

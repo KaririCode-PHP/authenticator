@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- PHP 8.4+ with ext-openssl; pcov or Xdebug for `composer mutation`
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) 1.9.0 (`kcode`), checked against its published SHA-256
+- PHP 8.4+ with ext-mbstring and ext-openssl; pcov or Xdebug for `composer mutation`
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), the release that `.github/workflows/ci.yml` pins by version and SHA-256
 - Composer 2.x
 
 ## Setup
@@ -13,7 +13,7 @@ composer install     # the runtime and the PSR test packages, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-011)
 ```
 
-## Quality Gates (Spec v4.3.3 §29.1)
+## Quality Gates (Spec v4.11.0 §29.1)
 
 Every pull request must pass `composer check` and `composer security`.
 
@@ -25,7 +25,7 @@ Every pull request must pass `composer check` and `composer security`.
 | Complexity | `composer complexity` | `kcode complexity` and the conformance test (cyclomatic, nesting, parameters); cognitive ≤ 15 in `phpstan.neon` |
 | Tests | `composer test` | `phpunit.xml.dist` — unit, integration, conformance |
 | Mutation | `composer mutation` | `infection.json5` — MSI and covered MSI ≥ 80 % |
-| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan` |
+| Security | `composer security` | `composer validate --strict`, audit of `composer.lock` and `.kcode/composer.lock`, `kcode secret:scan`, `kcode test --group=fail-closed` |
 | SBOM | `composer sbom` | `kcode sbom` → `sbom.cdx.json` (CycloneDX 1.5) |
 
 ## Code Standards
@@ -44,7 +44,7 @@ Every pull request must pass `composer check` and `composer security`.
 7. Shared types come from kariricode/contract (`Security\Identity`,
    `Context\ContextStorage`, exception families); clocks from PSR-20.
 
-### Documentation (Spec v4.3.3 §17)
+### Documentation (Spec v4.11.0 §17)
 
 Each type's docblock: domain role (C1), the ARFA 1.3 principle and Spec
 classification, then the labelled sections `Preconditions:` and
@@ -56,6 +56,9 @@ Section markers are exactly 72 characters.
 
 - Every fix has a regression test; security fixes go to
   `tests/Conformance/FailClosedTest.php`.
+- A test that puts a fault or a hostile input into a control of SECURITY.md
+  and checks the refusal carries `#[Group('fail-closed')]`; run them with
+  `kcode test --group=fail-closed`.
 - Doubles only at non-deterministic or I/O boundaries (PSR-20 clocks,
   `ContextStorage`, `RevocationList`).
 - The Redis, PostgreSQL, MySQL and MariaDB stores also run against servers

@@ -38,8 +38,21 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $token = $sessions->start($loginResult->identity); // the cookie value
- *     $identity = $sessions->resume($cookieValue);        // null once ended or expired
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\Sessions;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $sessions = new Sessions(new InMemoryOpaqueTokenStorage());
+ * $cookie = $sessions->start($ana)->value;
+ *
+ * assert($sessions->resume($cookie)?->subject === 'u-42');
+ *
+ * $sessions->end($cookie);
+ * assert($sessions->resume($cookie) === null);
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §5.1 (session secrets of at least
  * 64 random bits; cookie attributes) and §2 (reauthentication at AAL2: 24

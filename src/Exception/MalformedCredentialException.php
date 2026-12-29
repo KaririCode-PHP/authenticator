@@ -28,7 +28,25 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     throw MalformedCredentialException::detected('…');
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Exception\MalformedCredentialException;
+ *
+ * $validator = new JwtValidator(['default' => random_bytes(32)],
+ *     new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
+ * $verdict = $validator->validate(new BearerToken('only.two-segments'));
+ *
+ * try {
+ *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
+ * } catch (MalformedCredentialException $refused) {
+ *     assert($refused->getCode() === 8411);
+ *     assert(str_contains($refused->diagnostic, 'three segments'));
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *

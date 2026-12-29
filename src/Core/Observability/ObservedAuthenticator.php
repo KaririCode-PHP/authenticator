@@ -30,10 +30,27 @@ use KaririCode\Authenticator\Core\Result\AuthenticationResult;
  *
  * Example:
  *
- *     $metrics = new AuthenticationMetrics();
- *     $authenticator = new ObservedAuthenticator($pipeline, $metrics, $logObserver);
- *     $authenticator->authenticate($request);
- *     $metrics->failuresByReason; // ['expired' => 3, ...]
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Core\Observability\AuthenticationMetrics;
+ * use KaririCode\Authenticator\Core\Observability\ObservedAuthenticator;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $pipeline = new AuthenticationPipeline(
+ *     new HttpCredentialExtractor(),
+ *     ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']),
+ *     new ClaimsIdentityProvider(),
+ * );
+ * $metrics = new AuthenticationMetrics();
+ * $authenticator = new ObservedAuthenticator($pipeline, $metrics);
+ *
+ * $authenticator->authenticate(new ServerRequest('GET', '/invoices'));
+ *
+ * assert($metrics->failuresByReason === ['missing_credential' => 1]);
+ * ```
  *
  * References: ADR-006; OpenTelemetry error handling.
  *

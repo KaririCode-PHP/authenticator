@@ -26,8 +26,21 @@ use KaririCode\Contract\Exception\Validation;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\PasswordPolicyViolationException;
+ * use KaririCode\Authenticator\ValueObject\PasswordPolicy;
+ *
+ * $enforcer = new PasswordPolicyEnforcer(null, new PasswordPolicy(checkBreached: false));
+ *
+ * try {
  *     $enforcer->enforce('short');
- *     // PasswordPolicyViolationException 8890; $e->violations === ['at least 15 characters']
+ * } catch (PasswordPolicyViolationException $refused) {
+ *     assert($refused->getCode() === 8890);
+ *     assert($refused->violations === ['at least 15 characters']);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; NIST SP 800-63B-4 §3.1.1.2.
  *

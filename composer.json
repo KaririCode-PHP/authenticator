@@ -29,12 +29,13 @@
     ],
     "require": {
         "php": "^8.4",
+        "ext-mbstring": "*",
         "ext-openssl": "*",
         "kariricode/contract": "^2.14.1",
         "psr/clock": "^1.0"
     },
     "require-dev": {
-        "kariricode/grpc": "^6.0.1",
+        "kariricode/grpc": "^6.1",
         "nyholm/psr7": "^1.8.2",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.1",
@@ -85,7 +86,8 @@
             "@composer audit --locked",
             "@composer audit --locked --working-dir=.kcode",
             "kcode secret:scan",
-            "kcode secret:scan --self-test"
+            "kcode secret:scan --self-test",
+            "kcode test --group=fail-closed"
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "cs-check": "kcode cs:fix --check",
@@ -113,7 +115,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.8.1",
+            "spec": "4.11.0",
             "error-code-range": "AU 8400–8499, 8800–8899"
         },
         "branch-alias": {

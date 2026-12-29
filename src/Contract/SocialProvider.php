@@ -29,12 +29,33 @@ use KaririCode\Authenticator\ValueObject\ExternalIdentity;
  *
  * Example:
  *
- *     final class GoogleLogin implements SocialProvider
+ * ```php
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ *
+ * $google = new class () implements SocialProvider {
+ *     public function name(): string
  *     {
- *         public function name(): string { return 'google'; }
- *         // authorizationUrl(): https://accounts.google.com/o/oauth2/v2/auth?... code_challenge_method=S256
- *         // exchange(): POST the token endpoint, validate the ID token, map its claims
+ *         return 'google';
  *     }
+ *
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
+ *             'state' => $state, 'code_challenge' => $codeChallenge,
+ *             'code_challenge_method' => 'S256', 'scope' => implode(' ', $scopes),
+ *         ]);
+ *     }
+ *
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         return new ExternalIdentity('google', '7731');   // after calling the token endpoint
+ *     }
+ * };
+ * $url = $google->authorizationUrl('st-1', 'challenge-1', ['openid', 'email']);
+ *
+ * assert(str_contains($url, 'code_challenge=challenge-1'));
+ * ```
  *
  * References: ADR-012; RFC 6749 §4.1; RFC 7636 §4.3; RFC 9700 §2.1.1;
  * OpenID Connect Core 1.0 §3.1.3.7 (ID token validation).

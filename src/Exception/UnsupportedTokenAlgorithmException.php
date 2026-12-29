@@ -27,7 +27,28 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *
  * Example:
  *
- *     throw UnsupportedTokenAlgorithmException::named($alg);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Exception\UnsupportedTokenAlgorithmException;
+ *
+ * $issuer = new JwtIssuer(new HmacJwtSigner(random_bytes(32)), 'https://id.acme.test', 'orders');
+ * $token = $issuer->issue(TokenType::Jwt, 'u-42', [], 900)->value;
+ * $validator = new JwtValidator(['default' => random_bytes(32)]);   // allows RS256 only
+ * $verdict = $validator->validate(new BearerToken($token));
+ *
+ * try {
+ *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
+ * } catch (UnsupportedTokenAlgorithmException $refused) {
+ *     assert($refused->getCode() === 8421);
+ *     assert($refused->algorithm === null);   // the library never sets it
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-009, ADR-013, ADR-015; RFC 9110 §15.5.2.
  *
@@ -39,7 +60,7 @@ final class UnsupportedTokenAlgorithmException extends AuthenticationException i
 {
     public const int CODE = 8421;
 
-    /** The algorithm the token named, when the validator read it. */
+    /** The algorithm given to named(). Null when the library raises the failure: what the client wrote is not repeated. */
     public private(set) ?string $algorithm = null;
 
     private function __construct(string $diagnostic, ?\Throwable $previous)

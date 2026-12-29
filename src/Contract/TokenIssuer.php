@@ -29,8 +29,24 @@ use KaririCode\Authenticator\ValueObject\TokenPair;
  *
  * Example:
  *
- *     $pair = $tokens->issuePair($result->identity);
- *     $pipeline = new AuthenticationPipeline($extractor, $tokens->accessTokenValidator(), $identities);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $tokens = new OpaqueTokens(new InMemoryOpaqueTokenStorage());
+ * $pair = $tokens->issuePair($ana);
+ *
+ * $validator = $tokens->accessTokenValidator();
+ * $access = new BearerToken($pair->accessToken->value);
+ * assert($validator->validate($access)->claims['sub'] === 'u-42');
+ *
+ * $tokens->revokeAll('u-42');
+ * assert(!$validator->validate($access)->valid);
+ * ```
  *
  * References: ADR-006, ADR-008, ADR-010 rule 3, ADR-012.
  *

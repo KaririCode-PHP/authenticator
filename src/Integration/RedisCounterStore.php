@@ -24,9 +24,18 @@ use KaririCode\Authenticator\Contract\CounterStore;
  *
  * Example:
  *
- *     $redis = new \Redis();
- *     $redis->connect('127.0.0.1');
- *     $counters = new RedisCounterStore($redis, prefix: 'app:auth:');
+ * ```php
+ * // illustrative: needs a running Redis server and the redis extension
+ * use KaririCode\Authenticator\Core\Security\AccountLockout;
+ * use KaririCode\Authenticator\Integration\RedisCounterStore;
+ *
+ * $redis = new \Redis();
+ * $redis->connect('127.0.0.1');
+ * $counters = new RedisCounterStore($redis, prefix: 'shop:auth:');
+ *
+ * $lockout = new AccountLockout($counters);
+ * $lockout->recordFailure('ana@example.com');   // counted by every process of the shop
+ * ```
  *
  * References: ADR-012; Redis INCRBY, EXPIRE and MULTI.
  *

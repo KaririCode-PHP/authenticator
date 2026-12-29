@@ -24,9 +24,35 @@ namespace KaririCode\Authenticator\ValueObject;
  *
  * Example:
  *
- *     $pending = $social->begin('google');
- *     $session->set('social', $pending);
- *     return $redirect($pending->url);
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $google = new class implements SocialProvider {
+ *     public function name(): string { return 'google'; }
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return "https://accounts.example/auth?state={$state}&code_challenge={$codeChallenge}";
+ *     }
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         return new ExternalIdentity('google', '1001');
+ *     }
+ * };
+ * $accounts = new class implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount { return null; }
+ *     public function register(ExternalIdentity $identity): ?UserAccount { return null; }
+ * };
+ *
+ * $pending = (new SocialLogin($accounts, null, $google))->begin('google');
+ *
+ * // keep $pending in the server-side session and redirect the browser to its url
+ * assert(str_contains($pending->url, "state={$pending->state}"));
+ * assert(!str_contains($pending->url, $pending->codeVerifier));
+ * ```
  *
  * References: ADR-012; RFC 7636 (PKCE); RFC 9700 §2.1 (CSRF and PKCE).
  *

@@ -27,7 +27,23 @@ use KaririCode\Authenticator\Contract\CredentialExtractor;
  *
  * Example:
  *
- *     $extractor = new ChainExtractor(new HttpCredentialExtractor(), new MetadataCredentialExtractor());
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Extractor\ChainExtractor;
+ * use KaririCode\Authenticator\Core\Extractor\HandshakeCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $extractor = new ChainExtractor(
+ *     new HttpCredentialExtractor(),
+ *     new HandshakeCredentialExtractor(),
+ * );
+ *
+ * $handshake = ['Authorization' => 'Bearer kat_9b1d4e'];   // not a PSR-7 request
+ * $credential = $extractor->extract($handshake);
+ *
+ * assert($credential instanceof BearerToken && $credential->token === 'kat_9b1d4e');
+ * ```
  *
  * References: ADR-002.
  *

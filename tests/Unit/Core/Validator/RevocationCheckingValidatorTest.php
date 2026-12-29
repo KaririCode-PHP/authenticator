@@ -15,6 +15,7 @@ use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -23,6 +24,7 @@ final class RevocationCheckingValidatorTest extends TestCase
     private const int NOW = 1_800_000_000;
 
     #[Test]
+    #[Group('fail-closed')]
     public function revokedTokenIsRejected(): void
     {
         $result = $this->validator(revokedIds: ['jti-1'])->validate($this->token(['jti' => 'jti-1']));
@@ -32,6 +34,7 @@ final class RevocationCheckingValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function tokensIssuedBeforeASubjectCutOffAreRejected(): void
     {
         $validator = $this->validator(cutOffs: ['user-1' => self::NOW - 10]);
@@ -41,6 +44,7 @@ final class RevocationCheckingValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function revocationChecksNeedJtiAndIat(): void
     {
         $result = $this->validator()->validate($this->token(['jti' => null, 'iat' => null]));
@@ -49,6 +53,7 @@ final class RevocationCheckingValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function failuresOfTheInnerValidatorPassThrough(): void
     {
         $forged = new BearerToken(Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], str_repeat('z', 64)));

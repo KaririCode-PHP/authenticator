@@ -36,9 +36,23 @@ use KaririCode\Authenticator\ValueObject\AuthToken;
  *
  * Example:
  *
- *     $link = $purposes->issue(TokenType::LoginLink, 'u-42', 900);
- *     $result = $purposes->consume($tokenFromUrl, TokenType::LoginLink);
- *     $result->valid ? $result->claims['sub'] : $result->reason;
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Token\PurposeTokens;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $purposes = new PurposeTokens(
+ *     new JwtIssuer(new HmacJwtSigner(random_bytes(32)), 'https://auth.example.com', 'web'),
+ *     new RevocationStore(new InMemoryCounterStore()),
+ * );
+ * $link = $purposes->issue(TokenType::LoginLink, 'u-42', lifetimeSeconds: 900);
+ *
+ * assert($purposes->consume($link->value, TokenType::LoginLink)->valid);
+ * assert(!$purposes->consume($link->value, TokenType::LoginLink)->valid);   // used up
+ * ```
  *
  * References: ADR-003, ADR-008, ADR-012; OWASP Forgot Password Cheat Sheet.
  *

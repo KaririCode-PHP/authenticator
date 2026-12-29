@@ -30,7 +30,34 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  *
  * Example:
  *
- *     $providers = new ProviderRegistry(new PasswordProvider($users, $hasher));
+ * ```php
+ * use KaririCode\Authenticator\Contract\LoginProvider;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\ProviderRegistry;
+ * use KaririCode\Authenticator\Core\Result\LoginResult;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Exception\LoginDeniedException;
+ * use KaririCode\Authenticator\ValueObject\Credentials;
+ *
+ * $sso = new class () implements LoginProvider {
+ *     public function key(): string
+ *     {
+ *         return 'sso-ticket';
+ *     }
+ *
+ *     public function login(Credentials $credentials): LoginResult
+ *     {
+ *         return $credentials->secret === 'ticket-8812'
+ *             ? LoginResult::succeeded(new Identity('u-42', AuthenticationScheme::Federated))
+ *             : LoginResult::failed(LoginDeniedException::invalidCredentials());
+ *     }
+ * };
+ * $providers = new ProviderRegistry($sso);
+ *
+ * $credentials = new Credentials('ana@example.com', 'ticket-8812', provider: 'sso-ticket');
+ *
+ * assert($providers->find('sso-ticket')?->login($credentials)->isSuccess() === true);
+ * ```
  *
  * References: ADR-012; OWASP Authentication Cheat Sheet (authentication
  * responses); CWE-204; CWE-208.

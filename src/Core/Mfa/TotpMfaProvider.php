@@ -27,8 +27,45 @@ use KaririCode\Authenticator\Enum\MfaMethod;
  *
  * Example:
  *
- *     $totp = new TotpMfaProvider($secrets, new TotpVerifier($counters));
- *     $totp->verify('u-42', $code);
+ * ```php
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\Totp;
+ * use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ * use Psr\Clock\ClockInterface;
+ *
+ * $secrets = new class () implements TotpSecretStore {
+ *     private array $secrets = [];
+ *
+ *     public function find(string $subject): ?string
+ *     {
+ *         return $this->secrets[$subject] ?? null;
+ *     }
+ *
+ *     public function save(string $subject, string $secret): void
+ *     {
+ *         $this->secrets[$subject] = $secret;
+ *     }
+ *
+ *     public function delete(string $subject): void
+ *     {
+ *         unset($this->secrets[$subject]);
+ *     }
+ * };
+ * $clock = new class () implements ClockInterface {
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('2026-12-01 12:00:00 UTC');
+ *     }
+ * };
+ * $key = random_bytes(20);
+ * $secrets->save('u-42', Base32::encode($key));
+ * $totp = new TotpMfaProvider($secrets, new TotpVerifier(new InMemoryCounterStore(), $clock));
+ *
+ * assert($totp->verify('u-42', Totp::at($key, $clock->now()->getTimestamp())));
+ * ```
  *
  * References: ADR-012; RFC 6238.
  *

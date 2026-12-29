@@ -23,9 +23,13 @@ namespace KaririCode\Authenticator\Core\Mfa;
  *
  * Example:
  *
- *     Base32::encode('foobar');      // 'MZXW6YTBOI'
- *     Base32::decode('mzxw6ytboi='); // 'foobar'
- *     Base32::decode('MZ1W');        // null
+ * ```php
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ *
+ * assert(Base32::encode('foobar') === 'MZXW6YTBOI');
+ * assert(Base32::decode('mzxw6ytboi=') === 'foobar');
+ * assert(Base32::decode('MZ1W') === null);   // "1" is not in the alphabet
+ * ```
  *
  * References: ADR-012; RFC 4648 §6.
  *

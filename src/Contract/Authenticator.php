@@ -29,10 +29,25 @@ use KaririCode\Authenticator\Core\Result\AuthenticationResult;
  *
  * Example:
  *
- *     $result = $authenticator->authenticate($psrRequest);
- *     if ($result->authenticated) {
- *         $result->identity->subject;
- *     }
+ * ```php
+ * use KaririCode\Authenticator\AuthenticationPipeline;
+ * use KaririCode\Authenticator\Core\Extractor\HttpCredentialExtractor;
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Core\Validator\BasicValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use Nyholm\Psr7\ServerRequest;
+ *
+ * $authenticator = new AuthenticationPipeline(
+ *     new HttpCredentialExtractor(),
+ *     BasicValidator::fromHashMap(['ana' => ['hash' => password_hash('s3cret', PASSWORD_DEFAULT)]]),
+ *     new ClaimsIdentityProvider(),
+ * );
+ *
+ * $header = 'Basic ' . base64_encode('ana:wrong');
+ * $result = $authenticator->authenticate(new ServerRequest('GET', '/', ['Authorization' => $header]));
+ *
+ * assert($result->reason === FailureReason::InvalidCredentials);
+ * ```
  *
  * References: ADR-001; RFC 9110 §11.
  *

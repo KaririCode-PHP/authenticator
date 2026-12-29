@@ -39,8 +39,28 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $extractor = new MetadataCredentialExtractor(trustCertificateMetadata: true);
- *     $credential = $extractor->extract($grpcRequest);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Extractor\MetadataCredentialExtractor;
+ *
+ * $call = new class () {
+ *     public object $metadata;
+ *
+ *     public function __construct()
+ *     {
+ *         $this->metadata = new class () {
+ *             public function get(string $key): ?string
+ *             {
+ *                 return $key === 'authorization' ? 'Bearer kat_9b1d4e' : null;
+ *             }
+ *         };
+ *     }
+ * };
+ *
+ * $credential = (new MetadataCredentialExtractor())->extract($call);
+ *
+ * assert($credential instanceof BearerToken && $credential->token === 'kat_9b1d4e');
+ * ```
  *
  * References: ADR-002; ADR-007.
  *

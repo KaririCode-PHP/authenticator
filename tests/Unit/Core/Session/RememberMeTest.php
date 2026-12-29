@@ -7,6 +7,7 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Session;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Security\RevocationStore;
 use KaririCode\Authenticator\Core\Session\RememberMe;
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
@@ -19,6 +20,7 @@ use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\RememberMePolicy;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -98,6 +100,7 @@ final class RememberMeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function replacedTokenComingBackAfterTheGracePeriodRevokesTheFamily(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
@@ -111,6 +114,7 @@ final class RememberMeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function repeatedReplaysCannotStretchTheGracePeriod(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;
@@ -144,7 +148,7 @@ final class RememberMeTest extends TestCase
 
         $rememberMe->restore($first);
 
-        self::assertSame([3600], $counters->ttls);
+        self::assertSame([3600 + JwtValidationPolicy::MAX_CLOCK_SKEW], $counters->ttls);
     }
 
     #[Test]
@@ -159,6 +163,7 @@ final class RememberMeTest extends TestCase
 
     #[DataProvider('malformed')]
     #[Test]
+    #[Group('fail-closed')]
     public function malformedTokenIsRefusedBeforeAnyLookup(string $token): void
     {
         $storage = new LaxStorage();
@@ -187,6 +192,7 @@ final class RememberMeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function revokedFamilyRefusesEvenALiveToken(): void
     {
         $first = $this->rememberMe->issue(self::identity())->value;

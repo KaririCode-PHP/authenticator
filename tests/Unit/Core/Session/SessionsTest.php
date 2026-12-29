@@ -13,6 +13,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\SessionPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -64,6 +65,7 @@ final class SessionsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function sessionEndsAtTheAbsoluteTimeout(): void
     {
         $token = $this->sessions->start(self::identity())->value;
@@ -77,6 +79,7 @@ final class SessionsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function resumeAcceptsSessionTokensOnly(): void
     {
         $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));
@@ -104,6 +107,7 @@ final class SessionsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function regenerateAcceptsSessionTokensOnly(): void
     {
         $this->storage->store(hash('sha256', 'krm_other'), self::identity([Sessions::STARTED_CLAIM => self::NOW]), self::at(600));

@@ -30,9 +30,32 @@ use KaririCode\Contract\Security\Identity;
  *
  * Example:
  *
- *     $authenticator = new ContextPublishingAuthenticator($pipeline, $context);
- *     $authenticator->authenticate($request);
- *     $identity = $context->find(\KaririCode\Contract\Security\Identity::class); // authorization, guards
+ * ```php
+ * use KaririCode\Authenticator\Contract\Authenticator;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Result\AuthenticationResult;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\ContextPublishingAuthenticator;
+ * use KaririCode\Contract\Context\ContextStorage;
+ *
+ * $context = new class implements ContextStorage {
+ *     private array $values = [];
+ *     public function store(string $type, object $value): void { $this->values[$type] = $value; }
+ *     public function find(string $type): ?object { return $this->values[$type] ?? null; }
+ *     public function clear(): void { $this->values = []; }
+ * };
+ * $inner = new class implements Authenticator {
+ *     public function authenticate(mixed $source): AuthenticationResult
+ *     {
+ *         return AuthenticationResult::success(new Identity('u-42', AuthenticationScheme::Bearer));
+ *     }
+ * };
+ *
+ * (new ContextPublishingAuthenticator($inner, $context))->authenticate('the request');
+ *
+ * // authorization and guards read the caller by contract
+ * assert($context->find(KaririCode\Contract\Security\Identity::class)?->subject === 'u-42');
+ * ```
  *
  * References: ADR-009; kariricode/contract 2.11.0 ADR-005 (ContextStorage);
  * Spec v4.3.3 §12.

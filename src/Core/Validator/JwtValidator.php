@@ -15,7 +15,8 @@ use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use Psr\Clock\ClockInterface;
 
 /**
- * Verifies compact-serialized JWS tokens (JWT) and their claims.
+ * Accepts a JWT only when a key you configured signed it and its claims meet
+ * your policy.
  *
  * ARFA 1.3 P4 (Protocol Agnosticism): validates bearer tokens whatever
  * protocol carried them.
@@ -28,9 +29,10 @@ use Psr\Clock\ClockInterface;
  *   1. JOSE header: `alg`/`kid` are strings, no `crit` (RFC 7515 §4.1.11),
  *      `alg` in the allowlist, `typ` when the policy requires one
  *   2. key by `kid`, then "default", then the only key configured
- *   3. key/algorithm binding — HS* never with a PEM key and at least as
- *      long as the hash (RFC 7518 §3.2); RS* only with RSA ≥ 2048 bits
- *      (§3.3); ES* only with an EC key on the algorithm's curve (§3.4).
+ *   3. key/algorithm binding — HS* never with PEM text or a file:// path
+ *      (ADR-017), and at least as long as the hash (RFC 7518 §3.2); RS* only
+ *      with RSA ≥ 2048 bits (§3.3); ES* only with an EC key on the
+ *      algorithm's curve (§3.4).
  *      This is the "additional control against key confusion" ASVS 5.0
  *      9.1.2 asks for when symmetric and asymmetric algorithms are mixed,
  *      and RFC 8725 §3.1's "each key used with exactly one algorithm".
@@ -40,8 +42,9 @@ use Psr\Clock\ClockInterface;
  *      ASVS 5.0 9.2.1), iss, aud allowlist (ASVS 5.0 9.2.3)
  *   6. jti replay check when a ReplayGuard is configured
  *
- * Preconditions: keys come only from configuration; the jku, x5u and jwk
- * headers are ignored.
+ * Preconditions: at least one key, none empty. The issuer, the audience and
+ * the token type are checked only when the policy names them: name them
+ * whenever the issuer also signs tokens for other services.
  *
  * Thread-safety: immutable; state lives in the optional ReplayGuard.
  *
@@ -49,14 +52,29 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $validator = new JwtValidator(
- *         keys: ['2026-01' => $publicKeyPem],
- *         policy: new JwtValidationPolicy(allowedAlgorithms: ['ES256'], audiences: ['orders-api']),
- *         replayGuard: new InMemoryReplayGuard(),
- *     );
- *     $result = $validator->validate(new BearerToken($jwt));
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Core\Validator\JwtValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use KaririCode\Authenticator\Enum\TokenType;
  *
- * References: ADR-004; ADR-005; RFC 7515–7519; RFC 8725; OWASP ASVS 5.0 V9.
+ * $secret = str_repeat('k', 32);
+ * $issuer = new JwtIssuer(new HmacJwtSigner($secret), 'https://auth.example.com', 'orders-api');
+ * $jwt = $issuer->issue(TokenType::Jwt, 'u-42', [], 900)->value;
+ *
+ * $validator = new JwtValidator(
+ *     keys: ['default' => $secret],
+ *     policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['billing-api']),
+ * );
+ * $result = $validator->validate(new BearerToken($jwt));
+ *
+ * assert($result->reason === FailureReason::InvalidAudience);
+ * ```
+ *
+ * References: ADR-004; ADR-005; ADR-017; RFC 7515–7519; RFC 8725; OWASP ASVS 5.0 V9.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725
  * @see https://www.rfc-editor.org/rfc/rfc7518#section-3
@@ -89,6 +107,9 @@ final readonly class JwtValidator implements TokenValidator
 
     /** Replay TTL for tokens without exp (only reachable when exp is optional). */
     private const int DEFAULT_REPLAY_TTL = 3600;
+
+    /** The longest replay TTL, 100 years: an exp beyond the integers must not wrap to a short one. */
+    private const float MAX_REPLAY_TTL = 3_155_760_000.0;
 
     /**
      * @param array<array-key, string> $keys  kid => HMAC secret or PEM public key;
@@ -228,8 +249,8 @@ final readonly class JwtValidator implements TokenValidator
 
     private static function checkHmac(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult
     {
-        if (str_contains($key, '-----BEGIN')) {
-            return self::keyRejected($algorithm, 'a PEM key can never be an HMAC secret');
+        if (self::isPublicKey($key)) {
+            return self::keyRejected($algorithm, 'neither PEM text nor a file:// path is an HMAC secret');
         }
 
         $minimum = self::HMAC_MIN_KEY_BYTES[$algorithm];
@@ -242,6 +263,12 @@ final readonly class JwtValidator implements TokenValidator
         return hash_equals($expected, $signature)
             ? null
             : ValidationResult::failure(FailureReason::InvalidSignature, 'Signature mismatch');
+    }
+
+    /** PEM text, or a file:// path, from which OpenSSL reads a key: neither is a secret, whether or not the file is there (ADR-017). */
+    private static function isPublicKey(string $key): bool
+    {
+        return str_contains($key, '-----BEGIN') || str_starts_with($key, 'file://');
     }
 
     private static function checkAsymmetric(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult
@@ -408,7 +435,7 @@ final readonly class JwtValidator implements TokenValidator
         }
 
         $ttl = isset($claims['exp']) && (is_int($claims['exp']) || is_float($claims['exp']))
-            ? (int) ceil((float) $claims['exp'] + (float) $this->policy->clockSkew - (float) $now)
+            ? (int) min(self::MAX_REPLAY_TTL, ceil((float) $claims['exp'] + (float) $this->policy->clockSkew - (float) $now))
             : self::DEFAULT_REPLAY_TTL;
 
         return $this->replayGuard->consume($tokenId, max(1, $ttl))

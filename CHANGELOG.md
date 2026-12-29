@@ -3,6 +3,71 @@
 All notable changes to this package are documented here. Format: Keep a
 Changelog; versioning: Semantic Versioning.
 
+## [Unreleased]
+
+## [7.2.1] - 2026-12-29
+
+### Security
+
+- A revoked or used token stays refused through the clock skew of the
+  validators. Before, `RevocationStore` forgot it at its `exp`, and for the
+  clock skew after that (30 seconds by default) a revoked access token, a used
+  password reset or login link, and a revoked or rotated refresh token were
+  accepted again; the refresh token gave a new pair. Update soon if you use
+  `JwtTokens` or `PurposeTokens`. Revocations now stay in the counter store
+  300 seconds longer, and at most 100 years. If you wrote your own
+  `RevocationList`, keep a revoked token until its `exp` plus the clock skew
+  as well.
+- With a `ReplayGuard`, a token whose `exp` is beyond the integers is used once
+  as any other; before, `JwtValidator` told the guard to forget it after a
+  second. `InMemoryReplayGuard` no longer fails with a `TypeError` on such a
+  lifetime.
+- `JwtValidator` refuses every HS* token when the configured key is a `file://`
+  path, as it does for PEM text; before, the text of the path worked as the
+  secret. This is an exception to the [compatibility promise](README.md#compatibility),
+  for security ([ADR-017](docs/adr/ADR-017-a-path-is-no-secret.md)). If you
+  configured the path of a file that holds the HMAC secret, pass the content of
+  the file to the signer and to the validators: the library never read the file.
+  `HmacJwtSigner` still signs with the text of the path, but every token signed
+  with it is refused, so your users log in again.
+
+### Fixed
+
+- Composer requires `ext-mbstring`: the login identifier, the password policy
+  and the diagnostic text call it, so an installation without it failed at run
+  time.
+
+### Changed
+
+- A `CounterStore` that you wrote now receives lifetimes above 30 days:
+  `revokeAll()` and the revocation of a token family ask for 30 days and 300
+  seconds (2,592,300). Memcached reads a number above 30 days as a date, so a
+  store that hands the seconds on to it would lose these revocations at once:
+  give it `time() + $ttlSeconds`. `RedisCounterStore` and
+  `InMemoryCounterStore` need no change.
+- The tests that refuse a hostile credential form the group `fail-closed`, and
+  `composer security` runs it.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256. Applications are not
+  affected.
+
+### Documentation
+
+- The README opens with what the library is for, its use cases and its
+  feature families (Specification 4.11.0 §17.2, E-101). Its
+  [limits](README.md#limits) say what needs Redis or a store of your own.
+- The docblock of every public type has an example that CI runs. Those of
+  `RedisCounterStore` and `RedisOpaqueTokenStorage` need a server and are only
+  shown.
+- [SECURITY.md](SECURITY.md) sets a target in days for the correction of a
+  vulnerability, by severity (ASVS 5.0 V15.1.1).
+- `ReplayDetectedException::$tokenId` and
+  `UnsupportedTokenAlgorithmException::$algorithm` are documented as they are:
+  null when the library raises the failure.
+- The gRPC example passes the interceptor to the constructor of
+  `InterceptorPipeline`, which has no `pipe()`.
+
 ## [7.2.0] - 2026-12-21
 
 Fixes from a review of every source file, and signing key rotation

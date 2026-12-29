@@ -15,7 +15,9 @@ use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
 use KaririCode\Authenticator\Exception\NoSigningKeysException;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\Jwt;
+use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -136,6 +138,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsUnknownKidWithMultipleKeys(): void
     {
         $validator = $this->validator(['a' => Jwt::SECRET, 'b' => str_repeat('b', 40)], new JwtValidationPolicy(allowedAlgorithms: ['HS256']));
@@ -145,6 +148,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function keysNamedInTheHeaderAreIgnored(): void
     {
         $attackerSecret = str_repeat('e', 32);
@@ -158,6 +162,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectedHeaderValuesAreNotRepeated(): void
     {
         $forged = "HS256\n[2026-12-07] login.succeeded admin";
@@ -176,18 +181,21 @@ final class JwtValidatorTest extends TestCase
     // ── Malformed input ──────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedTokenWrongSegmentCount(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken('a.b'))->reason);
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedTokenInvalidBase64Header(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new BearerToken('!!!.eyJ9.sig'))->reason);
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedTokenMissingAlgInHeader(): void
     {
         $token = Jwt::raw(['typ' => 'JWT'], ['sub' => 'u']);
@@ -196,6 +204,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsHeaderThatIsAJsonList(): void
     {
         $token = Jwt::b64('["HS256"]') . '.' . Jwt::b64('{}') . '.c2ln';
@@ -204,6 +213,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsPaddedOrNonCanonicalBase64Url(): void
     {
         [$header, $payload, $signature] = explode('.', $this->token(['sub' => 'u'])->token);
@@ -213,6 +223,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function validateNonBearerReturnsMalformed(): void
     {
         self::assertSame(FailureReason::MalformedCredential, $this->hs256()->validate(new ApiKeyCredential('key'))->reason);
@@ -221,6 +232,7 @@ final class JwtValidatorTest extends TestCase
     // ── Algorithm allowlist ──────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsNoneAlgorithm(): void
     {
         $token = Jwt::raw(['alg' => 'none'], ['sub' => 'admin', 'exp' => self::NOW + 60], '');
@@ -230,6 +242,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsAlgorithmNotInAllowlist(): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], alg: 'HS512');
@@ -240,6 +253,7 @@ final class JwtValidatorTest extends TestCase
     // ── Signature ────────────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsInvalidSignature(): void
     {
         $token = Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], str_repeat('w', 40));
@@ -248,6 +262,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsTamperedPayload(): void
     {
         [$header, , $signature] = explode('.', $this->token(['sub' => 'user'])->token);
@@ -261,6 +276,7 @@ final class JwtValidatorTest extends TestCase
     // ── Temporal claims ──────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsExpiredToken(): void
     {
         $result = $this->hs256()->validate($this->token(['sub' => 'u', 'exp' => self::NOW - 100]));
@@ -275,6 +291,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsNotYetValidToken(): void
     {
         $result = $this->hs256()->validate($this->token(['sub' => 'u', 'nbf' => self::NOW + 100]));
@@ -300,6 +317,7 @@ final class JwtValidatorTest extends TestCase
     // ── Issuer / audience / type ─────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsWrongIssuer(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], issuer: 'auth.example.com'));
@@ -316,6 +334,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsWrongAudience(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['my-api']));
@@ -324,6 +343,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsMissingAudienceWhenRequired(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], audiences: ['my-api']));
@@ -357,6 +377,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function explicitTypingRejectsOtherTyp(): void
     {
         $validator = $this->validator(policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], tokenType: 'at+jwt'));
@@ -367,6 +388,7 @@ final class JwtValidatorTest extends TestCase
     // ── Replay ───────────────────────────────────────────────────────────
 
     #[Test]
+    #[Group('fail-closed')]
     public function replayDetectionRejectsSecondUse(): void
     {
         $validator = $this->validator(replayGuard: new InMemoryReplayGuard(new FrozenClock(self::NOW)));
@@ -459,6 +481,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function asymmetricAlgorithmsRejectKeysThatAreNotPemPublicKeys(): void
     {
         $result = $this->validator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['RS256']))
@@ -469,6 +492,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rsaAlgorithmsRejectEcKeys(): void
     {
         $result = $this->validator(['default' => Jwt::ecKeyPair('prime256v1')['public']], new JwtValidationPolicy(allowedAlgorithms: ['RS256']))
@@ -479,6 +503,7 @@ final class JwtValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function nonCanonicalSignatureEncodingIsRejected(): void
     {
         [$header, $payload, $signature] = explode('.', $this->token(['sub' => 'u'])->token);
@@ -507,6 +532,7 @@ final class JwtValidatorTest extends TestCase
      */
     #[DataProvider('invalidTokenIds')]
     #[Test]
+    #[Group('fail-closed')]
     public function replayProtectionRequiresAStringJti(mixed $tokenId): void
     {
         $validator = $this->validator(replayGuard: new InMemoryReplayGuard(new FrozenClock(self::NOW)));
@@ -524,6 +550,7 @@ final class JwtValidatorTest extends TestCase
 
     /** ADR-005, ADR-016: a token without a jti cannot be told from its replay. */
     #[Test]
+    #[Group('fail-closed')]
     public function replayProtectionRefusesATokenWithoutAJti(): void
     {
         $guard = new InMemoryReplayGuard(new FrozenClock(self::NOW));
@@ -559,10 +586,70 @@ final class JwtValidatorTest extends TestCase
         self::assertSame([130, 130, 3600, 1], $guard->ttls);
     }
 
+    /** An exp beyond the integers must not shorten the memory of the guard. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aTokenWithAnExtremeExpirationIsUsedOnce(): void
+    {
+        foreach (['1e300', '1e400', '9223372036854775807'] as $expiration) {
+            $clock = new SteppingClock(self::NOW);
+            $validator = new JwtValidator(['default' => Jwt::SECRET], new JwtValidationPolicy(allowedAlgorithms: ['HS256']), new InMemoryReplayGuard($clock), $clock);
+            $input = Jwt::b64('{"alg":"HS256","typ":"JWT"}') . '.' . Jwt::b64('{"sub":"u","jti":"extreme","exp":' . $expiration . '}');
+            $token = new BearerToken($input . '.' . Jwt::b64(hash_hmac('sha256', $input, Jwt::SECRET, true)));
+
+            self::assertTrue($validator->validate($token)->valid);
+            $clock->advance(365 * 86400);
+            self::assertSame(FailureReason::ReplayDetected, $validator->validate($token)->reason, "exp {$expiration}");
+        }
+    }
+
     // ── Keys and the order of the checks ─────────────────────────────────
+
+    /** RFC 8725 §3.1: OpenSSL reads a key from a file:// path, so the text of the path is no secret, also while the file is missing. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function thePathOfAKeyFileIsNeverAnHmacSecret(): void
+    {
+        $pair = Jwt::rsaKeyPair();
+        $file = (string) tempnam(sys_get_temp_dir(), 'kariricode-public-key');
+        file_put_contents($file, $pair['public']);
+
+        try {
+            $validator = $this->validator(['default' => 'file://' . $file], new JwtValidationPolicy(allowedAlgorithms: ['RS256', 'HS256']));
+            $claims = ['sub' => 'admin', 'exp' => self::NOW + 60];
+            $genuine = $validator->validate(new BearerToken(Jwt::asymmetric($claims, $pair['private'], 'RS256')));
+            $forged = [$validator->validate(new BearerToken(Jwt::hmac($claims, 'file://' . $file)))];
+        } finally {
+            unlink($file);
+        }
+
+        $forged[] = $validator->validate(new BearerToken(Jwt::hmac($claims, 'file://' . $file)));
+        self::assertTrue($genuine->valid);
+        foreach ($forged as $result) {
+            self::assertSame([FailureReason::InvalidSignature, 'Key rejected for HS256: neither PEM text nor a file:// path is an HMAC secret (RFC 8725 §3.1)'], [$result->reason, $result->detail]);
+        }
+    }
+
+    /** ADR-017: a key is a path when it starts with file://, relative ones too, and PEM text also when a comment stands before it. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyTheStartOfAKeyTellsAPathFromASecret(): void
+    {
+        $refused = ['file://keys/public-key-of-the-issuer.pem', "Key of the issuer\n" . Jwt::rsaKeyPair()['public']];
+        $secret = 'a secret with file:// after its start';
+
+        $verdicts = array_map(
+            fn(string $key): bool => $this->validator(['default' => $key], new JwtValidationPolicy(allowedAlgorithms: ['HS256']))
+                ->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], $key)))->valid,
+            [...$refused, $secret],
+        );
+
+        self::assertSame([false, false, true], $verdicts);
+    }
 
     /** RFC 7518 §3.3: a verification key below 2048 bits is refused. */
     #[Test]
+    #[Group('fail-closed')]
     public function aWeakRsaVerificationKeyIsRefused(): void
     {
         $pair = Jwt::rsaKeyPair(1024);
@@ -575,6 +662,7 @@ final class JwtValidatorTest extends TestCase
 
     /** RFC 7518 §3.4: an ES256 token is never checked with an RSA key. */
     #[Test]
+    #[Group('fail-closed')]
     public function anRsaKeyCannotVerifyAnEcdsaToken(): void
     {
         $rsa = Jwt::rsaKeyPair();
@@ -595,6 +683,7 @@ final class JwtValidatorTest extends TestCase
      */
     #[DataProvider('tokensThatBreakTwoRules')]
     #[Test]
+    #[Group('fail-closed')]
     public function theFirstRuleATokenBreaksIsTheOneReported(array $claims, FailureReason $reason): void
     {
         $guard = new class implements ReplayGuard {

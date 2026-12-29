@@ -27,8 +27,17 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $counters = new InMemoryCounterStore();
- *     $counters->increment('k', 1, 60); // 1
+ * ```php
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $counters = new InMemoryCounterStore();
+ * $counters->increment('orders.u-42', 1, ttlSeconds: 60);
+ *
+ * assert($counters->increment('orders.u-42', 2, ttlSeconds: 60) === 3);
+ *
+ * $counters->delete('orders.u-42');
+ * assert($counters->get('orders.u-42') === 0);
+ * ```
  *
  * References: ADR-012, ADR-016.
  *

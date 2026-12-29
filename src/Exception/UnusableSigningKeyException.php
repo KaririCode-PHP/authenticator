@@ -25,8 +25,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new OpenSslJwtSigner($rsa1024Pem, 'RS256', 'k1');
- *     // UnusableSigningKeyException 8883; $e->algorithm === 'RS256'
+ * ```php
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
+ *
+ * try {
+ *     new HmacJwtSigner('short', 'HS256');
+ * } catch (UnusableSigningKeyException $refused) {
+ *     assert($refused->getCode() === 8883);
+ *     assert($refused->algorithm === 'HS256' && $refused->minimum === 32);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 7518 §3.3.
  *

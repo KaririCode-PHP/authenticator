@@ -23,8 +23,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
+ *
+ * try {
  *     new JwtValidationPolicy(allowedAlgorithms: ['none']);
- *     // UnsupportedSigningAlgorithmException 8402; $e->algorithm === 'none'
+ * } catch (UnsupportedSigningAlgorithmException $refused) {
+ *     assert($refused->getCode() === 8402);
+ *     assert($refused->algorithm === 'none' && in_array('RS256', $refused->supported, true));
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 8725 §3.1.
  *

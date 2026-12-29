@@ -26,9 +26,20 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $provider = new ClaimsIdentityProvider(rolesClaim: 'permissions');
- *     $identity = $provider->resolve(['sub' => 'u1', 'scope' => 'read write'], AuthenticationScheme::Bearer);
- *     $identity?->scopes; // ['read', 'write']
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\ClaimsIdentityProvider;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ *
+ * $provider = new ClaimsIdentityProvider(rolesClaim: 'permissions');
+ *
+ * $identity = $provider->resolve(
+ *     ['sub' => 'u-42', 'permissions' => ['refund'], 'scope' => 'orders:read orders:write'],
+ *     AuthenticationScheme::Bearer,
+ * );
+ *
+ * assert($identity?->hasRole('refund') === true);
+ * assert($identity->scopes === ['orders:read', 'orders:write']);
+ * ```
  *
  * References: ADR-001; RFC 8693 §4.2.
  *

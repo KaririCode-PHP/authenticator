@@ -26,6 +26,7 @@ use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -106,6 +107,7 @@ final class SecondFactorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unknownChallengeIsRefused(): void
     {
         self::assertContextExpired($this->secondFactor->complete('kmc_' . str_repeat('0', 64), MfaMethod::Totp, '123456'));
@@ -115,6 +117,7 @@ final class SecondFactorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function methodMustBeOfferedAndEnrolled(): void
     {
         $token = $this->challenge();
@@ -125,6 +128,7 @@ final class SecondFactorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function wrongCodesLockTheSecondFactor(): void
     {
         $token = $this->challenge();
@@ -154,6 +158,7 @@ final class SecondFactorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function challengeFinishedConcurrentlyIsRefused(): void
     {
         $token = '';

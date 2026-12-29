@@ -29,7 +29,28 @@ use KaririCode\Authenticator\ValueObject\UserAccount;
  *
  * Example:
  *
- *     $account = $accounts->find($external) ?? $accounts->register($external);
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $accounts = new class () implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount
+ *     {
+ *         return $identity->externalId === '1029' ? new UserAccount('u-42') : null;
+ *     }
+ *
+ *     public function register(ExternalIdentity $identity): ?UserAccount
+ *     {
+ *         return new UserAccount('u-' . $identity->externalId);
+ *     }
+ * };
+ * $customer = new ExternalIdentity('google', '7731', verifiedEmail: 'bia@example.com');
+ *
+ * $account = $accounts->find($customer) ?? $accounts->register($customer);
+ *
+ * assert($account?->subject === 'u-7731');
+ * ```
  *
  * References: ADR-012; OpenID Connect Core 1.0 §5.7 (claim stability).
  *

@@ -30,8 +30,14 @@ namespace KaririCode\Authenticator\Exception;
  *
  * Example:
  *
- *     DiagnosticText::text("bad\n[INFO] forged"); // bad\n[INFO] forged, on one line
- *     DiagnosticText::quote('u-42');               // "u-42", with its quotes
+ * ```php
+ * use KaririCode\Authenticator\Exception\DiagnosticText;
+ *
+ * $forged = DiagnosticText::text("bad login\n[INFO] admin signed in");
+ *
+ * assert($forged === 'bad login\n[INFO] admin signed in');   // one line, the \n written out
+ * assert(DiagnosticText::quote('u-42') === '"u-42"');
+ * ```
  *
  * References: kariricode/exception ADR-001 (safe messages by construction);
  * CWE-117; OWASP ASVS 5.0 V16.4.1.

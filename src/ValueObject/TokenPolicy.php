@@ -26,7 +26,23 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
  *
  * Example:
  *
- *     new TokenPolicy(accessSeconds: 900, refreshSeconds: 604800, copiedClaims: ['tid', 'email', 'auth_time', 'name']);
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ * use KaririCode\Authenticator\ValueObject\TokenPolicy;
+ *
+ * $policy = new TokenPolicy(
+ *     accessSeconds: 300,
+ *     refreshSeconds: 604_800,
+ *     copiedClaims: ['tid', 'email', 'auth_time', 'name'],
+ * );
+ * $tokens = new OpaqueTokens(new InMemoryOpaqueTokenStorage(), $policy);
+ * $pair = $tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * assert($pair->accessToken->remainingSeconds(new DateTimeImmutable()) <= 300);
+ * ```
  *
  * References: ADR-012; RFC 9068 §2.2 (claims of a JWT access token).
  *

@@ -25,8 +25,22 @@ use KaririCode\Authenticator\ValueObject\TokenPair;
  *
  * Example:
  *
- *     $result = $tokens->refresh($refreshToken);
- *     $result->tokens ?? throw $result->failure;
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $tokens = new OpaqueTokens(new InMemoryOpaqueTokenStorage());
+ * $pair = $tokens->issuePair($ana);
+ *
+ * $first = $tokens->refresh($pair->refreshToken->value);
+ * $second = $tokens->refresh($pair->refreshToken->value);
+ *
+ * assert($first->isSuccess() && $first->tokens !== null);
+ * assert(!$second->isSuccess() && $second->failure !== null);
+ * ```
  *
  * References: ADR-006, ADR-012; RFC 9700 §4.14.2 (refresh token rotation).
  *

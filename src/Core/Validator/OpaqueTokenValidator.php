@@ -33,8 +33,23 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Example:
  *
- *     $validator = $opaqueTokens->accessTokenValidator();
- *     $validator->validate(new BearerToken('kat_…'))->claims['sub'];
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Core\Validator\OpaqueTokenValidator;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $storage = new InMemoryOpaqueTokenStorage();
+ * $tokens = new OpaqueTokens($storage);
+ * $pair = $tokens->issuePair(new Identity('u-42', AuthenticationScheme::Password));
+ *
+ * $validator = new OpaqueTokenValidator($storage);
+ * $result = $validator->validate(new BearerToken($pair->accessToken->value));
+ *
+ * assert($result->claims['sub'] === 'u-42');
+ * ```
  *
  * References: ADR-012; RFC 6750 §2.1.
  *

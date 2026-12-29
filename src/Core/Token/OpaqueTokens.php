@@ -38,8 +38,20 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $tokens = new OpaqueTokens($storage);
- *     $pair = $tokens->issuePair($identity);  // "kat_…" and "krt_…"
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Token\OpaqueTokens;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $tokens = new OpaqueTokens(new InMemoryOpaqueTokenStorage());
+ *
+ * $pair = $tokens->issuePair($ana);
+ *
+ * assert(str_starts_with($pair->accessToken->value, 'kat_'));
+ * assert(str_starts_with($pair->refreshToken->value, 'krt_'));
+ * ```
  *
  * References: ADR-012; RFC 6750 §5.2 (token entropy); RFC 9700 §4.14.2.
  *

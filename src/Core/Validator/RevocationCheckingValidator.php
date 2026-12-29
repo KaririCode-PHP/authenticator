@@ -29,10 +29,29 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Example:
  *
- *     $validator = new RevocationCheckingValidator(
- *         new JwtValidator(['default' => $publicKeyPem]),
- *         $issuerRevocationList,
- *     );
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Security\RevocationStore;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Core\Validator\RevocationCheckingValidator;
+ * use KaririCode\Authenticator\Enum\FailureReason;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $issuer = new JwtIssuer(
+ *     new HmacJwtSigner(random_bytes(32)),
+ *     'https://auth.example.com',
+ *     'orders-api',
+ * );
+ * $revocations = new RevocationStore(new InMemoryCounterStore());
+ * $validator = new RevocationCheckingValidator($issuer->validator(TokenType::Jwt), $revocations);
+ * $token = $issuer->issue(TokenType::Jwt, 'u-42', [], 900);
+ *
+ * $revocations->revoke((string) $token->jti, $token->expiresAt);
+ *
+ * assert($validator->validate(new BearerToken($token->value))->reason === FailureReason::Revoked);
+ * ```
  *
  * References: ADR-008; RFC 7009; RFC 7519 §4.1.2, §4.1.6, §4.1.7.
  *

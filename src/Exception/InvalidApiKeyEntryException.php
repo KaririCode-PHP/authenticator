@@ -23,8 +23,18 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new ApiKeyValidator(['k1' => ['hash' => 'not-a-sha256']]);
- *     // InvalidApiKeyEntryException 8405; $e->keyId === 'k1'
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Exception\InvalidApiKeyEntryException;
+ *
+ * try {
+ *     new ApiKeyValidator(['warehouse' => ['hash' => 'not-a-sha256']]);
+ * } catch (InvalidApiKeyEntryException $refused) {
+ *     assert($refused->getCode() === 8405);
+ *     assert($refused->keyId === 'warehouse');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; OWASP REST Security Cheat Sheet (API
  * keys).

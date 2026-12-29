@@ -25,9 +25,16 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $pair = $tokens->issuePair($identity);
- *     $pair->accessToken->value;       // the bearer credential for the client
- *     $pair->accessToken->expiresAt;   // DateTimeImmutable
+ * ```php
+ * use KaririCode\Authenticator\Enum\TokenType;
+ * use KaririCode\Authenticator\ValueObject\AuthToken;
+ *
+ * $now = new DateTimeImmutable('2027-01-04 10:00');
+ * $token = new AuthToken('kat_demo', TokenType::Opaque, $now->modify('+15 minutes'));
+ *
+ * assert($token->remainingSeconds($now) === 900);
+ * assert($token->remainingSeconds($now->modify('+1 hour')) === 0);
+ * ```
  *
  * References: ADR-003, ADR-005, ADR-012; RFC 7519 §4.1.7.
  *

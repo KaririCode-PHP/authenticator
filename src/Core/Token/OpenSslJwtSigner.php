@@ -27,8 +27,20 @@ use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
  *
  * Example:
  *
- *     $signer = new OpenSslJwtSigner(file_get_contents('jwt.key'), 'ES256', '2026-12');
- *     $jwks = ['keys' => [$signer->publicJwk()]]; // for /.well-known/jwks.json
+ * ```php
+ * use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
+ *
+ * $key = openssl_pkey_new([
+ *     'private_key_type' => OPENSSL_KEYTYPE_EC,
+ *     'curve_name' => 'prime256v1',
+ * ]);
+ * assert($key !== false && openssl_pkey_export($key, $pem));
+ *
+ * $signer = new OpenSslJwtSigner($pem, 'ES256', '2026-12');
+ * $jwks = ['keys' => [$signer->publicJwk()]];   // serve at /.well-known/jwks.json
+ *
+ * assert($jwks['keys'][0]['crv'] === 'P-256' && strlen($signer->sign('header.payload')) === 64);
+ * ```
  *
  * References: ADR-012; RFC 7518 §3.3, §3.4, §6; RFC 7517 §4.
  *

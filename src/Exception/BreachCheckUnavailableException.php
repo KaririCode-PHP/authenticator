@@ -24,9 +24,32 @@ use KaririCode\Contract\Exception\Runtime;
  *
  * Example:
  *
- *     $enforcer->enforce($password);
- *     // BreachCheckUnavailableException 8892 when the breach API is down;
- *     // getPrevious() is the failure of the checker
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\HibpBreachedPasswordChecker;
+ * use KaririCode\Authenticator\Core\Security\PasswordPolicyEnforcer;
+ * use KaririCode\Authenticator\Exception\BreachCheckUnavailableException;
+ * use Nyholm\Psr7\Factory\Psr17Factory;
+ * use Nyholm\Psr7\Response;
+ * use Psr\Http\Client\ClientInterface;
+ * use Psr\Http\Message\RequestInterface;
+ * use Psr\Http\Message\ResponseInterface;
+ *
+ * $offline = new class implements ClientInterface {
+ *     public function sendRequest(RequestInterface $request): ResponseInterface
+ *     {
+ *         return new Response(503);
+ *     }
+ * };
+ * $checker = new HibpBreachedPasswordChecker($offline, new Psr17Factory());
+ * $enforcer = new PasswordPolicyEnforcer($checker);
+ *
+ * try {
+ *     $enforcer->enforce('a long passphrase nobody has used');
+ * } catch (BreachCheckUnavailableException $refused) {
+ *     assert($refused->getCode() === 8892);   // ask again later: the password is not accepted
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; NIST SP 800-63B-4 §3.1.1.2.
  *

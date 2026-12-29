@@ -28,9 +28,37 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     $result = $social->complete($pending, $code, $state);
- *     $result->failure; // ForeignIdentityException 8801 when the 'github' provider
- *                      // answers with an identity of another provider
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\Exception\ForeignIdentityException;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $github = new class implements SocialProvider {
+ *     public function name(): string { return 'github'; }
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return "https://github.example/authorize?state={$state}";
+ *     }
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         return new ExternalIdentity('google', '1001');
+ *     }
+ * };
+ * $accounts = new class implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount { return null; }
+ *     public function register(ExternalIdentity $identity): ?UserAccount { return null; }
+ * };
+ * $social = new SocialLogin($accounts, null, $github);
+ * $pending = $social->begin('github');
+ *
+ * $failure = $social->complete($pending, 'code-from-callback', $pending->state)->failure;
+ *
+ * assert($failure instanceof ForeignIdentityException && $failure->getCode() === 8801);
+ * assert($failure->provider === 'github');
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 9700 §4.4.2 (mix-up attacks).
  *

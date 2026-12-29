@@ -20,6 +20,7 @@ use KaririCode\Authenticator\Tests\Fixture\FixedLoginProvider;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryRateLimiter;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -48,6 +49,7 @@ final class LoginGuardTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function exhaustedAddressRefusesFirst(): void
     {
         $guard = new LoginGuard(new InMemoryRateLimiter(0), $this->principals, $this->lockout);
@@ -57,12 +59,14 @@ final class LoginGuardTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function exhaustedPrincipalRefuses(): void
     {
         self::assertRateLimited((new LoginGuard($this->addresses, new InMemoryRateLimiter(0), $this->lockout))->refusal('ana@example.com', self::IP));
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function suspectedStuffingRefuses(): void
     {
         $detector = new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(1));
@@ -75,6 +79,7 @@ final class LoginGuardTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function lockedAccountIsRefusedUntilTheLockEnds(): void
     {
         $guard = $this->guard();
@@ -166,6 +171,7 @@ final class LoginGuardTest extends TestCase
 
     /** ADR-016: a host that walks through its own /64 meets one limit. */
     #[Test]
+    #[Group('fail-closed')]
     public function anIpv6HostIsThrottledByItsNetwork(): void
     {
         $guard = new LoginGuard(new InMemoryRateLimiter(2), $this->principals, $this->lockout, new CredentialStuffingDetector(new InMemoryRateLimiter(1), new InMemoryRateLimiter(10)));

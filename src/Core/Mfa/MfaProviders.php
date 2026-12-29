@@ -25,8 +25,67 @@ use KaririCode\Authenticator\Exception\InvalidValueException;
  *
  * Example:
  *
- *     $methods = new MfaProviders($totpProvider, $backupCodeProvider);
- *     $methods->enrolled('u-42'); // [MfaMethod::Totp, MfaMethod::BackupCode]
+ * ```php
+ * use KaririCode\Authenticator\Contract\BackupCodeStore;
+ * use KaririCode\Authenticator\Contract\TotpSecretStore;
+ * use KaririCode\Authenticator\Core\Mfa\BackupCodeMfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\Base32;
+ * use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+ * use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
+ * use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
+ * use KaririCode\Authenticator\Core\Security\Argon2idHasher;
+ * use KaririCode\Authenticator\Enum\MfaMethod;
+ * use KaririCode\Authenticator\Integration\InMemoryCounterStore;
+ *
+ * $secrets = new class () implements TotpSecretStore {
+ *     private array $secrets = [];
+ *
+ *     public function find(string $subject): ?string
+ *     {
+ *         return $this->secrets[$subject] ?? null;
+ *     }
+ *
+ *     public function save(string $subject, string $secret): void
+ *     {
+ *         $this->secrets[$subject] = $secret;
+ *     }
+ *
+ *     public function delete(string $subject): void
+ *     {
+ *         unset($this->secrets[$subject]);
+ *     }
+ * };
+ * $codes = new class () implements BackupCodeStore {
+ *     private array $hashes = [];
+ *
+ *     public function hashes(string $subject): array
+ *     {
+ *         return $this->hashes[$subject] ?? [];
+ *     }
+ *
+ *     public function consume(string $subject, string $hash): bool
+ *     {
+ *         $left = array_values(array_diff($this->hashes($subject), [$hash]));
+ *         $used = count($left) < count($this->hashes($subject));
+ *         $this->hashes[$subject] = $left;
+ *
+ *         return $used;
+ *     }
+ *
+ *     public function replace(string $subject, array $hashes): void
+ *     {
+ *         $this->hashes[$subject] = $hashes;
+ *     }
+ * };
+ * $secrets->save('u-42', Base32::encode(random_bytes(20)));
+ *
+ * $methods = new MfaProviders(
+ *     new TotpMfaProvider($secrets, new TotpVerifier(new InMemoryCounterStore())),
+ *     new BackupCodeMfaProvider($codes, new Argon2idHasher()),
+ * );
+ *
+ * assert($methods->enrolled('u-42') === [MfaMethod::Totp]);   // no backup codes yet
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §2.2 (AAL2).
  *

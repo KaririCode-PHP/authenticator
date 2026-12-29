@@ -14,6 +14,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage as LaxStor
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,7 @@ final class TrustedDevicesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function deviceVouchesForItsSubjectUntilItExpires(): void
     {
         $token = $this->devices->trust(self::identity('u-1'))->value;
@@ -57,6 +59,7 @@ final class TrustedDevicesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function onlyDeviceTokensAreAccepted(): void
     {
         $storage = new LaxStorage();

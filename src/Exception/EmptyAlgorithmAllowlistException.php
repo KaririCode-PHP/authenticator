@@ -22,7 +22,17 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     new JwtValidationPolicy(allowedAlgorithms: []); // EmptyAlgorithmAllowlistException 8403
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
+ * use KaririCode\Authenticator\Exception\EmptyAlgorithmAllowlistException;
+ *
+ * try {
+ *     new JwtValidationPolicy(allowedAlgorithms: []);
+ * } catch (EmptyAlgorithmAllowlistException $refused) {
+ *     assert($refused->getCode() === 8403);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; RFC 8725 §3.1.
  *

@@ -21,7 +21,18 @@ namespace KaririCode\Authenticator\ValueObject;
  *
  * Example:
  *
- *     $context = new AuthenticationContext(ipAddress: $ip, userAgent: $agent, requestId: $id);
+ * ```php
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ *
+ * $context = new AuthenticationContext(
+ *     ipAddress: '203.0.113.9',
+ *     userAgent: 'ShopApp/2.1',
+ *     requestId: 'req-7',
+ *     tenantId: 'acme',
+ * );
+ *
+ * assert($context->tenantId === 'acme');
+ * ```
  *
  * References: ADR-012; OWASP Logging Cheat Sheet (which events to record).
  *

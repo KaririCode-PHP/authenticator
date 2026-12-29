@@ -28,7 +28,21 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $sessions = new Sessions(new InMemoryOpaqueTokenStorage());
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\Sessions;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $storage = new InMemoryOpaqueTokenStorage();
+ * $sessions = new Sessions($storage);
+ *
+ * $token = $sessions->start(new Identity('u-42', AuthenticationScheme::Password));
+ * assert($sessions->resume($token->value)?->subject === 'u-42');
+ *
+ * $sessions->endAll('u-42');
+ * assert($storage->size() === 0);
+ * ```
  *
  * References: ADR-012, ADR-016.
  *

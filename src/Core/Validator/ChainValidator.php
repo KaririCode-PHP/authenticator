@@ -27,7 +27,21 @@ use KaririCode\Authenticator\Enum\FailureReason;
  *
  * Example:
  *
- *     $validator = new ChainValidator($jwtValidator, ApiKeyValidator::fromPlaintext($keys));
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ * use KaririCode\Authenticator\Core\Validator\BasicValidator;
+ * use KaririCode\Authenticator\Core\Validator\ChainValidator;
+ *
+ * $validator = new ChainValidator(
+ *     BasicValidator::fromHashMap(['ana' => ['hash' => password_hash('s3cret', PASSWORD_DEFAULT)]]),
+ *     ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']),
+ * );
+ *
+ * $result = $validator->validate(new ApiKeyCredential('sk_test_orders_1'));
+ *
+ * assert($result->claims['sub'] === 'billing');
+ * ```
  *
  * References: ADR-001.
  *

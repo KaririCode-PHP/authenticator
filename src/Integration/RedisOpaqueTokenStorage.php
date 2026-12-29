@@ -36,7 +36,20 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $storage = new RedisOpaqueTokenStorage($redis, prefix: 'app:sessions:');
+ * ```php
+ * // illustrative: needs a running Redis server and the redis extension
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Core\Session\Sessions;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\RedisOpaqueTokenStorage;
+ *
+ * $redis = new \Redis();
+ * $redis->connect('127.0.0.1');
+ * $sessions = new Sessions(new RedisOpaqueTokenStorage($redis, prefix: 'shop:sessions:'));
+ *
+ * $token = $sessions->start(new Identity('u-42', AuthenticationScheme::Password));
+ * $sessions->endAll('u-42');   // the per-subject index reaches every live token
+ * ```
  *
  * References: ADR-012, ADR-016; Redis transactions, sorted sets and key expiry.
  *

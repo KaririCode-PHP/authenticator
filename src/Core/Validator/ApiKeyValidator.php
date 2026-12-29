@@ -34,9 +34,18 @@ use KaririCode\Authenticator\Exception\InvalidApiKeyEntryException;
  *
  * Example:
  *
- *     $validator = new ApiKeyValidator([
- *         'billing-2026' => ['hash' => hash('sha256', $plaintextKey), 'roles' => ['billing']],
- *     ]);
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ *
+ * $validator = new ApiKeyValidator([
+ *     'billing-2026' => ['hash' => hash('sha256', 'sk_test_orders_1'), 'roles' => ['billing']],
+ * ]);
+ *
+ * $result = $validator->validate(new ApiKeyCredential('sk_test_orders_1'));
+ *
+ * assert($result->claims['sub'] === 'billing-2026' && $result->claims['roles'] === ['billing']);
+ * ```
  *
  * References: ADR-002; OWASP REST Security Cheat Sheet.
  *

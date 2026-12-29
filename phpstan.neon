@@ -1,8 +1,8 @@
 includes:
     - .kcode/vendor/phpstan/phpstan-strict-rules/rules.neon
-    # Spec V4.3.3 §13: cognitive complexity <= 15 per method; kcode installs
-    # the rule with the toolchain (devkit.php, ADR-011).
-    - .kcode/vendor/tomasvotruba/cognitive-complexity/config/extension.neon
+    # Specification §13.1 and E-099: cognitive complexity <= 15 per method;
+    # the admitted DevKit provisions its first-party rule (ADR-011).
+    - .kcode/cognitive/extension.neon
 
 parameters:
     level: max

@@ -24,8 +24,14 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Example:
  *
- *     $guard->consume('jti-123', ttl: 300); // true  — first use
- *     $guard->consume('jti-123', ttl: 300); // false — replay
+ * ```php
+ * use KaririCode\Authenticator\Core\Validator\InMemoryReplayGuard;
+ *
+ * $guard = new InMemoryReplayGuard();
+ *
+ * assert($guard->consume('jti-8f2c', 300) === true);
+ * assert($guard->consume('jti-8f2c', 300) === false);   // replay
+ * ```
  *
  * References: ADR-005; RFC 7519 §4.1.7.
  *

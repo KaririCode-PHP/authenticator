@@ -55,9 +55,47 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $pending = $social->begin('google');                            // keep it, redirect to $pending->url
- *     $result = $social->complete($pending, $code, $state, 'google'); // on google's callback
- *     $result = $login->afterFirstFactor($result, 'social:google', $context, $deviceCookie);
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Contract\SocialProvider;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $google = new class () implements SocialProvider {
+ *     public function name(): string
+ *     {
+ *         return 'google';
+ *     }
+ *
+ *     public function authorizationUrl(string $state, string $codeChallenge, array $scopes): string
+ *     {
+ *         return "https://accounts.google.com/o/oauth2/v2/auth?state={$state}";
+ *     }
+ *
+ *     public function exchange(string $code, string $codeVerifier): ExternalIdentity
+ *     {
+ *         return new ExternalIdentity('google', '7731');
+ *     }
+ * };
+ * $accounts = new class () implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount
+ *     {
+ *         return new UserAccount('u-42');
+ *     }
+ *
+ *     public function register(ExternalIdentity $identity): ?UserAccount
+ *     {
+ *         return null;
+ *     }
+ * };
+ * $social = new SocialLogin($accounts, null, $google);
+ *
+ * $pending = $social->begin('google');   // keep it, redirect the browser to $pending->url
+ * $result = $social->complete($pending, 'code-from-callback', $pending->state, 'google');
+ *
+ * assert($result->identity?->subject === 'u-42');
+ * ```
  *
  * References: ADR-012; RFC 7636; RFC 9700 §2.1 and §4.4.2 (mix-up attacks);
  * OWASP OAuth 2.0 Cheat Sheet.

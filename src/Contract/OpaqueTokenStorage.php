@@ -27,7 +27,21 @@ use KaririCode\Authenticator\Core\Identity\Identity;
  *
  * Example:
  *
- *     $storage->find(hash('sha256', $token)); // Identity, or null when unknown or expired
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
+ *
+ * $ana = new Identity('u-42', AuthenticationScheme::Password);
+ * $storage = new InMemoryOpaqueTokenStorage();
+ * $hash = hash('sha256', 'kat_order-service-token');
+ *
+ * $storage->store($hash, $ana, new DateTimeImmutable('+15 minutes'));
+ *
+ * assert($storage->find($hash)?->subject === 'u-42');
+ * $storage->deleteAll('u-42');
+ * assert($storage->find($hash) === null);
+ * ```
  *
  * References: ADR-012; OWASP Session Management Cheat Sheet (session ID
  * storage); CWE-362.

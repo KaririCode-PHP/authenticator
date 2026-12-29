@@ -39,9 +39,21 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     $issuer = new JwtIssuer($signer, 'https://auth.example.com', 'https://api.example.com');
- *     $token = $issuer->issue(TokenType::PasswordReset, 'u-42', [], 3600);
- *     $issuer->validator(TokenType::PasswordReset)->validate(new BearerToken($token->value));
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\BearerToken;
+ * use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
+ * use KaririCode\Authenticator\Core\Token\JwtIssuer;
+ * use KaririCode\Authenticator\Enum\TokenType;
+ *
+ * $signer = new HmacJwtSigner(random_bytes(32));
+ * $issuer = new JwtIssuer($signer, 'https://auth.example.com', 'orders-api');
+ *
+ * $token = $issuer->issue(TokenType::PasswordReset, 'u-42', [], 3600);
+ * $bearer = new BearerToken($token->value);
+ *
+ * assert($issuer->validator(TokenType::PasswordReset)->validate($bearer)->valid);
+ * assert(!$issuer->validator(TokenType::Jwt)->validate($bearer)->valid);   // wrong "typ"
+ * ```
  *
  * References: ADR-005, ADR-010 rule 3, ADR-012, ADR-016; RFC 7519 §4.1; RFC 8725
  * §3.8–§3.11; RFC 9068 §2.1.

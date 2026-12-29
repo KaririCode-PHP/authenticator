@@ -25,8 +25,26 @@ use KaririCode\Contract\Exception\Configuration;
  *
  * Example:
  *
- *     $result = $orchestrator->login(new Credentials('ana@example.com', $secret, provider: 'ldap'), $context);
- *     $result->failure; // ProviderNotRegisteredException 8880 when no 'ldap' provider is registered
+ * ```php
+ * use KaririCode\Authenticator\Contract\ExternalAccounts;
+ * use KaririCode\Authenticator\Core\SocialLogin;
+ * use KaririCode\Authenticator\Exception\ProviderNotRegisteredException;
+ * use KaririCode\Authenticator\ValueObject\ExternalIdentity;
+ * use KaririCode\Authenticator\ValueObject\UserAccount;
+ *
+ * $social = new SocialLogin(new class implements ExternalAccounts {
+ *     public function find(ExternalIdentity $identity): ?UserAccount { return null; }
+ *     public function register(ExternalIdentity $identity): ?UserAccount { return null; }
+ * });
+ *
+ * try {
+ *     $social->begin('github');
+ * } catch (ProviderNotRegisteredException $refused) {
+ *     assert($refused->getCode() === 8880);
+ *     assert($refused->provider === 'github');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-012, ADR-014, ADR-015; OWASP Authentication Cheat Sheet.
  *

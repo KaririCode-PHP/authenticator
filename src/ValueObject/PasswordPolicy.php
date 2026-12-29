@@ -26,8 +26,15 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
  *
  * Example:
  *
- *     PasswordPolicy::singleFactor();      // 15–64 characters, breach check on
- *     PasswordPolicy::withSecondFactor();  // 8–64 characters, breach check on
+ * ```php
+ * use KaririCode\Authenticator\ValueObject\PasswordPolicy;
+ *
+ * $single = PasswordPolicy::singleFactor();
+ * $paired = PasswordPolicy::withSecondFactor();
+ *
+ * assert($single->minimumLength === 15 && $paired->minimumLength === 8);
+ * assert($single->maximumLength === 64 && $paired->checkBreached);
+ * ```
  *
  * References: ADR-012; NIST SP 800-63B-4 §3.1.1.2 (password verifiers).
  *

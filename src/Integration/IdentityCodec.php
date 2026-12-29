@@ -29,9 +29,18 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
  *
  * Example:
  *
- *     $json = IdentityCodec::encode($identity);
- *     IdentityCodec::decode($json); // an equal Identity
- *     IdentityCodec::decode('{}');  // null
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Integration\IdentityCodec;
+ *
+ * $identity = new Identity('u-42', AuthenticationScheme::Password, roles: ['admin']);
+ *
+ * $json = IdentityCodec::encode($identity);
+ *
+ * assert(IdentityCodec::decode($json)?->hasRole('admin') === true);
+ * assert(IdentityCodec::decode('{}') === null);   // not a valid identity
+ * ```
  *
  * References: ADR-012; RFC 8259 (JSON); CWE-502.
  *

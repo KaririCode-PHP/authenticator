@@ -25,9 +25,26 @@ use KaririCode\Authenticator\ValueObject\AuthenticationContext;
  *
  * Example:
  *
- *     if ($event instanceof LoginSucceeded) {
- *         $metrics->increment('login.succeeded', ['level' => $event->level->name]);
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Identity\Identity;
+ * use KaririCode\Authenticator\Enum\AuthenticationLevel;
+ * use KaririCode\Authenticator\Enum\AuthenticationScheme;
+ * use KaririCode\Authenticator\Event\EventSink;
+ * use KaririCode\Authenticator\Event\LoginSucceeded;
+ * use KaririCode\Authenticator\ValueObject\AuthenticationContext;
+ *
+ * $identity = new Identity('u-42', AuthenticationScheme::Password);
+ * $context = new AuthenticationContext(requestId: 'req-7');
+ * $event = new LoginSucceeded($identity, AuthenticationLevel::Mfa, 'password', $context);
+ *
+ * $counted = [];
+ * $events = new EventSink(function (LoginSucceeded $event) use (&$counted): void {
+ *     $counted[] = 'login.succeeded.' . strtolower($event->level->name);
+ * });
+ * $events->emit($event);
+ *
+ * assert($counted === ['login.succeeded.mfa']);
+ * ```
  *
  * References: ADR-012; OWASP Logging Cheat Sheet (authentication successes).
  *

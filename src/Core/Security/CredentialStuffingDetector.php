@@ -29,8 +29,46 @@ use KaririCode\Contract\Resilience\RateLimiter;
  *
  * Example:
  *
- *     $detector->recordAttempt($ip, $principal);
- *     $detector->isSuspicious($ip); // true after too many distinct principals
+ * ```php
+ * use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
+ * use KaririCode\Contract\Resilience\RateLimitDecision;
+ * use KaririCode\Contract\Resilience\RateLimiter;
+ *
+ * $window = new class () implements RateLimiter {
+ *     private array $used = [];
+ *
+ *     public function attempt(string $key, int $cost = 1): RateLimitDecision
+ *     {
+ *         $decision = $this->peek($key);
+ *         $this->used[$key] = ($this->used[$key] ?? 0) + ($decision->allowed ? $cost : 0);
+ *
+ *         return $decision;
+ *     }
+ *
+ *     public function peek(string $key): RateLimitDecision
+ *     {
+ *         return new class (($this->used[$key] ?? 0) < 2) implements RateLimitDecision {
+ *             public int $limit = 2;
+ *             public int $remaining = 0;
+ *             public int $retryAfter = 0;
+ *             public int $resetAfter = 0;
+ *
+ *             public function __construct(public bool $allowed) {}
+ *         };
+ *     }
+ *
+ *     public function reset(string $key): void
+ *     {
+ *         unset($this->used[$key]);
+ *     }
+ * };
+ * $detector = new CredentialStuffingDetector(newPairs: $window, distinctPrincipals: $window);
+ * foreach (['ana@example.com', 'bia@example.com'] as $principal) {
+ *     $detector->recordAttempt('203.0.113.7', $principal);
+ * }
+ *
+ * assert($detector->isSuspicious('203.0.113.7'));
+ * ```
  *
  * References: ADR-007 (rate limiter port), ADR-012, ADR-016; OWASP Credential
  * Stuffing Prevention Cheat Sheet.

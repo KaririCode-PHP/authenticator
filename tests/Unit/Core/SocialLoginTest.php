@@ -24,6 +24,7 @@ use KaririCode\Authenticator\Tests\Fixture\InMemoryExternalAccounts;
 use KaririCode\Authenticator\ValueObject\ExternalIdentity;
 use KaririCode\Authenticator\ValueObject\SocialAuthorization;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -100,6 +101,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function stateMismatchIsRefusedBeforeTheCodeIsRedeemed(): void
     {
         $google = new FakeSocialProvider('google', self::external());
@@ -111,6 +113,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function withSeveralProvidersTheCallbackMustNameItsProvider(): void
     {
         $google = new FakeSocialProvider('google', self::external());
@@ -132,6 +135,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function responseReceivedForAnotherProviderIsRefusedBeforeTheCodeIsRedeemed(): void
     {
         $google = new FakeSocialProvider('google', self::external());
@@ -158,6 +162,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function pendingLoginForAProviderNoLongerConfigured(): void
     {
         $result = (new SocialLogin(new InMemoryExternalAccounts()))->complete(new SocialAuthorization('google', 'https://idp.example', 's', 'v'), 'code-1', 's');
@@ -167,6 +172,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function providerFailureRefusesWithItsCause(): void
     {
         $cause = new \RuntimeException('invalid_grant');
@@ -180,6 +186,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function identityNamingAnotherProviderIsRefused(): void
     {
         $social = new SocialLogin(new InMemoryExternalAccounts(['github|g-1' => new UserAccount('u-1')]), null, new FakeSocialProvider('google', new ExternalIdentity('github', 'g-1', 'ana@example.com')));
@@ -203,6 +210,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function registrationCanRefuse(): void
     {
         $accounts = new InMemoryExternalAccounts();
@@ -214,6 +222,7 @@ final class SocialLoginTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unverifiedEmailNeverReachesRegistration(): void
     {
         $accounts = new InMemoryExternalAccounts(opens: new UserAccount('u-7'));

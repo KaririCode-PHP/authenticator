@@ -25,9 +25,16 @@ use KaririCode\Authenticator\Core\Result\ValidationResult;
  *
  * Example:
  *
- *     if ($validator->supports($credential)) {
- *         $result = $validator->validate($credential);
- *     }
+ * ```php
+ * use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
+ * use KaririCode\Authenticator\Core\Validator\ApiKeyValidator;
+ *
+ * $validator = ApiKeyValidator::fromPlaintext(['billing' => 'sk_test_orders_1']);
+ * $credential = new ApiKeyCredential('sk_test_orders_1');
+ *
+ * assert($validator->supports($credential));
+ * assert($validator->validate($credential)->claims['sub'] === 'billing');
+ * ```
  *
  * References: ADR-005; RFC 8725.
  *
