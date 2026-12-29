@@ -244,6 +244,23 @@ authorization servers and OpenID providers. Evidence names tests in
 | V16.5.2 external failures | 2 | a breach-check outage refuses the password (8892); a throwing provider is `ProviderUnavailable`; a failing listener changes nothing | — | `PasswordPolicyTest::blocklistOutageRefusesThePassword`, `LoginOrchestratorTest::throwingProviderIsReportedUnavailableWithItsCause`, `AuditTest::listenerFailureNeverEscapes` |
 | V16.5.3 no fail-open | 2 | an exception in any pipeline stage is an `InternalError` (503), never an authenticated request | — | `FailClosedTest::stageExceptionsFailClosed`, `AuthenticationPipelineTest::extractorExceptionFailsClosed` |
 
+## Supply chain
+
+- Runtime dependencies: `kariricode/contract` (shared interfaces and exception
+  families), `psr/clock` (the clock that the application can pass in), and the
+  PHP extensions openssl (RSA and ECDSA signatures) and mbstring (passwords and
+  account names as characters, not bytes). The application installs the packages
+  of the [optional parts](README.md#requirements) that it uses.
+- `composer.lock` and `devkit.lock` are committed. `composer security` audits
+  the runtime and the toolchain, scans the tree for secrets and runs the
+  fail-closed tests.
+- `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
+  artifact.
+- CI checks the SHA-256 of KaririCode DevKit before it runs, pins every action
+  by its full commit SHA and the images of the test servers by their digest,
+  and runs the dependency review on pull requests.
+- Each release is a signed tag (Specification 4.11.0 §32.2).
+
 ## Hardening checklist
 
 - Keep `Argon2idHasher`; use `BcryptHasher` for hashes another system wrote.
