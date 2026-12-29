@@ -209,7 +209,7 @@ authorization servers and OpenID providers. Evidence names tests in
 | V7.5.1 reauthentication for account changes | 2 | `LoginResult::satisfies()` and the `auth_time` claim | a fresh login before e-mail, phone, second-factor or recovery data change | `LoginResultTest::successCarriesTheIdentityAndItsLevel` |
 | V7.5.2 sessions visible to the user | 2 | no listing; `end()` per token, `endAll()` per subject | an index of the subject's sessions | — |
 | V9.1.1 signature before contents | 1 | the signature or MAC is verified before the payload is read | — | `JwtValidatorTest::rejectsInvalidSignature`, `JwtValidatorTest::rejectsTamperedPayload` |
-| V9.1.2 algorithm allowlist | 1 | an allowlist per validator; `none` refused at configuration (8402); RS* needs an RSA key, ES* a key on its curve, HS* a key as long as its hash | — | `JwtValidationPolicyTest::rejectsUnsupportedAlgorithms`, `FailClosedTest::algorithmConfusionIsRejected`, `JwtValidatorTest::rsaAlgorithmsRejectEcKeys` |
+| V9.1.2 algorithm allowlist | 1 | an allowlist per validator; `none` refused at configuration (8402); RS* needs an RSA key, ES* a key on its curve, HS* a secret as long as its hash, never PEM text or a `file://` path | — | `JwtValidationPolicyTest::rejectsUnsupportedAlgorithms`, `FailClosedTest::algorithmConfusionIsRejected`, `JwtValidatorTest::rsaAlgorithmsRejectEcKeys`, `JwtValidatorTest::thePathOfAKeyFileIsNeverAnHmacSecret` |
 | V9.1.3 trusted keys | 1 | keys come from configuration only; `kid` picks among them; `jku`, `x5u` and `jwk` are ignored | — | `JwtValidatorTest::keysNamedInTheHeaderAreIgnored`, `JwtValidatorTest::rejectsUnknownKidWithMultipleKeys` |
 | V9.2.1 validity window | 1 | `exp` and `nbf` with a skew of 0–300 s; `exp` required unless the policy says otherwise | — | `JwtValidatorTest::rejectsExpiredToken`, `JwtValidatorTest::rejectsNotYetValidToken`, `FailClosedTest::malformedOrMissingExpirationIsRejected` |
 | V9.2.2 token type | 2 | `JwtIssuer::validator()` demands the type's `typ`: `at+jwt`, `refresh+jwt` and one per purpose; a `JwtValidationPolicy` checks `typ` when `tokenType` is set | set `tokenType` in the policies it builds | `JwtIssuerTest::validatorAcceptsItsOwnTypeOnly`, `JwtTokensTest::accessValidatorAcceptsAccessTokensOnly`, `PurposeTokensTest::purposesDoNotOpenEachOther` |
@@ -249,9 +249,9 @@ authorization servers and OpenID providers. Evidence names tests in
 - Keep `Argon2idHasher`; use `BcryptHasher` for hashes another system wrote.
 - Set `issuer`, `audiences` and `tokenType` in every `JwtValidationPolicy`
   it builds; `JwtIssuer::validator()` does so for the package's own tokens.
-- Share one `CounterStore` and one `OpaqueTokenStorage` (Redis or PDO)
-  between all workers; the in-memory stores and `InMemoryReplayGuard` see one
-  process only.
+- Share one `CounterStore` (Redis or your own), one `OpaqueTokenStorage`
+  (Redis or PDO) and the state of your `RateLimiter`s between all workers; the
+  in-memory stores and `InMemoryReplayGuard` see one process only.
 - Give each service its own table or key prefix: `endAll()` and
   `forgetAll()` remove every token of the subject in their storage.
 - Carry tokens in `Secure`, `HttpOnly`, `SameSite` cookies named with the

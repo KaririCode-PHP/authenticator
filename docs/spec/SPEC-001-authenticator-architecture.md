@@ -46,7 +46,7 @@ limiter implementations (`kariricode/contract`'s `RateLimiter`).
 
 ## 2. Conformance
 
-Declared in `composer.json` (Specification 4.8.1 §4):
+Declared in `composer.json` (Specification 4.11.0 §4):
 
 ```json
 "extra": { "kariricode": { "arfa": { "version": "1.3", "level": 1 },

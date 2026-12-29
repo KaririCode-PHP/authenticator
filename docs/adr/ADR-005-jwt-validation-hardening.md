@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.1.0 (breaking)
+Accepted — V4.1.0 (breaking) · Decision 1 extended by ADR-017 (V7.2.1)
 
 ## Date
 

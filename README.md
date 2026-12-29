@@ -720,7 +720,8 @@ exception message is logged, and a listener failure never changes a login.
 
 | Port | Bridges |
 |---|---|
-| `CounterStore` — limiters, lockout, revocation, TOTP replay | `InMemoryCounterStore`, `RedisCounterStore` |
+| `CounterStore` — lockout, revocation, TOTP replay | `InMemoryCounterStore`, `RedisCounterStore` |
+| `RateLimiter` of kariricode/contract — the limits of `LoginGuard` and `CredentialStuffingDetector` | none; [kariricode/rate-limiter](https://github.com/KaririCode-PHP/rate-limiter) or your own |
 | `OpaqueTokenStorage` — opaque tokens, sessions, remember-me, devices, MFA challenges | `InMemoryOpaqueTokenStorage`, `PdoOpaqueTokenStorage` (`createTableStatements()`, `purgeExpired()`), `RedisOpaqueTokenStorage` |
 | `UserProvider`, `ExternalAccounts`, `TotpSecretStore`, `BackupCodeStore` | your user store |
 

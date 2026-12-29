@@ -29,8 +29,8 @@ use Psr\Clock\ClockInterface;
  *   1. JOSE header: `alg`/`kid` are strings, no `crit` (RFC 7515 §4.1.11),
  *      `alg` in the allowlist, `typ` when the policy requires one
  *   2. key by `kid`, then "default", then the only key configured
- *   3. key/algorithm binding — HS* never with a PEM key, or the path of
- *      one, and at least as long as the hash (RFC 7518 §3.2); RS* only
+ *   3. key/algorithm binding — HS* never with PEM text or a file:// path
+ *      (ADR-017), and at least as long as the hash (RFC 7518 §3.2); RS* only
  *      with RSA ≥ 2048 bits (§3.3); ES* only with an EC key on the
  *      algorithm's curve (§3.4).
  *      This is the "additional control against key confusion" ASVS 5.0
@@ -74,7 +74,7 @@ use Psr\Clock\ClockInterface;
  * assert($result->reason === FailureReason::InvalidAudience);
  * ```
  *
- * References: ADR-004; ADR-005; RFC 7515–7519; RFC 8725; OWASP ASVS 5.0 V9.
+ * References: ADR-004; ADR-005; ADR-017; RFC 7515–7519; RFC 8725; OWASP ASVS 5.0 V9.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8725
  * @see https://www.rfc-editor.org/rfc/rfc7518#section-3

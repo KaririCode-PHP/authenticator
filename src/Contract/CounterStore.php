@@ -17,7 +17,10 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Preconditions: increment() is atomic across processes (Redis INCRBY, an
  * UPDATE … SET n = n + ?), never a read followed by a write (CWE-367); a key
- * expires $ttlSeconds after the last increment() or put().
+ * expires $ttlSeconds after the last increment() or put(). That can be more
+ * than 30 days: RevocationStore asks for 30 days and 300 seconds, and for 100
+ * years at most. A store that reads a great number as a date, as Memcached
+ * does, has to be given time() + $ttlSeconds.
  *
  * Thread-safety: implementations must allow concurrent calls.
  *

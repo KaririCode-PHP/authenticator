@@ -16,7 +16,9 @@ namespace KaririCode\Authenticator\Contract;
  * Preconditions: called only after signature and claims were verified;
  * tokenId is the jti, subject the sub and issuedAt the iat (NumericDate).
  * The subject and issue time let an issuer revoke every token of a subject
- * issued before a cut-off (password change, "log out everywhere").
+ * issued before a cut-off (password change, "log out everywhere"). Keep a
+ * revoked token until its exp plus the clock skew of the validators, 300
+ * seconds at most: they accept an expired token that long.
  *
  * Thread-safety: reads a store the issuer writes; implementations must
  * tolerate concurrent readers.

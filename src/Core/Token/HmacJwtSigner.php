@@ -18,6 +18,8 @@ use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
  * hash output (RFC 7518 §3.2), the same minimum the validator enforces.
  *
  * Preconditions: HS256 needs 32 bytes, HS384 48, HS512 64; a non-empty kid.
+ * Give the secret itself: JwtValidator refuses every token signed with PEM
+ * text or with a file:// path (ADR-017), and this class does not check that.
  *
  * Thread-safety: immutable.
  *
