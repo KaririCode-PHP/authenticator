@@ -59,6 +59,20 @@ final class RevocationStoreTest extends TestCase
         self::assertFalse($store->isTokenRevoked('jti-early'));
     }
 
+    /** The record has an upper bound, so no store has to add a lifetime beyond the integers to its clock. */
+    #[Test]
+    public function aRevocationIsRememberedForAHundredYearsAtMost(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revoke('jti-1', new \DateTimeImmutable('@' . PHP_INT_MAX));
+
+        $clock->advance(100 * 31_557_600 - 1);
+        self::assertTrue($store->isTokenRevoked('jti-1'));
+        $clock->advance(1);
+        self::assertFalse($store->isTokenRevoked('jti-1'));
+    }
+
     #[Test]
     public function claimHasOneWinner(): void
     {

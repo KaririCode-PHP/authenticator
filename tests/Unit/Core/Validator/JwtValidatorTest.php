@@ -630,6 +630,23 @@ final class JwtValidatorTest extends TestCase
         }
     }
 
+    /** ADR-017: a key is a path when it starts with file://, relative ones too, and PEM text also when a comment stands before it. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyTheStartOfAKeyTellsAPathFromASecret(): void
+    {
+        $refused = ['file://keys/public-key-of-the-issuer.pem', "Key of the issuer\n" . Jwt::rsaKeyPair()['public']];
+        $secret = 'a secret with file:// after its start';
+
+        $verdicts = array_map(
+            fn(string $key): bool => $this->validator(['default' => $key], new JwtValidationPolicy(allowedAlgorithms: ['HS256']))
+                ->validate(new BearerToken(Jwt::hmac(['sub' => 'u', 'exp' => self::NOW + 60], $key)))->valid,
+            [...$refused, $secret],
+        );
+
+        self::assertSame([false, false, true], $verdicts);
+    }
+
     /** RFC 7518 §3.3: a verification key below 2048 bits is refused. */
     #[Test]
     #[Group('fail-closed')]
