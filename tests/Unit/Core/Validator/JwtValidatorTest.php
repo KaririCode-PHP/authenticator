@@ -605,10 +605,10 @@ final class JwtValidatorTest extends TestCase
 
     // ── Keys and the order of the checks ─────────────────────────────────
 
-    /** RFC 8725 §3.1: OpenSSL reads a file:// path as a public key, whose text is no secret. */
+    /** RFC 8725 §3.1: OpenSSL reads a key from a file:// path, so the text of the path is no secret, also while the file is missing. */
     #[Test]
     #[Group('fail-closed')]
-    public function thePathOfAPublicKeyIsNeverAnHmacSecret(): void
+    public function thePathOfAKeyFileIsNeverAnHmacSecret(): void
     {
         $pair = Jwt::rsaKeyPair();
         $file = (string) tempnam(sys_get_temp_dir(), 'kariricode-public-key');
@@ -618,14 +618,16 @@ final class JwtValidatorTest extends TestCase
             $validator = $this->validator(['default' => 'file://' . $file], new JwtValidationPolicy(allowedAlgorithms: ['RS256', 'HS256']));
             $claims = ['sub' => 'admin', 'exp' => self::NOW + 60];
             $genuine = $validator->validate(new BearerToken(Jwt::asymmetric($claims, $pair['private'], 'RS256')));
-            $forged = $validator->validate(new BearerToken(Jwt::hmac($claims, 'file://' . $file)));
+            $forged = [$validator->validate(new BearerToken(Jwt::hmac($claims, 'file://' . $file)))];
         } finally {
             unlink($file);
         }
 
+        $forged[] = $validator->validate(new BearerToken(Jwt::hmac($claims, 'file://' . $file)));
         self::assertTrue($genuine->valid);
-        self::assertSame([FailureReason::InvalidSignature, 'Key rejected for HS256: a PEM key can never be an HMAC secret (RFC 8725 §3.1)'], [$forged->reason, $forged->detail]);
-        self::assertTrue($this->validator(['default' => 'file:///an/ordinary/secret/of/enough/bytes'])->validate(new BearerToken(Jwt::hmac($claims, 'file:///an/ordinary/secret/of/enough/bytes')))->valid, 'a secret that names no key stays a secret');
+        foreach ($forged as $result) {
+            self::assertSame([FailureReason::InvalidSignature, 'Key rejected for HS256: neither PEM text nor a file:// path is an HMAC secret (RFC 8725 §3.1)'], [$result->reason, $result->detail]);
+        }
     }
 
     /** RFC 7518 §3.3: a verification key below 2048 bits is refused. */

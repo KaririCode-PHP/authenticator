@@ -68,6 +68,9 @@ final readonly class RevocationStore implements RevocationList
     /** How long a validator can accept the token that lives longest. */
     private const int LONGEST_SECONDS = TokenPolicy::MAX_LIFETIME_SECONDS + JwtValidationPolicy::MAX_CLOCK_SKEW;
 
+    /** The longest a token of any issuer is remembered, 100 years: no store has to add a lifetime beyond the integers. */
+    private const int MAX_SECONDS = 3_155_760_000;
+
     public function __construct(
         private CounterStore $counters,
         private ?ClockInterface $clock = null,
@@ -121,7 +124,7 @@ final readonly class RevocationStore implements RevocationList
     /** Seconds from now until every validator refuses a token that ends at $expiresAt. */
     private function secondsAccepted(\DateTimeImmutable $expiresAt): int
     {
-        return max(1, $expiresAt->getTimestamp() + JwtValidationPolicy::MAX_CLOCK_SKEW - $this->now());
+        return min(self::MAX_SECONDS, max(1, $expiresAt->getTimestamp() - $this->now() + JwtValidationPolicy::MAX_CLOCK_SKEW));
     }
 
     private function now(): int

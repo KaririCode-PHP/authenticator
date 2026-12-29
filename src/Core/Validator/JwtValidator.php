@@ -250,7 +250,7 @@ final readonly class JwtValidator implements TokenValidator
     private static function checkHmac(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult
     {
         if (self::isPublicKey($key)) {
-            return self::keyRejected($algorithm, 'a PEM key can never be an HMAC secret');
+            return self::keyRejected($algorithm, 'neither PEM text nor a file:// path is an HMAC secret');
         }
 
         $minimum = self::HMAC_MIN_KEY_BYTES[$algorithm];
@@ -265,10 +265,10 @@ final readonly class JwtValidator implements TokenValidator
             : ValidationResult::failure(FailureReason::InvalidSignature, 'Signature mismatch');
     }
 
-    /** PEM text, or the file:// path OpenSSL reads a public key from: neither is a secret. */
+    /** PEM text, or a file:// path, from which OpenSSL reads a key: neither is a secret, whether or not the file is there (ADR-017). */
     private static function isPublicKey(string $key): bool
     {
-        return str_contains($key, '-----BEGIN') || (str_starts_with($key, 'file://') && openssl_pkey_get_public($key) !== false);
+        return str_contains($key, '-----BEGIN') || str_starts_with($key, 'file://');
     }
 
     private static function checkAsymmetric(string $algorithm, string $key, string $signingInput, string $signature): ?ValidationResult

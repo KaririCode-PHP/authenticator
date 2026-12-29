@@ -44,6 +44,21 @@ final class RevocationStoreTest extends TestCase
         self::assertFalse($store->isTokenRevoked('jti-1'));
     }
 
+    /** A token of another issuer may name any exp: the sums of its lifetime stay integers. */
+    #[Test]
+    public function aTokenWithAnExtremeExpiryIsRevokedToo(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new RevocationStore(new InMemoryCounterStore($clock), $clock);
+        $store->revoke('jti-late', new \DateTimeImmutable('@' . PHP_INT_MAX));
+        $store->revoke('jti-early', new \DateTimeImmutable('@' . PHP_INT_MIN));
+
+        self::assertTrue($store->isTokenRevoked('jti-early'));
+        $clock->advance(50 * 365 * 86400);
+        self::assertTrue($store->isTokenRevoked('jti-late'));
+        self::assertFalse($store->isTokenRevoked('jti-early'));
+    }
+
     #[Test]
     public function claimHasOneWinner(): void
     {
