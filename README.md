@@ -598,6 +598,10 @@ code. TOTP follows RFC 6238 (SHA-1, 6 digits, 30 s, ±1 step) with each code
 accepted once; `new TotpVerifier($counters, driftSteps: 0)` accepts the
 current step only, the 30-second lifetime of ASVS 5.0 6.5.5. Recovery codes
 are stored hashed and consumed atomically.
+Return `null` from `TotpSecretStore::find()` only for a subject without enrollment.
+If the stored secret cannot be used, the subject still needs a second factor.
+Use a recovery code and enroll a new secret before relying on the app again.
+
 A trusted device (`TrustedDevices`) skips the prompt but leaves the login at
 `AuthenticationLevel::Password`: NIST SP 800-63B-4 §5.1 does not let a
 "remember my browser" feature replace authentication.
