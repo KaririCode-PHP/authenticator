@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
 use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Mfa\Base32;
 use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
 use KaririCode\Authenticator\Core\Mfa\MfaProviders;
+use KaririCode\Authenticator\Core\Mfa\Totp;
+use KaririCode\Authenticator\Core\Mfa\TotpMfaProvider;
+use KaririCode\Authenticator\Core\Mfa\TotpVerifier;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\SecondFactor;
 use KaririCode\Authenticator\Core\Security\AccountLockout;
@@ -24,6 +28,7 @@ use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FakeMfaProvider;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryMfaStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
 use PHPUnit\Framework\Attributes\Group;
@@ -73,6 +78,25 @@ final class SecondFactorTest extends TestCase
         self::assertNull($result->identity);
         self::assertSame('u-1', $this->secondFactor->subject($result->challengeToken ?? ''));
         self::assertSame([MfaMethod::Totp], $this->secondFactor->methods($result->challengeToken ?? ''));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aTotpSecretThatCannotBeUsedNeverLetsThePasswordFinishTheLogin(): void
+    {
+        $store = new InMemoryMfaStore();
+        $store->secrets['u-1'] = 'JBSWY3DPEHPK3PXP';   // 80 bits, as other systems issue them
+        $verifier = new TotpVerifier(new InMemoryCounterStore($this->clock), $this->clock);
+        $secondFactor = new SecondFactor(new MfaProviders(new TotpMfaProvider($store, $verifier)), $this->challenges, $this->failures);
+
+        $pending = $secondFactor->begin(self::identity('u-1'));
+        $code = Totp::at(Base32::decode('JBSWY3DPEHPK3PXP') ?? '', $this->clock->now()->getTimestamp());
+        $answered = $secondFactor->complete($pending->challengeToken ?? '', MfaMethod::Totp, $code);
+
+        self::assertSame(LoginStatus::MfaRequired, $pending->status);
+        self::assertSame(LoginStatus::Failed, $answered->status);
+        self::assertInstanceOf(InvalidMfaCodeException::class, $answered->failure);
+        self::assertSame(LoginStatus::Succeeded, $secondFactor->begin(self::identity('u-2'))->status, 'no secret on file');
     }
 
     #[Test]

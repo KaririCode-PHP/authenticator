@@ -70,6 +70,7 @@ out the secrets that later stand in for them.
 | A certificate whose organization or another free field holds `CN=admin` | the common name is read as an attribute of the DN, with RFC 4514 escapes and quotes; the unescaped OpenSSL notation with several `CN` gives none (ADR-016) |
 | API keys in URLs, logs and Referer headers | keys are read from the query string only when a parameter name is configured |
 | Forged log lines through usernames, headers or token fields | audit messages are fixed text with client data in the context; exception messages and result details escape control and bidirectional characters; rejected header values are never repeated (E-047) |
+| A second factor that vanishes because its secret is corrupt, too short or no longer readable | a secret on file keeps the subject enrolled: it accepts no code, and the login never finishes at the password |
 | Failing open when a dependency breaks | a throwing stage is an `InternalError` (503), never an authenticated request; a throwing provider is `ProviderUnavailable`; listener and observer failures change nothing |
 | Timing side channels | `hash_equals()` for signatures, API key digests (every entry is compared), fingerprints, OAuth states and TOTP codes; TOTP tries every step of its window |
 

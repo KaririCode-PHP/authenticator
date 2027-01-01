@@ -15,9 +15,11 @@ use KaririCode\Authenticator\Enum\MfaMethod;
  * ARFA 1.3 P2 (Explicit Dependency): the secret store and the verifier are
  * injected.
  *
- * Spec v4.3.3: final provider. A subject is enrolled when its stored secret
- * decodes to at least 128 bits; a corrupt secret counts as not enrolled.
- * Nothing is sent on challenge: the app computes the code.
+ * Spec v4.3.3: final provider. A subject is enrolled when the store holds a
+ * secret for it. One that is corrupt, or decodes to less than 128 bits,
+ * accepts no code: the second factor stays due, and the login cannot finish
+ * with the password alone. Nothing is sent on challenge: the app computes
+ * the code.
  *
  * Preconditions: the subject comes from a server-issued challenge.
  *
@@ -89,7 +91,7 @@ final readonly class TotpMfaProvider implements MfaProvider
     #[\Override]
     public function isEnrolled(string $subject): bool
     {
-        return TotpVerifier::isUsableSecret($this->secrets->find($subject) ?? '');
+        return $this->secrets->find($subject) !== null;
     }
 
     #[\Override]

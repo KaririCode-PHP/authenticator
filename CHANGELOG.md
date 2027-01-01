@@ -5,6 +5,18 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+### Security
+
+- A subject whose TOTP secret is on file but cannot be used is asked for its
+  second factor. Before, `TotpMfaProvider` counted it as not enrolled and the
+  login finished with the password alone: a secret under 128 bits (the
+  16-character ones that other systems issue), one stored with spaces, or one
+  the store could not read any more, as after a change of its encryption key.
+  No code of such a secret is accepted, so the login ends with a recovery code
+  or not at all: find these accounts before you update, and enrol them again.
+  Your `TotpSecretStore::find()` must return null, not an empty string, for a
+  subject without a secret. Update soon if you imported secrets.
+
 ### Added
 
 - `CounterReplayGuard`: a `ReplayGuard` over the `CounterStore` port, so workers and servers share the identifiers
