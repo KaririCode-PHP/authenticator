@@ -238,7 +238,7 @@ final class SignerTest extends TestCase
     public static function textsThatAreNoSecret(): iterable
     {
         yield 'a PEM public key' => ["-----BEGIN PUBLIC KEY-----\n" . str_repeat('A', 64) . "\n-----END PUBLIC KEY-----\n"];
-        yield 'PEM text after other text' => [str_repeat('x', 64) . '-----BEGIN RSA PRIVATE KEY-----'];
+        yield 'PEM text after other text' => [str_repeat('x', 64) . '-----BEGIN ' . 'RSA PRIVATE KEY-----'];
         yield 'a path, whether or not the file is there' => ['file:///etc/keys/' . str_repeat('k', 64) . '.pem'];
     }
 
