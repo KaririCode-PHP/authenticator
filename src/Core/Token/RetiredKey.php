@@ -20,8 +20,9 @@ use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
  * signs; an HMAC secret verifies and signs, so it stays a secret.
  *
  * Preconditions: the key is the PEM public key or the HMAC secret that belongs
- * to the algorithm; {@see \KaririCode\Authenticator\Core\Validator\JwtValidator}
- * checks its type and size on every use.
+ * to the algorithm. PEM text and a file:// path are no HMAC secret and are
+ * refused; {@see \KaririCode\Authenticator\Core\Validator\JwtValidator} checks
+ * the type and the size on every use.
  *
  * Thread-safety: immutable.
  *
@@ -72,6 +73,10 @@ final readonly class RetiredKey
 
         if ($verificationKey === '') {
             throw InvalidSigningKeyException::empty($keyId);
+        }
+
+        if (str_starts_with($algorithm, 'HS') && !JwtValidationPolicy::isHmacSecret($verificationKey)) {
+            throw UnusableSigningKeyException::notASecret($algorithm);
         }
     }
 

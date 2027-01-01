@@ -70,6 +70,11 @@ final class UnusableSigningKeyException extends ConfigurationException implement
         return $unusable;
     }
 
+    public static function notASecret(string $algorithm): self
+    {
+        return self::unusable($algorithm, 'neither PEM text nor a file:// path is an HMAC secret');
+    }
+
     public static function emptyKeyId(string $algorithm): self
     {
         return self::unusable($algorithm, 'the key id must not be empty');

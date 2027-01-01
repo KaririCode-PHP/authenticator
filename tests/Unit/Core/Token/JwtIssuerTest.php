@@ -16,6 +16,7 @@ use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\InvalidSigningKeyException;
 use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
+use KaririCode\Authenticator\Tests\Fixture\Jwt;
 use KaririCode\Authenticator\Tests\Fixture\Keys;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
@@ -191,9 +192,9 @@ final class JwtIssuerTest extends TestCase
     {
         $signer = new OpenSslJwtSigner(Keys::ec('prime256v1'), 'ES256', 'new');
         $rotated = new JwtIssuer($signer, 'iss', 'aud', new SteppingClock(self::NOW), [new RetiredKey('old', 'HS256', str_repeat('o', 32))]);
-        $forged = (new JwtIssuer(new HmacJwtSigner($signer->verificationKey(), keyId: 'new'), 'iss', 'aud', new SteppingClock(self::NOW)))->issue(TokenType::Jwt, 'admin', [], 60);
+        $forged = Jwt::hmac(['iss' => 'iss', 'aud' => 'aud', 'sub' => 'admin', 'exp' => self::NOW + 60], $signer->verificationKey(), header: ['kid' => 'new', 'typ' => 'at+jwt']);
 
-        self::assertSame(FailureReason::InvalidSignature, $rotated->validator(TokenType::Jwt)->validate(new BearerToken($forged->value))->reason);
+        self::assertSame(FailureReason::InvalidSignature, $rotated->validator(TokenType::Jwt)->validate(new BearerToken($forged))->reason);
     }
 
     /** @param list<string> $keyIds */

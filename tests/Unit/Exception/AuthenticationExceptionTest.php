@@ -51,20 +51,19 @@ final class AuthenticationExceptionTest extends TestCase
     #[Test]
     public function factoryReplayDetected(): void
     {
-        $ex = ReplayDetectedException::forToken('jti-abc');
+        $ex = ReplayDetectedException::detected('Replayed jti: jti-abc');
 
         self::assertSame(FailureReason::ReplayDetected, $ex->reason);
-        self::assertSame('jti-abc', $ex->tokenId);
+        self::assertSame('Replayed jti: jti-abc', $ex->diagnostic);
         self::assertStringNotContainsString('jti-abc', $ex->getMessage());
     }
 
     #[Test]
     public function factoryUnsupportedAlgorithm(): void
     {
-        $ex = UnsupportedTokenAlgorithmException::named('none');
+        $ex = UnsupportedTokenAlgorithmException::detected();
 
         self::assertSame(FailureReason::UnsupportedAlgorithm, $ex->reason);
-        self::assertSame('none', $ex->algorithm);
         self::assertSame(FailureReason::UnsupportedAlgorithm->clientMessage(), $ex->getMessage());
     }
 

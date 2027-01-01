@@ -45,7 +45,6 @@ use KaririCode\Contract\Exception\Unauthenticated;
  *     AuthenticationResult::failure($verdict->reason, $verdict->detail)->requireIdentity();
  * } catch (UnsupportedTokenAlgorithmException $refused) {
  *     assert($refused->getCode() === 8421);
- *     assert($refused->algorithm === null);   // the library never sets it
  * }
  * assert(isset($refused));
  * ```
@@ -60,9 +59,6 @@ final class UnsupportedTokenAlgorithmException extends AuthenticationException i
 {
     public const int CODE = 8421;
 
-    /** The algorithm given to named(). Null when the library raises the failure: what the client wrote is not repeated. */
-    public private(set) ?string $algorithm = null;
-
     private function __construct(string $diagnostic, ?\Throwable $previous)
     {
         parent::__construct(reason: FailureReason::UnsupportedAlgorithm, diagnostic: $diagnostic, previous: $previous);
@@ -71,13 +67,5 @@ final class UnsupportedTokenAlgorithmException extends AuthenticationException i
     public static function detected(string $diagnostic = '', ?\Throwable $previous = null): self
     {
         return new self($diagnostic, $previous);
-    }
-
-    public static function named(string $algorithm): self
-    {
-        $unsupported = new self('', null);
-        $unsupported->algorithm = $algorithm;
-
-        return $unsupported;
     }
 }

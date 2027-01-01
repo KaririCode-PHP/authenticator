@@ -5,6 +5,24 @@ Changelog; versioning: Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `CounterReplayGuard`: a `ReplayGuard` over the `CounterStore` port, so workers and servers share the identifiers
+  that were used (ADR-018).
+- `PdoCounterStore`: lockout, revocation and used one-time codes in PostgreSQL, MySQL, MariaDB or SQLite, with one
+  atomic statement for each increment, `createTableStatements()` and `purgeExpired()`.
+- `StoreRules`: runs the rules of `CounterStore`, `ReplayGuard` and `OpaqueTokenStorage` against an implementation and
+  names the first that it breaks, for the tests of those who write a store.
+- `JwtValidationPolicy::isHmacSecret()`.
+
+### Breaking changes
+
+- `HmacJwtSigner`, and `RetiredKey` for HS256, HS384 and HS512, refuse PEM text and a `file://` path as a secret
+  with `UnusableSigningKeyException` (8883, `notASecret()`). `JwtValidator` refused every token signed with one, so a
+  wrong configuration now fails at the start (ADR-017, amendment).
+- `ReplayDetectedException::forToken()` and `$tokenId`, and `UnsupportedTokenAlgorithmException::named()` and
+  `$algorithm` are gone. The library never used them: both properties were null, and the detail is in `$diagnostic`.
+
 ## [7.2.1] - 2026-12-29
 
 ### Security

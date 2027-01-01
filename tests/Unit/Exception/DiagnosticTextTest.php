@@ -119,7 +119,7 @@ final class DiagnosticTextTest extends TestCase
 
         self::assertSame('The requested login provider is not registered', ProviderNotRegisteredException::named($forged)->getMessage());
         self::assertSame(['Token has expired', $safe], [AuthenticationException::forFailure(FailureReason::Expired, $forged)->getMessage(), AuthenticationException::forFailure(FailureReason::Expired, $forged)->diagnostic]);
-        self::assertSame(FailureReason::ReplayDetected->clientMessage(), ReplayDetectedException::forToken($forged)->getMessage());
+        self::assertSame(FailureReason::ReplayDetected->clientMessage(), ReplayDetectedException::detected($forged)->getMessage());
         self::assertSame($safe, ValidationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
         self::assertSame($safe, AuthenticationResult::failure(FailureReason::InvalidCredentials, $forged)->detail);
     }

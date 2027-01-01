@@ -111,6 +111,16 @@ final readonly class JwtValidationPolicy
         }
     }
 
+    /**
+     * Whether a key can be an HMAC secret. PEM text, and a file:// path from
+     * which OpenSSL reads a key, are none, whether or not the file is there
+     * (ADR-017).
+     */
+    public static function isHmacSecret(#[\SensitiveParameter] string $key): bool
+    {
+        return !str_contains($key, '-----BEGIN') && !str_starts_with($key, 'file://');
+    }
+
     /** Whether a typ header value names the expected token type. */
     public function acceptsType(mixed $typ): bool
     {

@@ -54,7 +54,9 @@
         "psr/http-client": "PSR-18 client for Core\\Security\\HibpBreachedPasswordChecker (with a PSR-17 request factory)",
         "psr/simple-cache": "PSR-16 cache for the Pwned Passwords ranges of Core\\Security\\HibpBreachedPasswordChecker",
         "ext-redis": "Required by Integration\\RedisCounterStore and Integration\\RedisOpaqueTokenStorage",
-        "ext-pdo": "Required by Integration\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
+        "ext-pdo": "Required by Integration\\PdoCounterStore and Integration\\PdoOpaqueTokenStorage (PostgreSQL, MySQL, MariaDB or SQLite)",
+        "ext-pcntl": "Integration\\StoreRules sees with it, in tests, whether a store loses calls of other processes",
+        "ext-posix": "Integration\\StoreRules, together with ext-pcntl",
         "psr/log": "PSR-3 logger for Integration\\LoginAuditTrail, the audit trail of logins"
     },
     "autoload": {
