@@ -141,9 +141,23 @@ final class MfaTest extends TestCase
         $provider->challenge('u-42');
         self::assertTrue($provider->isEnrolled('u-42'));
         self::assertTrue($provider->verify('u-42', self::code(0)));
+    }
 
-        $this->store->secrets['u-7'] = 'corrupt!';
-        self::assertFalse($provider->isEnrolled('u-7'), 'a corrupt secret is not an enrolment');
+    #[Test]
+    #[Group('fail-closed')]
+    public function aSecretOnFileThatCannotBeUsedIsStillAnEnrolmentAndAcceptsNoCode(): void
+    {
+        $provider = new TotpMfaProvider($this->store, $this->verifier);
+        $short = str_repeat('k', 10);
+        $unusable = ['80 bits' => Base32::encode($short), 'grouped' => chunk_split(self::rfcKey(), 4, ' '), 'corrupt' => 'corrupt!', 'empty' => ''];
+
+        foreach ($unusable as $kind => $secret) {
+            $this->store->secrets['u-7'] = $secret;
+
+            self::assertTrue($provider->isEnrolled('u-7'), $kind . ': the second factor stays due');
+            self::assertFalse($provider->verify('u-7', self::code(0)), $kind);
+            self::assertFalse($provider->verify('u-7', Totp::at($short, self::NOW)), $kind);
+        }
     }
 
     // ── BackupCodeMfaProvider and BackupCodeSet ──────────────────────────

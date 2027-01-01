@@ -232,6 +232,10 @@ code → `Failed` 8860 and a failure counted under `mfa:<subject>` (the one
 that locks answers `AccountLocked`); right code → the challenge is redeemed
 once (a concurrent finish → 8803), failures reset, `Succeeded` at `Mfa`.
 
+`TotpMfaProvider` counts a subject as enrolled when the store holds a secret
+for it. One that is corrupt or under 128 bits accepts no code, so the second
+factor stays due and the password alone never finishes the login.
+
 `TotpVerifier` accepts the current step and one either side (RFC 6238
 §5.2), or the current step only with `driftSteps: 0` (ASVS 5.0 6.5.5); a
 matched step is claimed per subject for 120 s.
