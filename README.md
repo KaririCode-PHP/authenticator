@@ -174,8 +174,9 @@ has its own exception class and code ([Errors](#errors)).
 | `psr/http-client`, `psr/http-factory` | `HibpBreachedPasswordChecker` (PSR-18/17) |
 | `psr/simple-cache` (optional) | caching Pwned Passwords ranges |
 | `psr/log` | `LoginAuditTrail` |
-| `ext-pdo` | `PdoOpaqueTokenStorage` (PostgreSQL, MySQL, MariaDB, SQLite) |
+| `ext-pdo` | `PdoCounterStore`, `PdoOpaqueTokenStorage` (PostgreSQL, MySQL, MariaDB, SQLite 3.35 or later) |
 | `ext-redis` | `RedisCounterStore`, `RedisOpaqueTokenStorage` |
+| `ext-pcntl`, `ext-posix` | `StoreRules`, in the tests of a store that processes share |
 | `kariricode/rate-limiter` (optional) | the two `RateLimiter` that `LoginGuard` needs; any implementation of the contract works |
 | `kariricode/http` (optional) | PSR-7/17 implementation, `ClientCertificateMiddleware` for mTLS |
 | `kariricode/grpc` (optional) | `GrpcAuthenticationInterceptor` |
@@ -297,7 +298,7 @@ use KaririCode\Authenticator\Provider\PasswordProvider;
 use KaririCode\Authenticator\ValueObject\AuthenticationContext;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
-$counters = new InMemoryCounterStore();               // RedisCounterStore across processes
+$counters = new InMemoryCounterStore();               // RedisCounterStore or PdoCounterStore across processes
 $login = new LoginOrchestrator(
     new ProviderRegistry(new PasswordProvider($users, new Argon2idHasher())),   // $users: your UserProvider
     new LoginGuard($addressLimiter, $principalLimiter, new AccountLockout($counters)), // kariricode/contract RateLimiters
@@ -345,7 +346,7 @@ use KaririCode\Authenticator\Core\Validator\JwtValidator;
 $validator = new JwtValidator(
     keys: ['default' => $hmacSecretOf32BytesOrMore],
     policy: new JwtValidationPolicy(allowedAlgorithms: ['HS256'], tokenType: 'at+jwt'),
-    replayGuard: new InMemoryReplayGuard(),   // use a shared store under PHP-FPM
+    replayGuard: new InMemoryReplayGuard(),   // new CounterReplayGuard($counters) under PHP-FPM
 );
 ```
 
@@ -720,7 +721,8 @@ exception message is logged, and a listener failure never changes a login.
 
 | Port | Bridges |
 |---|---|
-| `CounterStore` — lockout, revocation, TOTP replay | `InMemoryCounterStore`, `RedisCounterStore` |
+| `CounterStore` — lockout, revocation, TOTP replay | `InMemoryCounterStore`, `PdoCounterStore` (`createTableStatements()`, `purgeExpired()`), `RedisCounterStore` |
+| `ReplayGuard` — the `jti` of a single-use JWT | `CounterReplayGuard` over a `CounterStore`, `InMemoryReplayGuard` for one process |
 | `RateLimiter` of kariricode/contract — the limits of `LoginGuard` and `CredentialStuffingDetector` | none; [kariricode/rate-limiter](https://github.com/KaririCode-PHP/rate-limiter) or your own |
 | `OpaqueTokenStorage` — opaque tokens, sessions, remember-me, devices, MFA challenges | `InMemoryOpaqueTokenStorage`, `PdoOpaqueTokenStorage` (`createTableStatements()`, `purgeExpired()`), `RedisOpaqueTokenStorage` |
 | `UserProvider`, `ExternalAccounts`, `TotpSecretStore`, `BackupCodeStore` | your user store |
@@ -729,10 +731,25 @@ Stores receive SHA-256 digests of tokens, never the tokens. Give each service
 its own table or prefix: `endAll()` and `forgetAll()` remove every token of
 the subject in their storage.
 
+A store of your own has rules that fail without an error when it misses one: the
+changes are atomic, a lifetime ends when it says and can be longer than 30 days,
+and every byte of a key counts. `StoreRules` checks them from your tests and names
+the first that is broken:
+
+```php
+// illustrative: $open makes the store with a connection of its own each time
+$broken = (new StoreRules())->brokenByCounters($open);   // brokenByReplayGuard(), brokenByTokens()
+self::assertNull($broken);
+```
+
+It sleeps for about four seconds and starts four processes that call the store at
+once ([ADR-018](docs/adr/ADR-018-stores-that-processes-share.md)).
+
 ## Limits
 
-- Login needs a `CounterStore` that all processes share, and the package has one for Redis only; `InMemoryCounterStore` protects a single long-lived process. An application with only a SQL database writes its own ([Storage](#storage)).
-- `InMemoryReplayGuard` is the only replay guard included. Under PHP-FPM, or with several workers, it does not see what another process accepted: implement `ReplayGuard` over a shared store.
+- Login and the replay check need a store that all processes share: `RedisCounterStore` or `PdoCounterStore`. `InMemoryCounterStore` and `InMemoryReplayGuard` protect a single long-lived process and do not see what another one accepted ([Storage](#storage)).
+- `PdoCounterStore` on the connection of the application counts in its transaction: a rollback takes back what was counted. Call it outside a transaction, or give it a connection of its own ([ADR-018](docs/adr/ADR-018-stores-that-processes-share.md)).
+- `StoreRules` sees the calls that a store loses between processes, and no proof that it never loses one.
 - The Redis stores take phpredis' `\Redis`, not `\RedisCluster` or Predis.
 - The verification pipeline has no rate limit: HTTP Basic and API keys can be guessed at the speed your server allows, unless you put a limiter in front ([SECURITY.md](SECURITY.md#authentication-pathways)).
 - Whoever sends wrong passwords for an account can keep it locked, up to an hour at a time by default ([SECURITY.md](SECURITY.md#throttling-and-lockout)).
@@ -774,12 +791,13 @@ Core/Credential/     BearerToken, BasicCredential, ApiKeyCredential, ClientCertC
 Core/Extractor/      HttpCredentialExtractor, MetadataCredentialExtractor,
                      HandshakeCredentialExtractor, ChainExtractor
 Core/Validator/      JwtValidator, JwtValidationPolicy, RevocationCheckingValidator, OpaqueTokenValidator,
-                     ApiKeyValidator, BasicValidator, ClientCertValidator, ChainValidator, InMemoryReplayGuard
+                     ApiKeyValidator, BasicValidator, ClientCertValidator, ChainValidator, InMemoryReplayGuard,
+                     CounterReplayGuard
 Core/Identity/       Identity, AnonymousIdentity, ClaimsIdentityProvider
 Core/Result/         AuthenticationResult, ValidationResult, LoginResult, RefreshResult
 Integration/         HttpAuthenticationMiddleware (PSR-15), GrpcAuthenticationInterceptor,
-                     ContextPublishingAuthenticator, InMemory/Redis CounterStore,
-                     InMemory/Pdo/Redis OpaqueTokenStorage, IdentityCodec, LoginAuditTrail
+                     ContextPublishingAuthenticator, InMemory/Pdo/Redis CounterStore,
+                     InMemory/Pdo/Redis OpaqueTokenStorage, StoreRules, IdentityCodec, LoginAuditTrail
 Core/Observability/  ObservedAuthenticator, AuthenticationMetrics
 Core/                LoginOrchestrator, LoginGuard, ProviderRegistry, SecondFactor, SocialLogin
 Provider/            PasswordProvider
@@ -809,7 +827,7 @@ category takes every class of its block.
 | Code | Class | Meaning |
 |---|---|---|
 | 8400–8407 | `NoSigningKeysException`, `InvalidSigningKeyException`, `UnsupportedSigningAlgorithmException`, `EmptyAlgorithmAllowlistException`, `InvalidClockSkewException`, `InvalidApiKeyEntryException`, `InvalidUserEntryException`, `InvalidRealmException` | the configuration of the verification layer: no keys, empty key, unsupported algorithm (including `none`), empty allowlist, clock skew outside 0–300 s, API key entry, Basic user entry, realm |
-| 8410–8426 | one class per `FailureReason`, from `MissingCredentialException` (8410) to `RevokedCredentialException` (8426) | an authentication that failed; `AuthenticationException::forFailure()` builds the class of a reason. The detail for logs is `$diagnostic`: `ReplayDetectedException::$tokenId` and `UnsupportedTokenAlgorithmException::$algorithm` are null when the library raises the failure |
+| 8410–8426 | one class per `FailureReason`, from `MissingCredentialException` (8410) to `RevokedCredentialException` (8426) | an authentication that failed; `AuthenticationException::forFailure()` builds the class of a reason. The detail for logs is `$diagnostic` |
 | 8800 | `LoginDeniedException` | invalid credentials — wrong password and unknown account alike |
 | 8801 | `ForeignIdentityException` | a social provider answered with the identity of another provider |
 | 8802 | `AccountNotFoundException` | no account: a social login without a link or a registration, a refresh for a deleted account |
@@ -880,7 +898,7 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 171 public types tagged `@api` are covered: within 7.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
+The 174 public types tagged `@api` are covered: within a major version, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
 
 There is one exception, for security. Up to 7.2.0, `JwtValidator` took the text of a `file://` path as an HMAC secret; since 7.2.1 it refuses HS* tokens for such a key, because a path is no secret and may name the public key of another algorithm ([ADR-017](docs/adr/ADR-017-a-path-is-no-secret.md)).
 

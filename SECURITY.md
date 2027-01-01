@@ -266,9 +266,12 @@ authorization servers and OpenID providers. Evidence names tests in
 - Keep `Argon2idHasher`; use `BcryptHasher` for hashes another system wrote.
 - Set `issuer`, `audiences` and `tokenType` in every `JwtValidationPolicy`
   it builds; `JwtIssuer::validator()` does so for the package's own tokens.
-- Share one `CounterStore` (Redis or your own), one `OpaqueTokenStorage`
-  (Redis or PDO) and the state of your `RateLimiter`s between all workers; the
-  in-memory stores and `InMemoryReplayGuard` see one process only.
+- Share one `CounterStore` and one `OpaqueTokenStorage` (Redis, PDO or your own)
+  and the state of your `RateLimiter`s between all workers, and give the replay
+  check `CounterReplayGuard`; the in-memory stores and `InMemoryReplayGuard` see
+  one process only.
+- Run `StoreRules` in the tests of a store of your own: one that is not atomic,
+  or forgets too early, fails without an error.
 - Give each service its own table or key prefix: `endAll()` and
   `forgetAll()` remove every token of the subject in their storage.
 - Carry tokens in `Secure`, `HttpOnly`, `SameSite` cookies named with the

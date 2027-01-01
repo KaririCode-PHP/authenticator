@@ -41,6 +41,15 @@ secret: deployment files, images and error messages show it.
 - `HmacJwtSigner` does not change: it signs with the text it is given, as it does
   for PEM text.
 
+## Amendment: the signer refuses it too (8.0.0, 2027-01-01)
+
+`HmacJwtSigner`, and `RetiredKey` for HS*, refuse PEM text and a `file://` path with
+`UnusableSigningKeyException` (8883). What they signed was refused by every
+`JwtValidator`, so a wrong configuration showed at the first request, and now it
+shows at the start. `JwtValidationPolicy::isHmacSecret()` is the one rule for the
+three. It narrows what two `@api` constructors accept, so it came with a major
+version.
+
 ## Alternatives Considered
 
 - **Refuse only a path from which OpenSSL reads a public key.** Rejected: the

@@ -103,9 +103,10 @@ final class InvalidValueException extends ConfigurationException implements Conf
         return self::value('PurposeTokens', 'the token type is not a single-use purpose');
     }
 
-    public static function invalidTableName(): self
+    /** @param string $subject the class that got the name */
+    public static function invalidTableName(string $subject = 'PdoOpaqueTokenStorage'): self
     {
-        return self::value('PdoOpaqueTokenStorage', 'the table must be a plain name of at most 55 characters');
+        return self::value($subject, 'the table must be a plain name of at most 55 characters');
     }
 
     public static function duplicateProvider(string $subject, string $provider): self

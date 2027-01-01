@@ -10,12 +10,14 @@ use KaririCode\Authenticator\Core\Token\HmacJwtSigner;
 use KaririCode\Authenticator\Core\Token\JwtIssuer;
 use KaririCode\Authenticator\Core\Token\JwtSigner;
 use KaririCode\Authenticator\Core\Token\OpenSslJwtSigner;
+use KaririCode\Authenticator\Core\Token\RetiredKey;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\ConfigurationException;
 use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 use KaririCode\Authenticator\Tests\Fixture\Keys;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -230,5 +232,34 @@ final class SignerTest extends TestCase
                 self::assertSame($message, $refused->getMessage());
             }
         }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function textsThatAreNoSecret(): iterable
+    {
+        yield 'a PEM public key' => ["-----BEGIN PUBLIC KEY-----\n" . str_repeat('A', 64) . "\n-----END PUBLIC KEY-----\n"];
+        yield 'PEM text after other text' => [str_repeat('x', 64) . '-----BEGIN RSA PRIVATE KEY-----'];
+        yield 'a path, whether or not the file is there' => ['file:///etc/keys/' . str_repeat('k', 64) . '.pem'];
+    }
+
+    /** JwtValidator refuses what they would sign, so the start fails and not the first request. */
+    #[Group('fail-closed')]
+    #[DataProvider('textsThatAreNoSecret')]
+    #[Test]
+    public function aTextThatIsNoSecretSignsAndVerifiesNothing(string $text): void
+    {
+        foreach (['HS256', 'HS384', 'HS512'] as $algorithm) {
+            foreach ([static fn(): object => new HmacJwtSigner($text, $algorithm), static fn(): object => new RetiredKey('old', $algorithm, $text)] as $build) {
+                try {
+                    $build();
+                    self::fail('it is no secret');
+                } catch (UnusableSigningKeyException $refused) {
+                    self::assertSame("{$algorithm} signing key: neither PEM text nor a file:// path is an HMAC secret", $refused->getMessage());
+                }
+            }
+        }
+
+        self::assertSame($text, (new RetiredKey('old', 'RS256', $text))->verificationKey, 'RS* and ES* take PEM text and a path');
+        self::assertSame('HS256', (new HmacJwtSigner(str_repeat('s', 32) . 'file://'))->algorithm());
     }
 }

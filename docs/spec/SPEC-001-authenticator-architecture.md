@@ -75,12 +75,12 @@ Declared in `composer.json` (Specification 4.11.0 §4):
 | V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login and, with more than one provider, compared with the provider whose redirect URI received the response (mix-up, RFC 9700 §4.4.2); ID token validation in the adapter |
 | V16 Security Logging | one event per login answer; `LoginAuditTrail` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
 
-## 3. Package Inventory (172 source files)
+## 3. Package Inventory (175 source files)
 
 | Directory | Types |
 |---|---|
 | `src/` | AuthenticationPipeline |
-| `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoOpaqueTokenStorage, LoginAuditTrail, RedisCounterStore, RedisOpaqueTokenStorage |
+| `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoCounterStore, PdoOpaqueTokenStorage, LoginAuditTrail, RedisCounterStore, RedisOpaqueTokenStorage, StoreRules |
 | `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
 | `Core/` | LoginGuard, LoginOrchestrator, ProviderRegistry, SecondFactor, SocialLogin |
 | `Core/Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
@@ -97,7 +97,7 @@ Declared in `composer.json` (Specification 4.11.0 §4):
 | `Core/Security/` | AccountLockout, Argon2idHasher, BcryptHasher, ClientNetwork, CredentialStuffingDetector, HibpBreachedPasswordChecker, PasswordPolicyEnforcer, RevocationStore |
 | `Core/Session/` | RememberMe, Sessions, TrustedDevices |
 | `Core/Token/` | Base64Url, ClaimReader, HmacJwtSigner, JwtIssuer, JwtSigner, JwtTokens, OpaqueTokens, OpenSslJwtSigner, PurposeTokens, RetiredKey |
-| `Core/Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
+| `Core/Validator/` | ApiKeyValidator, BasicValidator, ChainValidator, ClientCertValidator, CounterReplayGuard, InMemoryReplayGuard, JwtValidationPolicy, JwtValidator, OpaqueTokenValidator, RevocationCheckingValidator |
 | `ValueObject/` | AuthToken, AuthenticationContext, BackupCodeSet, Credentials, ExternalIdentity, HashedPassword, LockoutPolicy, PasswordPolicy, RememberMePolicy, RememberedLogin, SessionPolicy, SocialAuthorization, TokenPair, TokenPolicy, TotpEnrollment, UserAccount |
 
 ## 4. Type Taxonomy (Spec v4.3.3 §5)
@@ -192,6 +192,7 @@ class of its reason, an `AuthenticationException` built by `forFailure()`
 | `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes, read as an attribute of the DN (RFC 4514 escapes and quotes; several CN in the OpenSSL notation → none) |
 | `ChainValidator` | the first supporting validator decides; no fallback after a failure |
 | `InMemoryReplayGuard` | per process; TTL ≥ 1 s; eviction every 100 calls |
+| `CounterReplayGuard` | accepts an identifier when `increment()` of its SHA-256 answers 1, and nothing when the store did not count; shared as the store is; TTL ≥ 1 s |
 
 Adapters: `HttpAuthenticationMiddleware` answers 401 with the RFC 6750/7617
 challenge and 503 for internal errors (ADR-007), as RFC 9457 problem details
@@ -269,9 +270,19 @@ rows only; `purgeExpired()`), `RedisOpaqueTokenStorage` (key per token with
 TTL ≤ 30 days; sorted-set index per subject scored by expiry and pruned on
 every store; `deleteAll()` removes from the index only the tokens it read; `consume()` as MULTI GET/DEL).
 
+Counter bridges: `InMemoryCounterStore`, `RedisCounterStore` (INCRBY and EXPIRE in
+one MULTI), `PdoCounterStore` (table of `counter_key CHAR(64)`, the SHA-256 of the
+key, `counter_value`, `expires_at`; `increment()` is one statement, `INSERT … ON
+CONFLICT … RETURNING`, or on MySQL and MariaDB `ON DUPLICATE KEY UPDATE` with
+`LAST_INSERT_ID(expr)`, that adds to a live row and starts an expired one again;
+`purgeExpired()`). `StoreRules` runs the rules of `CounterStore`, `ReplayGuard` and
+`OpaqueTokenStorage` against any implementation and names the first that is
+broken (ADR-018); the stores that processes share MUST keep all of them
+(SharedStoresTest).
+
 ### 7.5 Token issuance
 
-`JwtIssuer` signs with HMAC (keys ≥ 32/48/64 bytes) or OpenSSL RSA/EC keys,
+`JwtIssuer` signs with HMAC (keys ≥ 32/48/64 bytes, never PEM text or a `file://` path: 8883) or OpenSSL RSA/EC keys,
 sets `iss`, `aud`, `sub`, `iat`, `nbf`, `exp` and a 128-bit `jti`, and types
 each token (`at+jwt`, `refresh+jwt`, `password-reset+jwt`,
 `email-verification+jwt`, `login-link+jwt`). `JwtIssuer` also verifies with its
@@ -390,3 +401,4 @@ The runs, the commands and the numbers of the last measured release are in
 | [015](../adr/ADR-015-one-class-per-failure.md) | One class per failure, categories for the catch, names of the domain |
 | [016](../adr/ADR-016-deep-review-hardening.md) | Hardening after a Full Review, and Signing Key Rotation |
 | [017](../adr/ADR-017-a-path-is-no-secret.md) | A `file://` Path Is Never an HMAC Secret |
+| [018](../adr/ADR-018-stores-that-processes-share.md) | Stores That Processes Share, and the Rules They Keep |

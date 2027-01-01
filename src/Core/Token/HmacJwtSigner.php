@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Token;
 
+use KaririCode\Authenticator\Core\Validator\JwtValidationPolicy;
 use KaririCode\Authenticator\Exception\UnsupportedSigningAlgorithmException;
 use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
 
@@ -18,8 +19,8 @@ use KaririCode\Authenticator\Exception\UnusableSigningKeyException;
  * hash output (RFC 7518 §3.2), the same minimum the validator enforces.
  *
  * Preconditions: HS256 needs 32 bytes, HS384 48, HS512 64; a non-empty kid.
- * Give the secret itself: JwtValidator refuses every token signed with PEM
- * text or with a file:// path (ADR-017), and this class does not check that.
+ * Give the secret itself: PEM text and a file:// path are refused, because
+ * JwtValidator refuses every token signed with them (ADR-017).
  *
  * Thread-safety: immutable.
  *
@@ -59,6 +60,11 @@ final readonly class HmacJwtSigner implements JwtSigner
         private string $keyId = 'default',
     ) {
         $minimum = self::MIN_KEY_BYTES[$algorithm] ?? throw UnsupportedSigningAlgorithmException::named($algorithm, array_keys(self::MIN_KEY_BYTES));
+
+        if (!JwtValidationPolicy::isHmacSecret($secret)) {
+            throw UnusableSigningKeyException::notASecret($algorithm);
+        }
+
         if (strlen($secret) < $minimum) {
             throw UnusableSigningKeyException::secretTooShort(algorithm: $algorithm, minimumBytes: $minimum);
         }
