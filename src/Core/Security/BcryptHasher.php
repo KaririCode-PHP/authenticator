@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Security;
 
-use KaririCode\Authenticator\Contract\PasswordHasher;
+use KaririCode\Authenticator\Contract\DecoyHasher;
 use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 
@@ -46,8 +46,11 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * @api
  */
-final readonly class BcryptHasher implements PasswordHasher
+final readonly class BcryptHasher implements DecoyHasher
 {
+    /** The salt (22) and the hash (31), in an alphabet of 64 characters. */
+    private const int ENCODED_LENGTH = 53;
+
     public function __construct(private int $cost = 12)
     {
         if ($cost < 10 || $cost > 16) {
@@ -71,5 +74,14 @@ final readonly class BcryptHasher implements PasswordHasher
     public function needsRehash(HashedPassword $hashed): bool
     {
         return password_needs_rehash($hashed->hash, PASSWORD_BCRYPT, ['cost' => $this->cost]);
+    }
+
+    /** Random characters in place of the salt and the hash: to check it takes the full work, to write it none. */
+    #[\Override]
+    public function decoy(): HashedPassword
+    {
+        $random = str_replace('+', '.', base64_encode(random_bytes(self::ENCODED_LENGTH)));
+
+        return new HashedPassword(sprintf('$2y$%02d$%s', $this->cost, substr($random, 0, self::ENCODED_LENGTH)));
     }
 }

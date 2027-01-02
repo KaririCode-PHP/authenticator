@@ -22,7 +22,9 @@ use KaririCode\Authenticator\Enum\FailureReason;
  * is rejected — it cannot prove which certificate it came from.
  * Fingerprints are compared case-insensitively with ':' and spaces
  * ignored. DNs are compared as exact strings: configure them in the
- * notation your TLS terminator emits.
+ * notation your TLS terminator emits. Roles and scopes follow the CN of an
+ * RFC 4514 name; without one, and for a name in the OpenSSL notation
+ * ("/O=Acme/CN=admin"), the mapping gives none (ADR-016, amendment).
  *
  * Preconditions: DNs are compared as exact strings in the notation of the
  * TLS terminator; with both allowlists empty, every certificate the TLS
@@ -49,7 +51,7 @@ use KaririCode\Authenticator\Enum\FailureReason;
  * assert($validator->validate($certificate)->claims['roles'] === ['service']);
  * ```
  *
- * References: RFC 8705; Spec v4.3.3 §8.3.
+ * References: ADR-016; RFC 4514; RFC 8705; Spec v4.3.3 §8.3.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8705
  *
@@ -92,7 +94,7 @@ final readonly class ClientCertValidator implements TokenValidator
         }
 
         $commonName = $credential->commonName();
-        $mapping = $this->cnRoleMapping[$commonName] ?? [];
+        $mapping = $commonName === '' ? [] : ($this->cnRoleMapping[$commonName] ?? []);
 
         return ValidationResult::success([
             'sub' => $credential->subjectDn,

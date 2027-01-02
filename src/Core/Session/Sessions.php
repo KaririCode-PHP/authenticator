@@ -25,8 +25,9 @@ use Psr\Clock\ClockInterface;
  * a `session_start` claim; resume() slides the idle timeout and ends the
  * session at the absolute one, counted from that claim; regenerate() moves
  * the session to a new token, which a change of privilege must do (CWE-384).
- * Only authentication state lives here: application data belongs in the
- * application's own session.
+ * The new token is stored before the old one is taken, so an endAll() that
+ * runs meanwhile leaves neither (ADR-012, amendment). Only authentication
+ * state lives here: application data belongs in the application's own session.
  *
  * Preconditions: the token travels in a Secure, HttpOnly, SameSite cookie,
  * ideally named with the __Host- prefix and Path=/; the storage holds
@@ -109,9 +110,21 @@ final readonly class Sessions
     /** Moves the session to a new token and ends the old one; null when the session is gone. */
     public function regenerate(#[\SensitiveParameter] string $token): ?AuthToken
     {
-        $identity = str_starts_with($token, self::PREFIX) ? $this->storage->consume(hash('sha256', $token)) : null;
+        $hash = hash('sha256', $token);
+        $session = str_starts_with($token, self::PREFIX) ? $this->storage->find($hash) : null;
+        if ($session === null) {
+            return null;
+        }
 
-        return $identity === null ? null : $this->open($identity);
+        $next = $this->open($session);
+        if ($this->storage->consume($hash) !== null) {
+            return $next;
+        }
+
+        // Ended or moved by another request in between.
+        $this->end($next->value);
+
+        return null;
     }
 
     public function end(#[\SensitiveParameter] string $token): void

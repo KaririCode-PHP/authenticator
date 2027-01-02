@@ -29,7 +29,8 @@ use KaririCode\Authenticator\ValueObject\Credentials;
  * Spec v4.3.3: final service implementing {@see Login}. The principal is
  * trimmed and lower-cased before any limiter key, lockout or lookup, so
  * `Ana@Example.com ` and `ana@example.com` share one account and one
- * budget. Only LoginStatus::Failed charges the guard: a refusal or an
+ * budget. The guard runs the provider, so it also counts the logins that are
+ * being checked. Only LoginStatus::Failed charges it: a refusal or an
  * unavailable provider is not the guesser's attempt. A provider that throws
  * yields LoginStatus::ProviderUnavailable with the cause attached, and an
  * unknown provider key yields the same with ProviderNotRegisteredException.
@@ -126,24 +127,14 @@ final readonly class LoginOrchestrator implements Login
     #[\Override]
     public function login(Credentials $credentials, AuthenticationContext $context, #[\SensitiveParameter] ?string $deviceToken = null): LoginResult
     {
-        $principal = mb_strtolower(trim($credentials->principal));
-        $refusal = $principal === ''
+        $normalized = new Credentials(principal: mb_strtolower(trim($credentials->principal)), secret: $credentials->secret, provider: $credentials->provider, metadata: $credentials->metadata);
+        $result = $normalized->principal === ''
             ? LoginResult::failed(LoginDeniedException::invalidCredentials())
-            : $this->guard->refusal($principal, $context->ipAddress);
-        if ($refusal !== null) {
-            return $this->report(result: $refusal, account: $principal, provider: $credentials->provider, context: $context);
-        }
+            : $this->guard->attempt(principal: $normalized->principal, ipAddress: $context->ipAddress, check: fn(): LoginResult => $this->verify($normalized));
 
-        $result = $this->verify(new Credentials(principal: $principal, secret: $credentials->secret, provider: $credentials->provider, metadata: $credentials->metadata));
-        if ($result->identity === null) {
-            $answer = $result->status === LoginStatus::Failed ? $this->guard->failed(principal: $principal, ipAddress: $context->ipAddress, failure: $result) : $result;
-
-            return $this->report(result: $answer, account: $principal, provider: $credentials->provider, context: $context);
-        }
-
-        $this->guard->succeeded($principal);
-
-        return $this->afterFirstFactor(firstFactor: $result, provider: $credentials->provider, context: $context, deviceToken: $deviceToken);
+        return $result->identity === null
+            ? $this->report(result: $result, account: $normalized->principal, provider: $credentials->provider, context: $context)
+            : $this->afterFirstFactor(firstFactor: $result, provider: $credentials->provider, context: $context, deviceToken: $deviceToken);
     }
 
     #[\Override]

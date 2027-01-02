@@ -9,6 +9,7 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Integration\RedisCounterStore;
 use KaririCode\Authenticator\Integration\RedisOpaqueTokenStorage;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -96,9 +97,10 @@ final class RedisStoresTest extends TestCase
         self::assertCount(2, $this->keys(), 'the token of u-2 and its index');
     }
 
-    /** ADR-016: the token below used to lose its index entry, and no later call could reach it. */
+    /** ADR-012, amendment: the token below can be the one that a rotation puts in the place of the first. */
     #[Test]
-    public function aTokenStoredWhileDeleteAllRunsStaysInReachOfTheNextOne(): void
+    #[Group('fail-closed')]
+    public function aTokenStoredWhileDeleteAllRunsIsDeletedWithTheOthers(): void
     {
         $other = $this->storage();
         $racing = new class extends \Redis {
@@ -119,11 +121,8 @@ final class RedisStoresTest extends TestCase
         self::store($other, 'old', 'u-1');
 
         (new RedisOpaqueTokenStorage($racing, $this->prefix))->deleteAll('u-1');
-        self::assertNull($other->find('old'));
-        self::assertNotNull($other->find('new'), 'signed in after the read');
 
-        $other->deleteAll('u-1');
-        self::assertNull($other->find('new'));
+        self::assertSame([null, null], [$other->find('old'), $other->find('new')]);
         self::assertSame([], $this->keys());
     }
 

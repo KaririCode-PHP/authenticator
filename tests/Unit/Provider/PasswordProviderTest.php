@@ -12,11 +12,13 @@ use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\Exception\LoginFailedException;
 use KaririCode\Authenticator\Provider\PasswordProvider;
 use KaririCode\Authenticator\Tests\Fixture\CheapHasher;
+use KaririCode\Authenticator\Tests\Fixture\DecoyHasherFixture;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryUserProvider;
 use KaririCode\Authenticator\ValueObject\Credentials;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 use KaririCode\Authenticator\ValueObject\UserAccount;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -63,7 +65,6 @@ final class PasswordProviderTest extends TestCase
         self::assertSame(['admin'], $result->identity->roles);
         self::assertSame(['tid' => 't-1', 'auth_time' => self::NOW], $result->identity->claims);
         self::assertSame(1, $this->hasher->verified);
-        self::assertSame(0, $this->hasher->hashed);
         self::assertSame([], $this->users->updatedHashes);
     }
 
@@ -73,6 +74,35 @@ final class PasswordProviderTest extends TestCase
     {
         self::assertInvalidCredentials($this->provider->login(new Credentials('ana@example.com', 'wrong password')));
         self::assertSame(1, $this->hasher->verified);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function firstAttempts(): iterable
+    {
+        yield 'right password' => ['ana@example.com', self::PASSWORD];
+        yield 'wrong password' => ['ana@example.com', 'wrong password'];
+        yield 'account without a password' => ['bob@example.com', self::PASSWORD];
+        yield 'unknown account' => ['nobody@example.com', self::PASSWORD];
+    }
+
+    /** A process that serves one request makes one attempt: its cost has to be the same for every account. */
+    #[DataProvider('firstAttempts')]
+    #[Test]
+    public function theFirstAttemptCostsTheSameForEveryAccount(string $principal, string $secret): void
+    {
+        $this->provider->login(new Credentials($principal, $secret));
+
+        self::assertSame([1, 1], [$this->hasher->hashed, $this->hasher->verified], 'the decoy and the check');
+    }
+
+    #[DataProvider('firstAttempts')]
+    #[Test]
+    public function aHasherThatWritesItsDecoySavesTheSecondHash(string $principal, string $secret): void
+    {
+        $hasher = new DecoyHasherFixture();
+        (new PasswordProvider($this->users, $hasher))->login(new Credentials($principal, $secret));
+
+        self::assertSame([0, 1], [$hasher->calls->hashed, $hasher->calls->verified]);
     }
 
     #[Test]

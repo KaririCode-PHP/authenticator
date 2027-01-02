@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Contract\ReservingLockoutPolicy;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
 use KaririCode\Authenticator\Core\Mfa\MfaProviders;
@@ -16,6 +17,7 @@ use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
 use KaririCode\Authenticator\Exception\InvalidMfaCodeException;
 use KaririCode\Authenticator\Exception\LoginContextExpiredException;
 use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
+use KaririCode\Authenticator\Exception\RateLimitExceededException;
 
 /**
  * The second step of a login: asks for a second factor when the subject has
@@ -29,8 +31,10 @@ use KaririCode\Authenticator\Exception\MfaNotEnrolledException;
  * Password; anyone else gets a challenge. complete() checks the code with
  * the chosen method, counts wrong codes against the subject in the failure
  * policy (a lock then refuses new challenges too), and finishes the login
- * at AuthenticationLevel::Mfa, once per challenge. The 4.1 orchestrator
- * never issued a challenge after a password login.
+ * at AuthenticationLevel::Mfa, once per challenge. With a
+ * {@see ReservingLockoutPolicy}, as AccountLockout is, codes answered at once
+ * count before the first of them has failed. The 4.1 orchestrator never
+ * issued a challenge after a password login.
  *
  * Preconditions: a failure policy whose limit respects NIST SP 800-63B-4
  * §3.2.2 (at most 100 consecutive failures); the account key is `mfa:` and
@@ -180,7 +184,11 @@ final readonly class SecondFactor
             return LoginResult::failed(MfaNotEnrolledException::forAccount());
         }
 
-        return $provider->verify($subject, $code) ? $this->finish($challengeToken, $subject) : $this->wrongCode($subject);
+        $check = fn(): LoginResult => $provider->verify($subject, $code) ? $this->finish($challengeToken, $subject) : $this->wrongCode($subject);
+
+        return $this->failures instanceof ReservingLockoutPolicy
+            ? $this->failures->attempt(self::account($subject), $check) ?? LoginResult::rateLimited(RateLimitExceededException::atOnce())
+            : $check();
     }
 
     private function finish(string $challengeToken, string $subject): LoginResult

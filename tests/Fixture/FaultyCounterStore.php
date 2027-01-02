@@ -19,6 +19,7 @@ final class FaultyCounterStore implements CounterStore
     public function increment(string $key, int $by, int $ttlSeconds): int
     {
         $before = $this->store->get($this->key($key));
+        $by = $this->fault === 'stops at zero' ? max($by, -$before) : $by;
         $after = $this->store->increment(key: $this->key($key), by: $by, ttlSeconds: $this->lifetime($key, $ttlSeconds));
 
         return $this->fault === 'answers the old value' ? $before : $after;

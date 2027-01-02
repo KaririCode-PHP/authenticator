@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core;
 
 use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Contract\ReservingLockoutPolicy;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Security\ClientNetwork;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
+use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use KaririCode\Contract\Resilience\RateLimitDecision;
@@ -21,12 +23,17 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * ARFA 1.3 P2 (Explicit Dependency): the limiters, the lockout policy and the
  * stuffing detector are injected; their limits are the application's.
  *
- * Spec v4.3.3: final service. refusal() only reads the limiters; failed()
- * charges them and answers with the lock a failure starts. A success resets
- * the principal's limiter and lockout but never the address limiter: one
- * known password would otherwise clear the way for guessing every other
- * account from the same address. Limiter keys carry SHA-256 digests, so no
- * principal appears in the counter store. An IPv6 client counts by its /64
+ * Spec v4.3.3: final service. attempt() runs the check of a credential
+ * between the refusal and the record of its outcome. refusal() only reads the
+ * limiters; failed() charges them and answers with the lock a failure starts.
+ * With a {@see ReservingLockoutPolicy}, as AccountLockout is, attempts made at
+ * once count before the first of them has failed. A RateLimiter cannot give
+ * back what it charged, so the limiters are charged after the check, and
+ * attempts made at once from one address can pass the address limiter. A
+ * success resets the principal's limiter and lockout but never the address
+ * limiter: one known password would otherwise clear the way for guessing every
+ * other account from the same address. Limiter keys carry SHA-256 digests, so
+ * no principal appears in the counter store. An IPv6 client counts by its /64
  * ({@see ClientNetwork}).
  *
  * Preconditions: principals arrive normalized; an empty address skips the
@@ -71,13 +78,12 @@ use KaririCode\Contract\Resilience\RateLimiter;
  * };
  * $lockout = new AccountLockout(new InMemoryCounterStore(), new LockoutPolicy(threshold: 1));
  * $guard = new LoginGuard($unlimited, $unlimited, $lockout);
- * assert($guard->refusal('ana@example.com', '203.0.113.7') === null);
  *
- * $wrong = LoginResult::failed(LoginDeniedException::invalidCredentials());
- * $guard->failed('ana@example.com', '203.0.113.7', $wrong);
+ * $wrongPassword = static fn(): LoginResult => LoginResult::failed(LoginDeniedException::invalidCredentials());
+ * $first = $guard->attempt('ana@example.com', '203.0.113.7', $wrongPassword);
  *
- * $refusal = $guard->refusal('ana@example.com', '203.0.113.7');
- * assert($refusal?->status === LoginStatus::AccountLocked);
+ * assert($first->status === LoginStatus::AccountLocked);   // the failure that locks answers with the lock
+ * assert($guard->refusal('ana@example.com', '203.0.113.7')?->status === LoginStatus::AccountLocked);
  * ```
  *
  * References: ADR-012, ADR-016; NIST SP 800-63B-4 §3.2.2 (rate limiting); OWASP
@@ -95,6 +101,25 @@ final readonly class LoginGuard
         private AccountLockoutPolicy $lockout,
         private ?CredentialStuffingDetector $stuffing = null,
     ) {}
+
+    /**
+     * Runs $check unless the attempt is refused, and records how it ended: only LoginStatus::Failed is charged.
+     *
+     * @param \Closure(): LoginResult $check
+     */
+    public function attempt(string $principal, string $ipAddress, \Closure $check): LoginResult
+    {
+        $refusal = $this->refusal($principal, $ipAddress);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        $recorded = fn(): LoginResult => $this->recorded(principal: $principal, ipAddress: $ipAddress, result: $check());
+
+        return $this->lockout instanceof ReservingLockoutPolicy
+            ? $this->lockout->attempt($principal, $recorded) ?? LoginResult::rateLimited(RateLimitExceededException::atOnce())
+            : $recorded();
+    }
 
     /** The answer that refuses an attempt before any credential is checked; null lets it through. */
     public function refusal(string $principal, string $ipAddress): ?LoginResult
@@ -128,6 +153,15 @@ final readonly class LoginGuard
     {
         $this->principals->reset(self::key('principal', $principal));
         $this->lockout->reset($principal);
+    }
+
+    private function recorded(string $principal, string $ipAddress, LoginResult $result): LoginResult
+    {
+        if ($result->identity !== null) {
+            $this->succeeded($principal);
+        }
+
+        return $result->status === LoginStatus::Failed ? $this->failed(principal: $principal, ipAddress: $ipAddress, failure: $result) : $result;
     }
 
     /**

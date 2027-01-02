@@ -25,9 +25,11 @@ use Psr\Clock\ClockInterface;
  * ARFA 1.3 P2 (Explicit Dependency): the storage and the clock are
  * injected; the tokens are 256-bit random values with a type prefix.
  *
- * Spec v4.3.3: final service. A refresh consumes the presented token
- * atomically and issues a new pair with the stored identity; a used or
- * expired refresh token fails alike. The storage only sees SHA-256 hashes.
+ * Spec v4.3.3: final service. A refresh issues a new pair with the stored
+ * identity and consumes the presented token atomically; a used or expired
+ * refresh token fails alike. The pair is stored before the token is taken, so
+ * a revokeAll() that runs meanwhile leaves neither (ADR-012, amendment). The
+ * storage only sees SHA-256 hashes.
  *
  * Preconditions: the storage's consume() is atomic.
  *
@@ -82,11 +84,20 @@ final readonly class OpaqueTokens implements TokenIssuer
     #[\Override]
     public function refresh(#[\SensitiveParameter] string $refreshToken): RefreshResult
     {
-        $identity = str_starts_with($refreshToken, self::REFRESH_PREFIX) ? $this->storage->consume(self::hash($refreshToken)) : null;
+        $hash = self::hash($refreshToken);
+        $identity = str_starts_with($refreshToken, self::REFRESH_PREFIX) ? $this->storage->find($hash) : null;
+        if ($identity !== null) {
+            $pair = $this->issuePair($identity);
+            if ($this->storage->consume($hash) !== null) {
+                return RefreshResult::succeeded($pair);
+            }
 
-        return $identity === null
-            ? RefreshResult::failed(AuthenticationException::forFailure(FailureReason::InvalidCredentials, 'Unknown, expired or used refresh token'))
-            : RefreshResult::succeeded($this->issuePair($identity));
+            // Revoked or used by another request in between.
+            $this->revoke($pair->accessToken);
+            $this->revoke($pair->refreshToken);
+        }
+
+        return RefreshResult::failed(AuthenticationException::forFailure(FailureReason::InvalidCredentials, 'Unknown, expired or used refresh token'));
     }
 
     #[\Override]

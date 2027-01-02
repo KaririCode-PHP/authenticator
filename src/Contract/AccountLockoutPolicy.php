@@ -13,7 +13,9 @@ namespace KaririCode\Authenticator\Contract;
  *
  * Spec v4.3.3: contract. The key is the normalized principal the user typed,
  * not the account's subject, so a principal without an account locks like
- * one with an account and the lock reveals nothing.
+ * one with an account and the lock reveals nothing. Asked before and told
+ * after, it does not see the attempts that are made at once: implement
+ * {@see ReservingLockoutPolicy} for those.
  *
  * Preconditions: keys are normalized the same way on every call.
  *

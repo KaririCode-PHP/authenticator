@@ -20,7 +20,8 @@ namespace KaririCode\Authenticator\Contract;
  * expires $ttlSeconds after the last increment() or put(). That can be more
  * than 30 days: RevocationStore asks for 30 days and 300 seconds, and for 100
  * years at most. A store that reads a great number as a date, as Memcached
- * does, has to be given time() + $ttlSeconds.
+ * does, has to be given time() + $ttlSeconds. $by can be negative and take a
+ * value below zero: AccountLockout gives a check back with -1.
  *
  * Thread-safety: implementations must allow concurrent calls.
  *
@@ -48,7 +49,7 @@ namespace KaririCode\Authenticator\Contract;
  */
 interface CounterStore
 {
-    /** Adds $by and returns the new value; the key then expires $ttlSeconds later. */
+    /** Adds $by, which can be negative, and returns the new value; the key then expires $ttlSeconds later. */
     public function increment(string $key, int $by, int $ttlSeconds): int;
 
     /** The value, or 0 when the key is missing or expired. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
+use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Mfa\Base32;
 use KaririCode\Authenticator\Core\Mfa\MfaChallenges;
@@ -166,6 +167,39 @@ final class SecondFactorTest extends TestCase
         self::assertLocked($this->secondFactor->begin(self::identity('u-1')));
         self::assertNotNull($this->failures->lockedUntil('mfa:u-1'));
         self::assertNull($this->failures->lockedUntil('u-1'), 'apart from the password lockout');
+    }
+
+    /** Forty answers at once: each reaches the check of the code before any of the others has failed. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function codesAnsweredAtOnceAreCheckedOnlyAsOftenAsTheSubjectHasFailuresLeft(): void
+    {
+        [$others, $answers, $answer] = [39, [], null];
+        $totp = new FakeMfaProvider(MfaMethod::Totp, ['u-1'], onVerify: static function () use (&$others, &$answers, &$answer): void {
+            while ($others-- > 0) {
+                $answers[] = $answer?->__invoke()->status;
+            }
+        });
+        $secondFactor = new SecondFactor(new MfaProviders($totp), $this->challenges, $this->failures);
+        $token = $secondFactor->begin(self::identity('u-1'))->challengeToken ?? '';
+        $answer = static fn(): LoginResult => $secondFactor->complete($token, MfaMethod::Totp, '000000');
+
+        self::assertLocked($answer());
+        self::assertCount(3, $totp->verified, 'the threshold of the failure policy');
+        self::assertSame(37, count(array_keys($answers, LoginStatus::RateLimited, true)));
+    }
+
+    /** A policy of your own that does not reserve is asked before the check and told after it, as ever. */
+    #[Test]
+    public function aPolicyWithoutReservationsIsAskedBeforeAndToldAfter(): void
+    {
+        $policy = $this->createMock(AccountLockoutPolicy::class);
+        $policy->expects(self::exactly(2))->method('lockedUntil')->with('mfa:u-1')->willReturn(null);
+        $policy->expects(self::once())->method('recordFailure')->with('mfa:u-1')->willReturn(null);
+        $secondFactor = new SecondFactor(new MfaProviders($this->totp), $this->challenges, $policy);
+        $token = $secondFactor->begin(self::identity('u-1'))->challengeToken ?? '';
+
+        self::assertWrongCode($secondFactor->complete($token, MfaMethod::Totp, '000000'));
     }
 
     #[Test]

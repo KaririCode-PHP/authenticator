@@ -159,9 +159,9 @@ final class CredentialTest extends TestCase
         yield 'hexadecimal escape in the CN' => ['CN=Silva\2c Ana,O=Acme', 'Silva, Ana'];
         yield 'quoted CN' => ['CN="Silva, Ana",O=Acme', 'Silva, Ana'];
         yield 'slash in the CN' => ['CN=host/db.example.com,O=Acme', 'host/db.example.com'];
-        yield 'OpenSSL notation' => ['/C=BR/O=Acme/CN=svc', 'svc'];
-        yield 'OpenSSL notation, slash in the CN' => ['/O=Acme/CN=host/db.example.com', 'host/db.example.com'];
-        yield 'OpenSSL notation, text in another value' => ['/O=CN=admin/CN=mallory', 'mallory'];
+        yield 'OpenSSL notation' => ['/C=BR/O=Acme/CN=svc', ''];
+        yield 'OpenSSL notation, slash in the CN' => ['/O=Acme/CN=host/db.example.com', ''];
+        yield 'OpenSSL notation, text in another value' => ['/O=CN=admin/CN=mallory', ''];
         yield 'OpenSSL notation, ambiguous' => ['/O=Acme/CN=admin/CN=mallory', ''];
         yield 'OpenSSL notation, no CN' => ['/O=Acme', ''];
     }

@@ -14,7 +14,8 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * Spec v4.3.3: contract. verify() accepts any password_hash() value, so the
  * stored hashes of another hasher, or of another system, keep working;
- * needsRehash() reports the ones a login should replace.
+ * needsRehash() reports the ones a login should replace. Implement
+ * {@see DecoyHasher} as well, and a login costs one hash in every process.
  *
  * Preconditions: verify() compares in constant time; the plaintext never
  * appears in a hash, a message or a dump.

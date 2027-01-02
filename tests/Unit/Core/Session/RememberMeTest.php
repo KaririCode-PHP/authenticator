@@ -15,10 +15,13 @@ use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Integration\InMemoryOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage as LaxStorage;
+use KaririCode\Authenticator\Tests\Fixture\InMemoryUserProvider;
+use KaririCode\Authenticator\Tests\Fixture\InterruptedTokenStorageFixture;
 use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\RememberMePolicy;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
+use KaririCode\Authenticator\ValueObject\UserAccount;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -83,6 +86,68 @@ final class RememberMeTest extends TestCase
         self::assertNotNull($parallel);
         self::assertSame(self::family($first), self::family($parallel->token->value));
         self::assertNotNull($this->rememberMe->restore($next));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function theRolesAreThoseOfTheAccountWhenTheUsersAreGiven(): void
+    {
+        $users = new InMemoryUserProvider(['ana' => new UserAccount('u-1', roles: ['viewer'], claims: ['tid' => 't-2'])]);
+        $login = new Identity('u-1', AuthenticationScheme::Password, ['admin'], [], ['tid' => 't-1', 'auth_time' => self::NOW - 60]);
+        $first = $this->rememberMe->issue($login)->value;
+        $this->clock->advance(10);
+
+        $restored = $this->rememberMe->restore($first, $users);
+
+        self::assertEquals(new Identity('u-1', AuthenticationScheme::Password, ['viewer'], [], ['tid' => 't-2', 'auth_time' => self::NOW - 60]), $restored?->identity);
+        self::assertEquals($restored?->identity, $this->rememberMe->restore($restored->token->value ?? '')?->identity, 'the next token carries them on');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anAccountThatIsGoneIsNotRestored(): void
+    {
+        $first = $this->rememberMe->issue(self::identity())->value;
+
+        self::assertNull($this->rememberMe->restore($first, new InMemoryUserProvider()));
+        self::assertNotNull($this->rememberMe->restore($first, new InMemoryUserProvider(['ana' => new UserAccount('u-1')])), 'and its token was not replaced');
+    }
+
+    #[Test]
+    public function withoutTheUsersTheIdentityIsThatOfTheLogin(): void
+    {
+        $first = $this->rememberMe->issue(self::identity())->value;
+
+        self::assertEquals(self::identity(), $this->rememberMe->restore($first)?->identity);
+    }
+
+    /** forgetAll() runs, from its start to its end, before each call that restore() makes to the storage. */
+    #[DataProvider('gracePeriods')]
+    #[Test]
+    #[Group('fail-closed')]
+    public function forgetAllLeavesNoTokenWhateverARestoreIsDoing(int $graceSeconds): void
+    {
+        $before = 0;
+        do {
+            $storage = new LaxStorage();
+            $policy = new RememberMePolicy(3600, $graceSeconds);
+            $rememberMe = new RememberMe($storage, $this->revocations, $policy, $this->clock);
+            $token = $rememberMe->issue(self::identity())->value;
+            $interrupted = new InterruptedTokenStorageFixture($storage, ++$before, static fn() => $rememberMe->forgetAll('u-1'));
+
+            (new RememberMe($interrupted, $this->revocations, $policy, $this->clock))->restore($token);
+
+            self::assertSame($interrupted->calls >= $before, $storage->tokens === [], "forgetAll() ran before call {$before}");
+        } while ($interrupted->calls >= $before);
+
+        self::assertGreaterThan(3, $before);
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function gracePeriods(): iterable
+    {
+        yield 'with a grace period' => [30];
+        yield 'without one' => [0];
     }
 
     #[Test]

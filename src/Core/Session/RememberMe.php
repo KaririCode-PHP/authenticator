@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Authenticator\Core\Session;
 
 use KaririCode\Authenticator\Contract\OpaqueTokenStorage;
+use KaririCode\Authenticator\Contract\UserProvider;
 use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\Security\RevocationStore;
+use KaririCode\Authenticator\Core\Token\ClaimReader;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\RememberedLogin;
@@ -27,10 +29,17 @@ use Psr\Clock\ClockInterface;
  * cannot keep a token alive. A replaced token that comes back after its
  * grace period means two parties hold the family, so the family is revoked
  * and both lose it: the goal of the split-token pattern, reached with hashed
- * lookups. A restored login is at AuthenticationLevel::Remembered: NIST SP
+ * lookups. The next token is stored before the presented one is looked at for
+ * the last time, so a forgetAll() that runs meanwhile leaves neither (ADR-012,
+ * amendment). A restored login is at AuthenticationLevel::Remembered: NIST SP
  * 800-63B-4 §5.1 does not let a "remember my browser" feature stand in for
  * authentication, so whatever needs an authenticated subject asks for the
  * password again.
+ *
+ * Every token carries on the identity of the login, and a family that is used
+ * never ends: a role taken from the account stays in it. Pass the UserProvider
+ * to restore(), and the identity is read from the account every time, as
+ * JwtTokens does.
  *
  * Preconditions: the token travels in a Secure, HttpOnly cookie; the
  * storage holds remember-me tokens only, since forgetAll() removes every
@@ -87,8 +96,13 @@ final readonly class RememberMe
         return $this->token(bin2hex(random_bytes(16)), $identity);
     }
 
-    /** The remembered identity and the token that replaces the presented one; null when unknown, expired or stolen. */
-    public function restore(#[\SensitiveParameter] string $token): ?RememberedLogin
+    /**
+     * The remembered identity and the token that replaces the presented one; null when unknown, expired or stolen.
+     *
+     * With $users the roles and claims are those of the account now, and null also answers for an account that is
+     * gone; without, they are those of the login.
+     */
+    public function restore(#[\SensitiveParameter] string $token, ?UserProvider $users = null): ?RememberedLogin
     {
         $family = self::family($token);
         if ($family === null || $this->revocations->isFamilyRevoked($family)) {
@@ -96,8 +110,8 @@ final readonly class RememberMe
         }
 
         $hash = hash('sha256', $token);
-        $identity = $this->storage->find($hash);
-        if ($identity === null) {
+        $remembered = $this->storage->find($hash);
+        if ($remembered === null) {
             if ($this->revocations->isTokenRevoked($hash)) {
                 $this->revocations->revokeFamily($family);
             }
@@ -105,11 +119,9 @@ final readonly class RememberMe
             return null;
         }
 
-        if ($this->revocations->claim($hash, $this->later($this->policy->lifetimeSeconds))) {
-            $this->storage->extend($hash, $this->later($this->policy->graceSeconds));
-        }
+        $identity = $users === null ? $remembered : self::current($remembered, $users);
 
-        return new RememberedLogin($identity, $this->token($family, $identity));
+        return $identity === null ? null : $this->replace(hash: $hash, family: $family, identity: $identity);
     }
 
     /** Forgets the token and its family: a logout on this device. */
@@ -126,6 +138,31 @@ final readonly class RememberMe
     public function forgetAll(string $subject): void
     {
         $this->storage->deleteAll($subject);
+    }
+
+    /** The account as it is now, with the instant of the remembered login; the epoch, never a recent one, when it has none. */
+    private static function current(Identity $remembered, UserProvider $users): ?Identity
+    {
+        $loggedInAt = new \DateTimeImmutable('@' . ClaimReader::integer($remembered->claims, 'auth_time'));
+
+        return $users->findBySubject($remembered->subject)?->identity($remembered->scheme, $loggedInAt);
+    }
+
+    private function replace(string $hash, string $family, Identity $identity): ?RememberedLogin
+    {
+        $next = $this->token($family, $identity);
+        if ($this->storage->find($hash) === null) {
+            // Forgotten by another request in between.
+            $this->storage->delete(hash('sha256', $next->value));
+
+            return null;
+        }
+
+        if ($this->revocations->claim($hash, $this->later($this->policy->lifetimeSeconds))) {
+            $this->storage->extend($hash, $this->later($this->policy->graceSeconds));
+        }
+
+        return new RememberedLogin($identity, $next);
     }
 
     private function token(string $family, Identity $identity): AuthToken

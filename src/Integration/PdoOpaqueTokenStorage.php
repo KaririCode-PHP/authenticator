@@ -20,8 +20,10 @@ use Psr\Clock\ClockInterface;
  * the identity as JSON ({@see IdentityCodec}) and the expiry in Unix
  * seconds; expired rows read as absent. consume() returns the identity only
  * when its own DELETE removed the row, so one concurrent caller wins without
- * dialect-specific SQL. extend() updates live rows only. purgeExpired()
- * removes what expired; run it from a scheduled job.
+ * dialect-specific SQL. extend() updates live rows only. deleteAll() deletes
+ * until it finds no row, because a DELETE does not see one that is committed
+ * while it runs. purgeExpired() removes what expired; run it from a scheduled
+ * job.
  *
  * Preconditions: PDO in exception mode (PHP 8's default); the table from
  * {@see createTableStatements()}; a table name of letters, digits and
@@ -58,6 +60,9 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class PdoOpaqueTokenStorage implements OpaqueTokenStorage
 {
+    /** Where deleteAll() stops: in a transaction a database may show rows that are gone. */
+    private const int MAX_PASSES = 10;
+
     public function __construct(
         private \PDO $pdo,
         private string $table = 'auth_tokens',
@@ -125,13 +130,21 @@ final readonly class PdoOpaqueTokenStorage implements OpaqueTokenStorage
     #[\Override]
     public function deleteAll(string $subject): void
     {
-        $this->run("DELETE FROM {$this->table} WHERE subject = ?", [$subject]);
+        $passes = 0;
+        do {
+            $this->run("DELETE FROM {$this->table} WHERE subject = ?", [$subject]);
+        } while (++$passes < self::MAX_PASSES && $this->hasToken($subject));
     }
 
     /** Deletes the expired rows and returns how many there were. */
     public function purgeExpired(): int
     {
         return $this->run("DELETE FROM {$this->table} WHERE expires_at <= ?", [$this->now()])->rowCount();
+    }
+
+    private function hasToken(string $subject): bool
+    {
+        return $this->run("SELECT 1 FROM {$this->table} WHERE subject = ? LIMIT 1", [$subject])->fetchColumn() !== false;
     }
 
     /**

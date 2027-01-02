@@ -269,6 +269,30 @@ final class ValidatorTest extends TestCase
         }
     }
 
+    /** ADR-016, amendment: OpenSSL writes the organization "Acme/CN=admin" and no CN in the same way. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function certNameInTheNotationOfOpenSslGrantsNoRole(): void
+    {
+        $validator = new ClientCertValidator(allowedDns: ['/O=Acme/CN=admin'], cnRoleMapping: ['admin' => ['roles' => ['admin'], 'scopes' => ['all']]]);
+
+        $result = $validator->validate(new ClientCertCredential('/O=Acme/CN=admin'));
+
+        self::assertTrue($result->valid, 'the allowlist compares the whole name');
+        self::assertSame(['', [], []], [$result->claims['cn'] ?? null, $result->claims['roles'] ?? null, $result->claims['scopes'] ?? null]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function certWithoutACommonNameGrantsNoRoleEvenForAnEmptyKey(): void
+    {
+        $validator = new ClientCertValidator(cnRoleMapping: ['' => ['roles' => ['admin'], 'scopes' => ['all']]]);
+
+        $claims = $validator->validate(new ClientCertCredential('O=Acme'))->claims;
+
+        self::assertSame([[], []], [$claims['roles'] ?? null, $claims['scopes'] ?? null]);
+    }
+
     #[Test]
     public function certCnRoleMapping(): void
     {

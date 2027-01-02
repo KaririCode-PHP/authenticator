@@ -188,6 +188,44 @@ fixed after the tag:
    30 s after its step. `TotpVerifier(driftSteps: 0)` keeps the current step
    only, the 30 s of ASVS 5.0 6.5.5; the default stays at one step.
 
+### Amendment for 8.0.0 (2027-01-01)
+
+A review of the login layer found four places that did less than this record
+says.
+
+1. **The decoy.** `PasswordProvider` hashed it on first need, which in a process
+   that serves one request is every time: an unknown account cost two hashes and
+   a known one cost one. The decoy is now ready before the lookup. A hash that
+   nobody computed serves as well, when it has the parameters of the hasher and
+   random bytes for the salt and the rest: `password_verify()` does the full work
+   and never matches. The optional `Contract\DecoyHasher` says that a hasher can
+   write one, and both hashers of the package do. With any other hasher the
+   provider computes one on its first login, for known accounts as well.
+2. **Attempts at once.** The lockout was read before the check and written after
+   it, so 40 requests together had 40 tries. The optional
+   `Contract\ReservingLockoutPolicy` runs the check itself: `AccountLockout`
+   counts the checks under way, before they start, beside the failures, and
+   together they stay within the threshold. A failure and its lock are written
+   before its check is given back, so neither is missed in between. Behind the
+   threshold an account has one check at a time. The attempt too many answers
+   `RateLimited` for a second and is no failure, so right logins lock nobody out.
+   Counting a failure before the check and taking it back after a success was
+   rejected: the port has no way to take one failure back, a provider that is down
+   would lock accounts, and the fifth try would meet the lock that it started
+   itself. The limiters stay charged after the check, because a `RateLimiter`
+   cannot give back.
+3. **Ending everything during a rotation.** `Sessions`, `OpaqueTokens` and
+   `RememberMe` took the old token and then stored the new one; `deleteAll()` in
+   between found neither. They now store the new one first and look at the old
+   one after it. Gone means ended, and the new one is deleted. `deleteAll()` of
+   the PDO and Redis storages repeats until it finds no token, because one
+   statement does not see what is committed while it runs. No new capability of
+   the storage was needed.
+4. **The roles of a remembered login** were those of the login, without end.
+   `RememberMe::restore()` takes the `UserProvider` and reads the account again,
+   as `JwtTokens::refresh()` does. It is optional, since existing callers pass
+   none, and the documents say what stays without it.
+
 ## Consequences
 
 ### Positive

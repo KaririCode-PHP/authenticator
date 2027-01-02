@@ -11,7 +11,8 @@ use KaririCode\Contract\Exception\ResourceExhausted;
  *
  * ARFA 1.3 P5 (Continuous Observability): login throttling has its own
  * code, and the wait travels with the exception for Retry-After; wrong
- * second-factor codes lock instead (AccountTemporarilyLockedException).
+ * second-factor codes lock instead (AccountTemporarilyLockedException), and
+ * end here only when too many of them come at once.
  *
  * Spec v4.3.3: final exception with semantic factories; codes 8870–8879.
  *
@@ -59,5 +60,11 @@ final class RateLimitExceededException extends AuthenticatorException implements
         $seconds = max(1, $retryAfterSeconds);
 
         return new self(message: sprintf('Too many login attempts; retry after %d s', $seconds), retryAfterSeconds: $seconds);
+    }
+
+    /** As many attempts for the account are being checked as it has failures left; the next can follow one that ended. */
+    public static function atOnce(): self
+    {
+        return new self(message: 'Too many login attempts at once; retry after 1 s', retryAfterSeconds: 1);
     }
 }
