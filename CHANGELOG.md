@@ -7,6 +7,53 @@ Changelog; versioning: Semantic Versioning.
 
 ### Security
 
+- Logins and second-factor codes that arrive at once count before they are
+  checked. The lock was read before the check and written after it, so 40
+  requests sent together had 40 passwords or codes tried. `AccountLockout` now
+  lets as many be checked at once as the account has failures left before its
+  next lock (5 by default), and one at a time after that. The next one answers
+  `RateLimited` (8870, retry after 1 s) and is no failure, so right logins that
+  come together lock nobody out. Handle `LoginStatus::RateLimited` after
+  `completeMfa()` too, which did not answer it before. A counter store that does
+  not count now refuses the login; before, it let it through. If you call the
+  parts of `LoginGuard` yourself, call `attempt()` instead. If you wrote your
+  own `AccountLockoutPolicy`, implement `ReservingLockoutPolicy`; if you wrote
+  your own `CounterStore`, `increment()` must take a negative `$by`. The address
+  and principal limiters are still charged after the check (SECURITY.md).
+- An unknown account answers as fast as a wrong password under PHP-FPM too.
+  `PasswordProvider` checks it against a decoy hash, and computed that hash on
+  first need: in a process that serves one request an unknown account cost two
+  hashes and a known one cost one, and the time told which accounts exist.
+  `Argon2idHasher` and `BcryptHasher` now write a decoy without computing it, so
+  every login costs one hash. If you wrote your own `PasswordHasher`, implement
+  `DecoyHasher`: until you do, the first login of each process costs two hashes,
+  for known and unknown accounts alike.
+- `Sessions::endAll()`, `OpaqueTokens::revokeAll()` and
+  `RememberMe::forgetAll()` also end a token that is being replaced at that
+  moment. `regenerate()`, `refresh()` and `restore()` took the old token and
+  then stored the new one; a call in between found neither, and the new token
+  lived on after a password change. The new one is now stored first, and deleted
+  again when the old one is gone. `deleteAll()` of `PdoOpaqueTokenStorage` and
+  `RedisOpaqueTokenStorage` repeats until it finds no token. If you wrote your
+  own `OpaqueTokenStorage` over a database or Redis, let `deleteAll()` do that
+  too. A storage that fails during a replacement no longer costs the old token.
+- `RememberMe::restore()` takes your `UserProvider` as second argument, and then
+  the roles and claims are those of the account now and an account that is gone
+  is not restored, as with `JwtTokens`. Without it nothing changes: the login
+  comes back with the roles it had, and a family that is used never ends, so a
+  role you took away returns with every visit. Pass the provider, or call
+  `forgetAll()` when roles change or an account is disabled.
+- A certificate name in the notation of OpenSSL (`/O=Acme/CN=admin`) gets no
+  role or scope from `cnRoleMapping`. That notation escapes nothing: a
+  certificate without a `CN` whose organization is `Acme/CN=admin` got the roles
+  of `admin`. `ClientCertCredential::commonName()` and the claim `cn` are empty
+  for such a name, and a name without a `CN` never maps, not even with the key
+  `''`. Before you update, look at how your names arrive: if they begin with
+  `/`, every certificate would lose its roles. Let the TLS terminator send RFC
+  4514 names (nginx: `$ssl_client_s_dn`, not `$ssl_client_s_dn_legacy`; Apache:
+  no `SSLOptions +LegacyDNStringFormat`; HAProxy: `ssl_c_s_dn(,0,rfc2253)`) and
+  write `allowedDns` in that notation, because it compares the whole name.
+  Allowlists and fingerprints work as before (ADR-016, amendment).
 - A subject whose TOTP secret is on file but cannot be used is asked for its
   second factor. Before, `TotpMfaProvider` counted it as not enrolled and the
   login finished with the password alone: a secret under 128 bits (the
@@ -19,6 +66,10 @@ Changelog; versioning: Semantic Versioning.
 
 ### Added
 
+- `DecoyHasher` and `ReservingLockoutPolicy`: optional contracts beside `PasswordHasher` and `AccountLockoutPolicy`,
+  which `Argon2idHasher`, `BcryptHasher` and `AccountLockout` implement (ADR-012, amendment).
+- `LoginGuard::attempt()`: the refusal, your check and the record of its outcome in one call.
+- `RateLimitExceededException::atOnce()`.
 - `CounterReplayGuard`: a `ReplayGuard` over the `CounterStore` port, so workers and servers share the identifiers
   that were used (ADR-018).
 - `PdoCounterStore`: lockout, revocation and used one-time codes in PostgreSQL, MySQL, MariaDB or SQLite, with one

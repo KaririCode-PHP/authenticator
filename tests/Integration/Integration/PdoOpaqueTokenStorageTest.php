@@ -8,6 +8,7 @@ use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Integration\PdoOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -100,6 +101,35 @@ final class PdoOpaqueTokenStorageTest extends TestCase
         $this->storage->deleteAll('u-1');
         self::assertNull($this->storage->find('a2'));
         self::assertSame('u-2', $this->storage->find('b1')?->subject);
+    }
+
+    /** The trigger stores a token while the DELETE of deleteAll() runs, as the commit of another process can. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function deleteAllAlsoRemovesATokenThatIsStoredWhileItRuns(): void
+    {
+        $this->storage->store('old', self::identity('u-1'), self::at(60));
+        $this->storage->store('theirs', self::identity('u-2'), self::at(60));
+        $this->pdo->exec("CREATE TRIGGER rotation AFTER DELETE ON auth_sessions WHEN OLD.token_hash = 'old'
+            BEGIN INSERT INTO auth_sessions VALUES ('new', OLD.subject, OLD.identity_json, OLD.expires_at); END");
+
+        $this->storage->deleteAll('u-1');
+
+        self::assertNull($this->storage->find('new'));
+        self::assertNotNull($this->storage->find('theirs'));
+    }
+
+    /** In a transaction a database may go on showing what another process deleted meanwhile. */
+    #[Test]
+    public function deleteAllEndsWhenTheDatabaseKeepsShowingARow(): void
+    {
+        $this->storage->store('kept', self::identity('u-1'), self::at(60));
+        $this->pdo->exec('CREATE TABLE deletes (subject TEXT)');
+        $this->pdo->exec('CREATE TRIGGER kept BEFORE DELETE ON auth_sessions BEGIN INSERT INTO deletes VALUES (OLD.subject); SELECT RAISE(IGNORE); END');
+
+        $this->storage->deleteAll('u-1');
+
+        self::assertSame(['u-1'], array_values(array_unique($this->pdo->query('SELECT subject FROM deletes')?->fetchAll(\PDO::FETCH_COLUMN) ?: [])));
     }
 
     #[Test]

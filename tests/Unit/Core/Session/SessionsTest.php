@@ -10,7 +10,9 @@ use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Tests\Fixture\InterruptedTokenStorageFixture;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
+use KaririCode\Authenticator\ValueObject\AuthToken;
 use KaririCode\Authenticator\ValueObject\SessionPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -62,6 +64,62 @@ final class SessionsTest extends TestCase
         $this->clock->advance(300);
         self::assertSame('u-1', $this->sessions->resume($token)?->subject);
         self::assertEquals(self::at(1000), $this->storage->tokens[$hash][1]);
+    }
+
+    /** endAll() runs, from its start to its end, before each call that regenerate() makes to the storage. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function endAllLeavesNoSessionWhateverARegenerationIsDoing(): void
+    {
+        $before = 0;
+        do {
+            $token = $this->sessions->start(self::identity())->value;
+            $storage = new InterruptedTokenStorageFixture($this->storage, ++$before, fn() => $this->sessions->endAll('u-1'));
+
+            (new Sessions($storage, clock: $this->clock))->regenerate($token);
+
+            self::assertSame($storage->calls < $before ? 1 : 0, count($this->storage->tokens), "endAll() ran before call {$before}");
+            $this->storage->tokens = [];
+        } while ($storage->calls >= $before);
+
+        self::assertGreaterThan(3, $before);
+    }
+
+    #[Test]
+    public function aStorageThatFailsDuringARegenerationLeavesTheSession(): void
+    {
+        $token = $this->sessions->start(self::identity())->value;
+        $failing = new InterruptedTokenStorageFixture($this->storage, 2, static fn(): never => throw new \RuntimeException('connection lost'));
+
+        try {
+            (new Sessions($failing, clock: $this->clock))->regenerate($token);
+            self::fail('expected the failure of the storage');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection lost', $failure->getMessage());
+        }
+
+        self::assertNotNull($this->sessions->resume($token));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function twoRegenerationsOfOneSessionLeaveOneSession(): void
+    {
+        $before = 0;
+        do {
+            $token = $this->sessions->start(self::identity())->value;
+            $next = [];
+            $storage = new InterruptedTokenStorageFixture($this->storage, ++$before, function () use ($token, &$next): void {
+                $next[] = $this->sessions->regenerate($token);
+            });
+
+            $next[] = (new Sessions($storage, clock: $this->clock))->regenerate($token);
+
+            $alive = array_map(static fn(AuthToken $session): string => hash('sha256', $session->value), array_values(array_filter($next)));
+            self::assertCount(1, $alive, "the other one ran before call {$before}");
+            self::assertSame($alive, array_keys($this->storage->tokens));
+            $this->storage->tokens = [];
+        } while ($storage->calls >= $before);
     }
 
     #[Test]

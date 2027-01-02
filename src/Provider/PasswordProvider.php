@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Provider;
 
+use KaririCode\Authenticator\Contract\DecoyHasher;
 use KaririCode\Authenticator\Contract\LoginProvider;
 use KaririCode\Authenticator\Contract\PasswordHasher;
 use KaririCode\Authenticator\Contract\UserProvider;
@@ -24,14 +25,17 @@ use Psr\Clock\ClockInterface;
  * same LoginDeniedException::invalidCredentials() (8800), and an unknown
  * account, or one without a password, still costs one hash verification
  * against a decoy, so neither the answer nor its timing tells whether the
- * account exists. A correct password stored with outdated parameters is
- * hashed again and saved (transparent rehash). The identity carries
- * `auth_time`; the hash never enters it.
+ * account exists. The decoy comes from the hasher when it is a
+ * {@see DecoyHasher}, as both hashers of the package are; with any other the
+ * provider hashes one on its first login, known account or not, so a process
+ * that serves one request pays for two. A correct password stored with
+ * outdated parameters is hashed again and saved (transparent rehash). The
+ * identity carries `auth_time`; the hash never enters it.
  *
  * Preconditions: the UserProvider looks principals up in lower case.
  *
- * Thread-safety: the decoy hash is made on first need and kept; two first
- * calls at once may each make one, harmlessly.
+ * Thread-safety: the decoy is made on the first well-formed attempt and kept;
+ * two first calls at once may each make one, harmlessly.
  *
  * Side effects: reads accounts; writes a rehashed password.
  *
@@ -96,10 +100,12 @@ final class PasswordProvider implements LoginProvider
             return LoginResult::failed(LoginDeniedException::invalidCredentials());
         }
 
+        // Before the lookup: a decoy made for unknown accounts alone would tell them apart.
+        $decoy = $this->decoy();
         $account = $this->users->findByPrincipal($credentials->principal);
         $hash = $account?->passwordHash;
         if ($account === null || $hash === null) {
-            $this->hasher->verify($credentials->secret, $this->decoy());
+            $this->hasher->verify($credentials->secret, $decoy);
 
             return LoginResult::failed(LoginDeniedException::invalidCredentials());
         }
@@ -115,9 +121,11 @@ final class PasswordProvider implements LoginProvider
         return LoginResult::succeeded($account->identity(AuthenticationScheme::Password, $this->clock?->now() ?? new \DateTimeImmutable()));
     }
 
-    /** A hash of a random password made with the hasher's own cost. */
+    /** A hash that no password matches, with the hasher's own cost. */
     private function decoy(): HashedPassword
     {
-        return $this->decoy ??= $this->hasher->hash(bin2hex(random_bytes(self::DECOY_BYTES)));
+        return $this->decoy ??= $this->hasher instanceof DecoyHasher
+            ? $this->hasher->decoy()
+            : $this->hasher->hash(bin2hex(random_bytes(self::DECOY_BYTES)));
     }
 }

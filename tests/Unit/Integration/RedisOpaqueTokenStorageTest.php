@@ -11,6 +11,7 @@ use KaririCode\Authenticator\Integration\RedisOpaqueTokenStorage;
 use KaririCode\Authenticator\Tests\Fixture\FrozenClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -135,9 +136,40 @@ final class RedisOpaqueTokenStorageTest extends TestCase
         $index = 'app:subject:' . hash('sha256', 'u-1');
         $calls = $hashes === [] ? 0 : 1;
         $redis = $this->createMock(\Redis::class);
-        $redis->expects(self::once())->method('zRange')->with($index, 0, -1)->willReturn($members);
+        $redis->expects(self::exactly($calls + 1))->method('zRange')->with($index, 0, -1)->willReturnOnConsecutiveCalls($members, []);
         $redis->expects(self::exactly($calls))->method('del')->with(array_map(static fn(string $hash): string => 'app:' . $hash, $hashes))->willReturn(2);
         $redis->expects(self::exactly($calls))->method('zRem')->with($index, ...$hashes)->willReturn(2);
+
+        self::storage($redis)->deleteAll('u-1');
+    }
+
+    /** The second read finds the token that took the place of the first while deleteAll() ran. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function deleteAllAlsoRemovesATokenThatIsStoredWhileItRuns(): void
+    {
+        $deleted = [];
+        $redis = $this->createMock(\Redis::class);
+        $redis->method('zRange')->willReturnOnConsecutiveCalls(['old'], ['new'], []);
+        $redis->method('del')->willReturnCallback(static function (array $keys) use (&$deleted): int {
+            $deleted = [...$deleted, ...$keys];
+
+            return 1;
+        });
+        $redis->expects(self::exactly(2))->method('zRem')->willReturn(1);
+
+        self::storage($redis)->deleteAll('u-1');
+
+        self::assertSame(['app:old', 'app:new'], $deleted);
+    }
+
+    #[Test]
+    public function deleteAllEndsWhenTheServerTakesNoWrites(): void
+    {
+        $redis = $this->createMock(\Redis::class);
+        $redis->expects(self::exactly(10))->method('zRange')->willReturn(['h1']);
+        $redis->method('del')->willReturn(false);
+        $redis->method('zRem')->willReturn(false);
 
         self::storage($redis)->deleteAll('u-1');
     }

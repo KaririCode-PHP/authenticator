@@ -8,7 +8,7 @@ use KaririCode\Authenticator\Contract\LoginProvider;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\ValueObject\Credentials;
 
-/** A login provider with one answer for everything, recording the credentials it saw. */
+/** A login provider with one answer for everything, recording the credentials it saw; $onLogin runs during the check. */
 final class FixedLoginProvider implements LoginProvider
 {
     /** @var list<Credentials> */
@@ -17,6 +17,7 @@ final class FixedLoginProvider implements LoginProvider
     public function __construct(
         private readonly string $key,
         private readonly LoginResult|\Throwable $answer,
+        private readonly ?\Closure $onLogin = null,
     ) {}
 
     #[\Override]
@@ -29,6 +30,10 @@ final class FixedLoginProvider implements LoginProvider
     public function login(Credentials $credentials): LoginResult
     {
         $this->received[] = $credentials;
+        if ($this->onLogin !== null) {
+            ($this->onLogin)();
+        }
+
         if ($this->answer instanceof \Throwable) {
             throw $this->answer;
         }

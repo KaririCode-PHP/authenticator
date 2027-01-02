@@ -42,6 +42,7 @@ final class LoginExceptionTest extends TestCase
         self::assertSame(1, RateLimitExceededException::login(-5)->retryAfterSeconds);
         self::assertSame(42, RateLimitExceededException::login(42)->retryAfterSeconds);
         self::assertSame('Too many login attempts; retry after 42 s', RateLimitExceededException::login(42)->getMessage());
+        self::assertSame([1, 'Too many login attempts at once; retry after 1 s'], [RateLimitExceededException::atOnce()->retryAfterSeconds, RateLimitExceededException::atOnce()->getMessage()]);
     }
 
     #[Test]

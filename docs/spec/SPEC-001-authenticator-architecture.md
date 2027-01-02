@@ -75,13 +75,13 @@ Declared in `composer.json` (Specification 4.11.0 §4):
 | V10 OAuth and OIDC (client) | authorization code with PKCE S256; 256-bit state compared in constant time; provider bound to the pending login and, with more than one provider, compared with the provider whose redirect URI received the response (mix-up, RFC 9700 §4.4.2); ID token validation in the adapter |
 | V16 Security Logging | one event per login answer; `LoginAuditTrail` writes account, provider, status, code and request context, never secrets; exception messages and result details escape control and bidirectional characters (`DiagnosticText`) |
 
-## 3. Package Inventory (175 source files)
+## 3. Package Inventory (177 source files)
 
 | Directory | Types |
 |---|---|
 | `src/` | AuthenticationPipeline |
 | `Integration/` | IdentityCodec, InMemoryCounterStore, InMemoryOpaqueTokenStorage, PdoCounterStore, PdoOpaqueTokenStorage, LoginAuditTrail, RedisCounterStore, RedisOpaqueTokenStorage, StoreRules |
-| `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
+| `Contract/` | AccountLockoutPolicy, AuthenticationObserver, Authenticator, BackupCodeStore, BreachedPasswordChecker, CounterStore, Credential, CredentialExtractor, DecoyHasher, ExternalAccounts, IdentityProvider, Login, LoginProvider, MfaProvider, OpaqueTokenStorage, PasswordHasher, ReplayGuard, ReservingLockoutPolicy, RevocationList, SocialProvider, TokenIssuer, TokenValidator, TotpSecretStore, UserProvider |
 | `Core/` | LoginGuard, LoginOrchestrator, ProviderRegistry, SecondFactor, SocialLogin |
 | `Core/Credential/` | ApiKeyCredential, BasicCredential, BearerToken, ClientCertCredential |
 | `Enum/` | AuthenticationLevel, AuthenticationScheme, FailureReason, HashAlgorithm, LoginStatus, MfaMethod, TokenType |
@@ -108,7 +108,7 @@ Declared in `composer.json` (Specification 4.11.0 §4):
 | Stateless service (`final readonly`) | the pipeline, extractors, validators except the replay guard, adapters, `Core/`, `Core/Session/`, `Core/Token/`, `Core/Security/`, `Core/Mfa/` services, storage bridges over PDO or Redis, `LoginAuditTrail` |
 | Entity (private state) | `InMemoryReplayGuard`, `AuthenticationMetrics`, `InMemoryCounterStore`, `InMemoryOpaqueTokenStorage`, `PasswordProvider` (decoy hash) |
 | Static helpers | `Base64Url`, `ClaimReader`, `Base32`, `Totp`, `IdentityCodec`, `ClientNetwork` |
-| Contract (local) | 22 interfaces in `Contract/` |
+| Contract (local) | 24 interfaces in `Contract/` |
 | Contract (kariricode/contract) | Security\Identity, Context\ContextStorage, Resilience\RateLimiter, Exception\ExceptionInterface and the families Configuration, Validation, Unauthenticated, Runtime and ResourceExhausted |
 | Enum | AuthenticationScheme, FailureReason, AuthenticationLevel (backed); HashAlgorithm, LoginStatus, MfaMethod, TokenType (pure) |
 | Exception | AuthenticatorException (abstract root) → six abstract categories, each a `catch` for its block: AuthenticationException (17 classes, one per `FailureReason`), ConfigurationException (12), LoginFailedException (5), AccountLockedException (2), MfaFailedException (2) and PasswordRejectedException (3); TokenRevokedException and RateLimitExceededException stand alone. One final class per code, each in the family that says who fixes it (ADR-013, ADR-014, ADR-015) |
@@ -148,9 +148,11 @@ interface UserProvider        { public function findByPrincipal(string $p): ?Use
                                 public function updatePasswordHash(string $subject, HashedPassword $h): void; }
 interface PasswordHasher      { public function hash(string $p): HashedPassword; public function verify(string $p, HashedPassword $h): bool;
                                 public function needsRehash(HashedPassword $h): bool; }
+interface DecoyHasher extends PasswordHasher { public function decoy(): HashedPassword; }   // optional
 interface BreachedPasswordChecker { public function isBreached(string $password): bool; }
 interface AccountLockoutPolicy { public function lockedUntil(string $a): ?\DateTimeImmutable; public function recordFailure(string $a): ?\DateTimeImmutable;
                                  public function reset(string $a): void; }
+interface ReservingLockoutPolicy extends AccountLockoutPolicy { public function attempt(string $a, \Closure $check): ?LoginResult; }   // optional
 interface CounterStore        { public function increment(string $k, int $by, int $ttl): int; public function get(string $k): int;
                                 public function put(string $k, int $v, int $ttl): void; public function delete(string $k): void; }
 interface OpaqueTokenStorage  { store, find, consume, extend, delete, deleteAll — by SHA-256 of the token }
@@ -189,7 +191,7 @@ class of its reason, an `AuthenticationException` built by `forFailure()`
 | `OpaqueTokenValidator` | `kat_` bearer tokens looked up by SHA-256 in the `OpaqueTokenStorage` |
 | `ApiKeyValidator` | SHA-256 hex digests validated at construction; full constant-time scan; key ID → `sub` |
 | `BasicValidator` | verifier closure; `fromHashMap()` validates `password_hash()` values and equalises timing |
-| `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes, read as an attribute of the DN (RFC 4514 escapes and quotes; several CN in the OpenSSL notation → none) |
+| `ClientCertValidator` | DN allowlist; fingerprint pinning fails closed without a fingerprint; CN → roles/scopes, read as an attribute of an RFC 4514 name (escapes and quotes); none for a name without CN or in the OpenSSL notation (ADR-016) |
 | `ChainValidator` | the first supporting validator decides; no fallback after a failure |
 | `InMemoryReplayGuard` | per process; TTL ≥ 1 s; eviction every 100 calls |
 | `CounterReplayGuard` | accepts an identifier when `increment()` of its SHA-256 answers 1, and nothing when the store did not count; shared as the store is; TTL ≥ 1 s |
@@ -206,18 +208,23 @@ identity in `ContextStorage` after every attempt.
 ### 7.1 `LoginOrchestrator::login()`
 
 1. Principal ← `mb_strtolower(trim(principal))`; empty → `Failed` 8800.
-2. `LoginGuard::refusal()` — address limiter (when an address is known; an
-   IPv6 client counts by its /64),
+2. `LoginGuard::attempt()` runs steps 3 to 6. First `refusal()` — address
+   limiter (when an address is known; an IPv6 client counts by its /64),
    principal limiter, stuffing verdict → `RateLimited` 8870; a lock in
    force → `AccountLocked` 8810. Nothing is charged.
-3. The provider for `Credentials::provider` — unknown → `ProviderUnavailable`
+3. With a `ReservingLockoutPolicy`, as `AccountLockout` is, the login takes one
+   of the checks of the account: max(1, threshold − failures) at once. None
+   left → `RateLimited` 8870, retry after 1 s, and no failure. The check is
+   given back after step 5 or 6, whatever the outcome; one that a dead process
+   left ends after 60 s. A store that does not count refuses the login.
+4. The provider for `Credentials::provider` — unknown → `ProviderUnavailable`
    8880; throws → `ProviderUnavailable` 8805 with the cause.
-4. `Failed` → `LoginGuard::failed()` charges the limiters, the stuffing
+5. `Failed` → `LoginGuard::failed()` charges the limiters, the stuffing
    detector and the lockout; the failure that starts a lock answers
    `AccountLocked`. Other non-successes are not charged.
-5. Success → the principal's limiter and lockout are reset (never the
-   address's) and `afterFirstFactor()` runs.
-6. Every answer emits one event: `LoginSucceeded`, `SecondFactorRequested`
+6. Success → the principal's limiter and lockout are reset (never the
+   address's); `afterFirstFactor()` runs after it.
+7. Every answer emits one event: `LoginSucceeded`, `SecondFactorRequested`
    or `LoginFailed`.
 
 ### 7.2 Second factor
@@ -230,7 +237,9 @@ default, 60–900 s). `complete()`: unknown challenge → `Failed` 8803; lock �
 `AccountLocked`; method not offered or not enrolled → `Failed` 8864; wrong
 code → `Failed` 8860 and a failure counted under `mfa:<subject>` (the one
 that locks answers `AccountLocked`); right code → the challenge is redeemed
-once (a concurrent finish → 8803), failures reset, `Succeeded` at `Mfa`.
+once (a concurrent finish → 8803), failures reset, `Succeeded` at `Mfa`. The
+code is checked under the same reservation as a password (§7.1 step 3): no check
+left → `RateLimited` 8870.
 
 `TotpMfaProvider` counts a subject as enrolled when the store holds a secret
 for it. One that is corrupt or under 128 bits accepts no code, so the second
@@ -245,7 +254,9 @@ matched step is claimed per subject for 120 s.
 `PasswordProvider` (`password`): malformed credentials → 8800 without a
 lookup; unknown account or account without a password → one verification
 against a decoy, then 8800; wrong password → 8800; right password → rehash
-when the hasher asks, then `Succeeded` with `auth_time`.
+when the hasher asks, then `Succeeded` with `auth_time`. The decoy is ready
+before the lookup: a `DecoyHasher` writes it, with the parameters of its hashes
+and random bytes for the rest; any other hasher computes one, once per provider.
 
 `SocialLogin`: `begin()` draws a 32-byte state and verifier (base64url) and
 the S256 challenge; `complete()` takes the provider from the pending login;
@@ -261,11 +272,11 @@ with `hash_equals` (mismatch → 8803), calls `exchange()`
 
 | Service | Token | Lifetime | Rules |
 |---|---|---|---|
-| `Sessions` | `kss_` + 64 hex | idle 1 800 s, absolute 86 400 s (`SessionPolicy`, 60 s ≤ idle ≤ absolute ≤ 30 days) | `session_start` claim; `resume()` extends to min(start + absolute, now + idle) and deletes at the deadline; `regenerate()` consumes and reopens with the same start |
-| `RememberMe` | `krm_` + family (32 hex) + `.` + 64 hex | 30 days, grace 30 s (`RememberMePolicy`, grace 0–60 s) | family revoked → null; first use claims the token and shortens it to the grace; a replaced token seen after it → family revoked |
+| `Sessions` | `kss_` + 64 hex | idle 1 800 s, absolute 86 400 s (`SessionPolicy`, 60 s ≤ idle ≤ absolute ≤ 30 days) | `session_start` claim; `resume()` extends to min(start + absolute, now + idle) and deletes at the deadline; `regenerate()` stores the new token with the same start, then consumes the old one; that one gone → the new one is deleted, null |
+| `RememberMe` | `krm_` + family (32 hex) + `.` + 64 hex | 30 days, grace 30 s (`RememberMePolicy`, grace 0–60 s) | family revoked → null; the next token is stored, then the presented one looked up again; gone → the next one is deleted, null; first use claims the token and shortens it to the grace; a replaced token seen after it → family revoked; with a `UserProvider` the identity is that of the account now (gone → null), without one that of the login |
 | `TrustedDevices` | `kdt_` + 64 hex | 30 days (60 s–30 days) | vouches for its subject only; the login stays at `Password` |
 | `MfaChallenges` | `kmc_` + 64 hex | 300 s (60–900 s) | single use |
-| `OpaqueTokens` | `kat_` / `krt_` + 64 hex | `TokenPolicy` | refresh consumes the token |
+| `OpaqueTokens` | `kat_` / `krt_` + 64 hex | `TokenPolicy` | refresh stores the new pair, then consumes the token; that one gone → the pair is deleted, failure |
 
 Storage bridges: `InMemoryOpaqueTokenStorage` (clock-aware), `PdoOpaqueTokenStorage`
 (table of `token_hash CHAR(64)`, `subject`, `identity_json`, `expires_at`;
@@ -273,6 +284,8 @@ Storage bridges: `InMemoryOpaqueTokenStorage` (clock-aware), `PdoOpaqueTokenStor
 rows only; `purgeExpired()`), `RedisOpaqueTokenStorage` (key per token with
 TTL ≤ 30 days; sorted-set index per subject scored by expiry and pruned on
 every store; `deleteAll()` removes from the index only the tokens it read; `consume()` as MULTI GET/DEL).
+In both, `deleteAll()` repeats until it finds no token of the subject, 10 times
+at most, so that it reaches the token that a rotation stores while it runs.
 
 Counter bridges: `InMemoryCounterStore`, `RedisCounterStore` (INCRBY and EXPIRE in
 one MULTI), `PdoCounterStore` (table of `counter_key CHAR(64)`, the SHA-256 of the

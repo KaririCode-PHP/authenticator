@@ -19,7 +19,10 @@ use KaririCode\Authenticator\Core\Identity\Identity;
  * Preconditions: consume() is atomic (Redis GETDEL, DELETE … RETURNING):
  * exactly one concurrent caller receives the identity (CWE-362); extend()
  * moves the expiry of a live token and never revives a removed or expired
- * one; deleteAll() needs an index of the subject's tokens.
+ * one; deleteAll() needs an index of the subject's tokens, and removes one that
+ * is stored while it runs as well: over SQL or Redis it goes on until it finds
+ * none. Whoever replaces a token stores the new one before taking the old one,
+ * so that deleteAll() at any moment leaves neither.
  *
  * Thread-safety: implementations must allow concurrent calls.
  *
@@ -65,6 +68,6 @@ interface OpaqueTokenStorage
 
     public function delete(string $tokenHash): void;
 
-    /** Removes every token of the subject. */
+    /** Removes every token of the subject, also one that is stored while it runs. */
     public function deleteAll(string $subject): void;
 }

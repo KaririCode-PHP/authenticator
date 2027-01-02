@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core;
 
+use KaririCode\Authenticator\Contract\AccountLockoutPolicy;
+use KaririCode\Authenticator\Core\Identity\Identity;
 use KaririCode\Authenticator\Core\LoginGuard;
 use KaririCode\Authenticator\Core\ProviderRegistry;
 use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Security\AccountLockout;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
+use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\LoginStatus;
 use KaririCode\Authenticator\Exception\AccountLockedException;
 use KaririCode\Authenticator\Exception\AccountTemporarilyLockedException;
 use KaririCode\Authenticator\Exception\InvalidValueException;
 use KaririCode\Authenticator\Exception\LoginDeniedException;
+use KaririCode\Authenticator\Exception\LoginProviderFailedException;
 use KaririCode\Authenticator\Exception\RateLimitExceededException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\FixedLoginProvider;
@@ -132,6 +136,45 @@ final class LoginGuardTest extends TestCase
         self::assertSame(1, $this->principals->used['auth.login.principal.' . hash('sha256', 'ana@example.com')]);
         self::assertSame(3, $this->addresses->used['auth.login.address.' . hash('sha256', self::IP)]);
         self::assertNull($this->lockout->lockedUntil('ana@example.com'), 'the success reset the lockout count');
+    }
+
+    #[Test]
+    public function anAttemptRecordsTheOutcomeOfItsCheck(): void
+    {
+        $guard = $this->guard();
+        $failure = self::failure();
+
+        self::assertSame($failure, $guard->attempt('ana@example.com', self::IP, static fn(): LoginResult => $failure));
+        self::assertSame([1, 1], [count($this->addresses->used), count($this->principals->used)]);
+
+        $down = LoginResult::providerUnavailable(LoginProviderFailedException::unavailable('ldap', new \RuntimeException('down')));
+        self::assertSame($down, $guard->attempt('ana@example.com', self::IP, static fn(): LoginResult => $down));
+        self::assertSame([1], array_values($this->principals->used), 'a provider that is down is nobody\'s failure');
+
+        $right = LoginResult::succeeded(new Identity('u-1', AuthenticationScheme::Password));
+        self::assertSame($right, $guard->attempt('ana@example.com', self::IP, static fn(): LoginResult => $right));
+        self::assertSame([1, 0], [count($this->addresses->used), count($this->principals->used)]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRefusedAttemptChecksNothing(): void
+    {
+        $guard = new LoginGuard($this->addresses, new InMemoryRateLimiter(0), $this->lockout);
+
+        self::assertRateLimited($guard->attempt('ana@example.com', self::IP, static fn(): never => self::fail('the credential was checked')));
+    }
+
+    /** A policy of your own that does not reserve is asked before the check and told after it, as ever. */
+    #[Test]
+    public function aPolicyWithoutReservationsIsAskedBeforeAndToldAfter(): void
+    {
+        $policy = $this->createMock(AccountLockoutPolicy::class);
+        $policy->expects(self::once())->method('lockedUntil')->with('ana@example.com')->willReturn(null);
+        $policy->expects(self::once())->method('recordFailure')->with('ana@example.com')->willReturn(null);
+        $failure = self::failure();
+
+        self::assertSame($failure, (new LoginGuard($this->addresses, $this->principals, $policy))->attempt('ana@example.com', self::IP, static fn(): LoginResult => $failure));
     }
 
     #[Test]

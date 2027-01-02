@@ -397,8 +397,13 @@ Name at least one DN or fingerprint: with both lists empty, every certificate
 the TLS layer accepted is authenticated.
 
 `cnRoleMapping` reads the `CN` attribute itself, not text that looks like one
-inside another value. Prefer DNs in RFC 4514 notation: OpenSSL's `/C=BR/CN=x`
-escapes nothing, so a name with two `CN` there maps to no role (ADR-016).
+inside another value, and only from a name in RFC 4514 notation. The notation
+of OpenSSL (`/O=Acme/CN=billing-svc`) escapes nothing, so a name in it never
+gets a role or a scope; nor does one without a `CN`. Let the TLS terminator
+send RFC 4514: `$ssl_client_s_dn` in nginx, not `$ssl_client_s_dn_legacy`; no
+`SSLOptions +LegacyDNStringFormat` in Apache; `ssl_c_s_dn(,0,rfc2253)` in
+HAProxy. `allowedDns` compares the whole name, in either notation, and
+fingerprints do not depend on it (ADR-016).
 
 HTTP certificates come from the `client_certificate` request attribute set by
 kariricode/http's `ClientCertificateMiddleware`. gRPC certificate metadata is
@@ -530,8 +535,9 @@ answer.
 
 | Control | Behaviour |
 |---|---|
-| Address and principal limiters | any `KaririCode\Contract\Resilience\RateLimiter`; only wrong credentials are charged; an IPv6 client counts by its /64; keys are SHA-256 digests |
+| Address and principal limiters | any `KaririCode\Contract\Resilience\RateLimiter`; only wrong credentials are charged, after the check; an IPv6 client counts by its /64; keys are SHA-256 digests |
 | Account lockout | `AccountLockout` over a `CounterStore`: exponential, from the 5th failure by default (`LockoutPolicy`); the failure that starts a lock answers with it |
+| Logins at once | an account has as many logins under check as it has failures left before its next lock, and one at a time after that; the next answers `RateLimited` (retry after 1 s) and is no failure |
 | Credential stuffing | optional `CredentialStuffingDetector`: too many distinct principals failing from one address |
 | Same answer | an unknown account and a wrong password both give 8800, and an unknown account still costs one hash verification |
 | Rehash | a correct password stored with outdated parameters is hashed again and saved |
@@ -541,6 +547,15 @@ Hashers: `Argon2idHasher` (19 MiB, t = 2, p = 1 by default) and
 migration needs no flag day. A provider that throws gives
 `ProviderUnavailable` with its cause; your own `LoginProvider` (LDAP, a
 legacy store) plugs into `ProviderRegistry`.
+
+Two contracts are optional, and worth it when you write these parts yourself:
+
+- `DecoyHasher`, for a `PasswordHasher`: it writes the hash that an unknown
+  account is checked against. Without it the provider has to hash one, and
+  under PHP-FPM every login then costs two hashes.
+- `ReservingLockoutPolicy`, for an `AccountLockoutPolicy`: it counts a login
+  before it is checked. Without it the lock is read before the check and
+  written after it, so all the logins that arrive at once are checked.
 
 ### Password rules and breached passwords
 
@@ -597,7 +612,8 @@ and ten recovery codes, and stores nothing until `confirm()` receives a valid
 code. TOTP follows RFC 6238 (SHA-1, 6 digits, 30 s, ±1 step) with each code
 accepted once; `new TotpVerifier($counters, driftSteps: 0)` accepts the
 current step only, the 30-second lifetime of ASVS 5.0 6.5.5. Recovery codes
-are stored hashed and consumed atomically.
+are stored hashed and consumed atomically. Codes that arrive at once count
+before they are checked, as logins do: `completeMfa()` can answer `RateLimited`.
 Return `null` from `TotpSecretStore::find()` only for a subject without enrollment.
 If the stored secret cannot be used, the subject still needs a second factor.
 Use a recovery code and enroll a new secret before relying on the app again.
@@ -617,9 +633,11 @@ A trusted device (`TrustedDevices`) skips the prompt but leaves the login at
 // illustrative — $sessions comes from your application or an earlier example
 $token = $sessions->start($identity);            // kss_ + 256 random bits
 $identity = $sessions->resume($cookieValue);     // renews the idle timeout
-$new = $sessions->regenerate($cookieValue);      // after a privilege change (CWE-384)
+$new = $sessions->regenerate($cookieValue);      // after a privilege change (CWE-384); null: the session ended
 $sessions->endAll($subject);                     // after a password change
 ```
+
+`endAll()` also ends a session that is moving to a new token at that moment.
 
 Only authentication state is kept; application data belongs in the
 application's own session.
@@ -632,7 +650,7 @@ use KaririCode\Authenticator\Core\Session\RememberMe;
 
 $rememberMe = new RememberMe($rememberStorage, $revocations);   // RevocationStore
 $cookie = $rememberMe->issue($identity)->value;
-$restored = $rememberMe->restore($cookieValue);   // RememberedLogin: identity + the next token
+$restored = $rememberMe->restore($cookieValue, $users);   // RememberedLogin: identity + the next token; null: log in
 ```
 
 Each use hands out the next token of a family. The replaced token keeps
@@ -640,6 +658,11 @@ working for 30 s (`RememberMePolicy`, 0–60 s) for requests already in flight;
 if it comes back later, two parties hold the family and the whole family is
 revoked. A restored login is at `AuthenticationLevel::Remembered`: ask for the
 password before anything sensitive.
+
+`$users` is your `UserProvider`, and optional. With it the roles and claims are
+those of the account now, and an account that is gone is not restored. Without it
+they are those of the login, and a family that is used never ends: a role you
+took away comes back with every visit until you call `forgetAll($subject)`.
 
 ### Issuing tokens
 
@@ -765,7 +788,8 @@ once ([ADR-018](docs/adr/ADR-018-stores-that-processes-share.md)).
 - JWT key checks parse the PEM on every validation; there is no key cache ([ADR-005](docs/adr/ADR-005-jwt-validation-hardening.md)).
 - A client that never received the answer to a refresh and retries it looks like a reused token: its family is revoked ([ADR-016](docs/adr/ADR-016-deep-review-hardening.md)).
 - `JwtTokens::refresh()` builds the new access token from the account as it is now; scopes granted only to the first pair are not carried over.
-- `OpaqueTokens::refresh()` keeps the identity stored at login: call `revokeAll()` when roles change or an account is removed.
+- `OpaqueTokens::refresh()` keeps the identity stored at login: call `revokeAll()` when roles change or an account is removed. `RememberMe::restore()` keeps it too, unless you pass the `UserProvider` ([Remember me](#remember-me)).
+- The address and principal limiters are charged after the check, since a `RateLimiter` takes no charge back: logins for many accounts that arrive at once from one address can pass the address limit ([SECURITY.md](SECURITY.md#throttling-and-lockout)).
 - The gRPC interceptor needs kariricode/grpc installed ([ADR-007](docs/adr/ADR-007-adapter-trust-boundaries.md)).
 - A failure of the `Unauthenticated` family (an authentication that failed, a refused login, a locked account) that reaches an edge encoding failures by category answers 401; a throttled login answers 429 with Retry-After (`ResourceExhausted`); a dependency that could not answer is `Runtime` ([ADR-013](docs/adr/ADR-013-families-of-contract-2-14.md), [ADR-014](docs/adr/ADR-014-specification-4-8-1.md)).
 
@@ -788,9 +812,10 @@ Credentials ──▶ LoginGuard ──▶ LoginProvider ──▶ SecondFactor 
 ```text
 Contract/            verification: Authenticator, Credential, CredentialExtractor, TokenValidator,
                      IdentityProvider, ReplayGuard, RevocationList, AuthenticationObserver
-                     login: Login, LoginProvider, UserProvider, PasswordHasher, BreachedPasswordChecker,
-                     AccountLockoutPolicy, CounterStore, TokenIssuer, OpaqueTokenStorage, MfaProvider,
-                     TotpSecretStore, BackupCodeStore, SocialProvider, ExternalAccounts
+                     login: Login, LoginProvider, UserProvider, PasswordHasher, DecoyHasher,
+                     BreachedPasswordChecker, AccountLockoutPolicy, ReservingLockoutPolicy, CounterStore,
+                     TokenIssuer, OpaqueTokenStorage, MfaProvider, TotpSecretStore, BackupCodeStore,
+                     SocialProvider, ExternalAccounts
 Core/Credential/     BearerToken, BasicCredential, ApiKeyCredential, ClientCertCredential
 Core/Extractor/      HttpCredentialExtractor, MetadataCredentialExtractor,
                      HandshakeCredentialExtractor, ChainExtractor
@@ -902,7 +927,7 @@ PSR-3/7/14/15/16/17/18/20.
 
 ## Compatibility
 
-The 174 public types tagged `@api` are covered: within a major version, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
+The 176 public types tagged `@api` are covered: within a major version, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-015](docs/adr/ADR-015-one-class-per-failure.md) lists what 7.0.0 removed and renamed). Message texts, performance and cache or serialized formats are not part of the promise.
 
 There is one exception, for security. Up to 7.2.0, `JwtValidator` took the text of a `file://` path as an HMAC secret; since 7.2.1 it refuses HS* tokens for such a key, because a path is no secret and may name the public key of another algorithm ([ADR-017](docs/adr/ADR-017-a-path-is-no-secret.md)).
 
@@ -935,7 +960,7 @@ holds for the PHP version and settings it records
 ## Documentation
 
 - [SPEC-001: KaririCode Authenticator — Verification and Login Layers](docs/spec/SPEC-001-authenticator-architecture.md)
-- [Architecture decision records](docs/adr) (17)
+- [Architecture decision records](docs/adr) (18)
 - [QD-V4110-COMPLIANCE: kariricode/authenticator 7.2.1](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/authenticator](docs/quality/QD-V460-COMPLIANCE.md)

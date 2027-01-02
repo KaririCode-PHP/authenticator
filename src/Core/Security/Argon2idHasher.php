@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Core\Security;
 
-use KaririCode\Authenticator\Contract\PasswordHasher;
+use KaririCode\Authenticator\Contract\DecoyHasher;
 use KaririCode\Authenticator\Exception\InvalidPolicyException;
 use KaririCode\Authenticator\ValueObject\HashedPassword;
 
@@ -47,8 +47,13 @@ use KaririCode\Authenticator\ValueObject\HashedPassword;
  *
  * @api
  */
-final readonly class Argon2idHasher implements PasswordHasher
+final readonly class Argon2idHasher implements DecoyHasher
 {
+    /** The lengths that password_hash() gives the salt and the tag. */
+    private const int SALT_BYTES = 16;
+
+    private const int TAG_BYTES = 32;
+
     /** @var array{memory_cost: int, time_cost: int, threads: int} */
     private array $options;
 
@@ -77,6 +82,20 @@ final readonly class Argon2idHasher implements PasswordHasher
     public function needsRehash(HashedPassword $hashed): bool
     {
         return password_needs_rehash($hashed->hash, PASSWORD_ARGON2ID, $this->options);
+    }
+
+    /** Random bytes in place of the salt and the tag: to check it takes the full work, to write it none. */
+    #[\Override]
+    public function decoy(): HashedPassword
+    {
+        return new HashedPassword(sprintf(
+            '$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s',
+            $this->options['memory_cost'],
+            $this->options['time_cost'],
+            $this->options['threads'],
+            rtrim(base64_encode(random_bytes(self::SALT_BYTES)), '='),
+            rtrim(base64_encode(random_bytes(self::TAG_BYTES)), '='),
+        ));
     }
 
     private static function bounded(string $parameter, int $value, int $minimum, int $maximum): void

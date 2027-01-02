@@ -123,6 +123,42 @@ final class HasherTest extends TestCase
         self::assertTrue($hasher->needsRehash(new HashedPassword(password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]))));
     }
 
+    // ── Decoys ───────────────────────────────────────────────────────────
+
+    /** A decoy that password_verify() cannot read would fail at once, and the time would tell. */
+    #[Test]
+    public function argon2idDecoyHasTheShapeOfAHashAndMatchesNothing(): void
+    {
+        $hasher = new Argon2idHasher(memoryCost: 15360, timeCost: 3, threads: 1);
+        $decoy = $hasher->decoy();
+
+        foreach ([$hasher->hash('passphrase'), $decoy] as $hash) {
+            self::assertMatchesRegularExpression('~\A\$argon2id\$v=19\$m=15360,t=3,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}\z~', $hash->hash);
+            [, , , , $salt, $tag] = explode('$', $hash->hash);
+            self::assertSame([16, 32], [strlen((string) base64_decode($salt, true)), strlen((string) base64_decode($tag, true))]);
+        }
+
+        self::assertFalse($hasher->needsRehash($decoy));
+        self::assertFalse($hasher->verify('passphrase', $decoy));
+        self::assertNotSame($decoy->hash, $hasher->decoy()->hash);
+    }
+
+    #[Test]
+    public function bcryptDecoyIsComputedInFullAndMatchesNothing(): void
+    {
+        $hasher = new BcryptHasher(cost: 10);
+        $decoy = $hasher->decoy();
+
+        foreach ([$hasher->hash('passphrase'), $decoy] as $hash) {
+            self::assertMatchesRegularExpression('~\A\$2y\$10\$[./A-Za-z0-9]{53}\z~', $hash->hash);
+            self::assertStringStartsWith(substr($hash->hash, 0, 28), crypt('passphrase', $hash->hash), 'bcrypt reads the cost and the salt');
+        }
+
+        self::assertFalse($hasher->needsRehash($decoy));
+        self::assertFalse($hasher->verify('passphrase', $decoy));
+        self::assertNotSame($decoy->hash, $hasher->decoy()->hash);
+    }
+
     // ── Moving between hashers ───────────────────────────────────────────
 
     #[Test]

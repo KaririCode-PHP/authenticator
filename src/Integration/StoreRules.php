@@ -157,6 +157,7 @@ final readonly class StoreRules
 
         yield 'a key that is missing reads 0' => $get('') === 0;
         yield 'increment() adds and answers the new value' => [$add('', 2, 60), $add('', 3, 60), $get('')] === [2, 5, 5];
+        yield 'increment() by a negative number goes below zero' => [$add('', -6, 60), $add('', 4, 60)] === [-1, 3];
         $put('', 9, 60);
         yield 'put() replaces the value' => [$get(''), $add('', 1, 60)] === [9, 10];
         $store->delete($key);

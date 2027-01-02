@@ -31,7 +31,7 @@ before it was changed.
    DN is split at `,` and `+` outside escapes and quoted strings, the value is
    unescaped, and a DN that does not parse has no common name. The OpenSSL
    notation escapes nothing: with more than one `CN` the name is ambiguous and
-   empty. An empty name maps to no role.
+   empty (the amendment below goes further). An empty name maps to no role.
 2. With a `ReplayGuard`, a token without a non-empty string `jti` is
    `MalformedCredential`.
 3. A range starts with an entry (35 hexadecimal digits, `:`, a count). Any
@@ -66,6 +66,26 @@ against PostgreSQL, MySQL and MariaDB: mocks could not show finding 4.
 - A client that never received the answer to a refresh still revokes its family
   when it retries. A grace period, as `RememberMe` has, would answer a thief
   too; it stays out.
+
+## Amendment: no common name from the OpenSSL notation (8.0.0, 2027-01-01)
+
+Decision 1 took one `CN` in the OpenSSL notation as certain. It is not:
+`/O=Acme/CN=admin` is the name of a certificate with the organization `Acme` and
+the common name `admin`, and also of one without a common name whose organization
+is `Acme/CN=admin`. Whoever could choose the organization in a certificate could
+choose its role (CWE-290).
+
+`ClientCertCredential::commonName()` is now empty for every name that begins with
+`/`, and `ClientCertValidator` gives no role or scope to an empty name, not even
+when `cnRoleMapping` has the key `''`. DN allowlists compare the whole text, in
+either notation, and fingerprints do not depend on it; both stay as they were.
+
+A deployment that took roles from such names changes its TLS terminator to
+RFC 4514: nginx sends `$ssl_client_s_dn`, not `$ssl_client_s_dn_legacy`; Apache
+runs without `SSLOptions +LegacyDNStringFormat`; HAProxy uses
+`ssl_c_s_dn(,0,rfc2253)`. The entries of `allowedDns` change with it. Trying to
+tell the two certificates apart was rejected: the text holds nothing to do it
+with.
 
 ## Alternatives Considered
 

@@ -7,12 +7,14 @@ namespace KaririCode\Authenticator\Tests\Unit\Core\Token;
 use KaririCode\Authenticator\Core\Credential\ApiKeyCredential;
 use KaririCode\Authenticator\Core\Credential\BearerToken;
 use KaririCode\Authenticator\Core\Identity\Identity;
+use KaririCode\Authenticator\Core\Result\RefreshResult;
 use KaririCode\Authenticator\Core\Token\OpaqueTokens;
 use KaririCode\Authenticator\Enum\AuthenticationScheme;
 use KaririCode\Authenticator\Enum\FailureReason;
 use KaririCode\Authenticator\Enum\TokenType;
 use KaririCode\Authenticator\Exception\AuthenticationException;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryOpaqueTokenStorage;
+use KaririCode\Authenticator\Tests\Fixture\InterruptedTokenStorageFixture;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\TokenPolicy;
 use PHPUnit\Framework\Attributes\Group;
@@ -61,6 +63,62 @@ final class OpaqueTokensTest extends TestCase
         $again = $this->tokens->refresh($refresh)->failure;
         self::assertInstanceOf(AuthenticationException::class, $again);
         self::assertSame(FailureReason::InvalidCredentials, $again->reason);
+    }
+
+    /** revokeAll() runs, from its start to its end, before each call that refresh() makes to the storage. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function revokeAllLeavesNoTokenWhateverARefreshIsDoing(): void
+    {
+        $before = 0;
+        do {
+            $refresh = $this->tokens->issuePair(self::identity())->refreshToken->value;
+            $storage = new InterruptedTokenStorageFixture($this->storage, ++$before, fn() => $this->tokens->revokeAll('u-42'));
+
+            (new OpaqueTokens($storage))->refresh($refresh);
+
+            self::assertSame($storage->calls >= $before, $this->storage->tokens === [], "revokeAll() ran before call {$before}");
+            $this->storage->tokens = [];
+        } while ($storage->calls >= $before);
+
+        self::assertGreaterThan(4, $before);
+    }
+
+    #[Test]
+    public function aStorageThatFailsDuringARefreshLeavesTheRefreshToken(): void
+    {
+        $refresh = $this->tokens->issuePair(self::identity())->refreshToken->value;
+        $failing = new InterruptedTokenStorageFixture($this->storage, 2, static fn(): never => throw new \RuntimeException('connection lost'));
+
+        try {
+            (new OpaqueTokens($failing))->refresh($refresh);
+            self::fail('expected the failure of the storage');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection lost', $failure->getMessage());
+        }
+
+        self::assertTrue($this->tokens->refresh($refresh)->isSuccess());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function twoRefreshesWithOneTokenLeaveOnePair(): void
+    {
+        $before = 0;
+        do {
+            $refresh = $this->tokens->issuePair(self::identity())->refreshToken->value;
+            $this->storage->tokens = array_slice($this->storage->tokens, 1);
+            $results = [];
+            $storage = new InterruptedTokenStorageFixture($this->storage, ++$before, function () use ($refresh, &$results): void {
+                $results[] = $this->tokens->refresh($refresh);
+            });
+
+            $results[] = (new OpaqueTokens($storage))->refresh($refresh);
+
+            self::assertCount(1, array_filter($results, static fn(RefreshResult $result): bool => $result->isSuccess()), "the other one ran before call {$before}");
+            self::assertCount(2, $this->storage->tokens);
+            $this->storage->tokens = [];
+        } while ($storage->calls >= $before);
     }
 
     #[Test]

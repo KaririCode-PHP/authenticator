@@ -23,7 +23,8 @@ use Psr\Clock\ClockInterface;
  * consume() reads and deletes in one MULTI/EXEC and returns the identity only
  * when this call deleted the key; extend() moves the TTL and the score of an
  * existing token and never recreates one. deleteAll() removes the tokens it
- * read and their index entries, so a token stored while it runs stays indexed.
+ * read and their index entries until it reads none, so it also reaches a token
+ * that is stored while it runs.
  *
  * Preconditions: ext-redis (suggested); a connected \Redis client; a prefix
  * that keeps the keys apart from other data. A lifetime longer than
@@ -59,6 +60,9 @@ use Psr\Clock\ClockInterface;
  */
 final readonly class RedisOpaqueTokenStorage implements OpaqueTokenStorage
 {
+    /** Where deleteAll() stops: a server that takes no writes would show the same tokens for ever. */
+    private const int MAX_PASSES = 10;
+
     public function __construct(
         private \Redis $redis,
         private string $prefix = 'auth:token:',
@@ -123,14 +127,16 @@ final readonly class RedisOpaqueTokenStorage implements OpaqueTokenStorage
     public function deleteAll(string $subject): void
     {
         $index = $this->indexKey($subject);
-        $hashes = self::hashes($this->redis->zRange($index, 0, -1));
-        if ($hashes === []) {
-            return;
-        }
+        for ($pass = 0; $pass < self::MAX_PASSES; ++$pass) {
+            $hashes = self::hashes($this->redis->zRange($index, 0, -1));
+            if ($hashes === []) {
+                return;
+            }
 
-        $this->redis->del(array_map(fn(string $tokenHash): string => $this->prefix . $tokenHash, $hashes));
-        // Only what was read leaves the index: a token stored meanwhile stays in reach of the next call.
-        $this->redis->zRem($index, ...$hashes);
+            $this->redis->del(array_map(fn(string $tokenHash): string => $this->prefix . $tokenHash, $hashes));
+            // Only what was read leaves the index: a token stored meanwhile stays in reach of the next read.
+            $this->redis->zRem($index, ...$hashes);
+        }
     }
 
     /** The identity of an EXEC [GET, DEL] when the DEL removed the key. */

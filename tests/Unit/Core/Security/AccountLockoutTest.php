@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\Authenticator\Tests\Unit\Core\Security;
 
+use KaririCode\Authenticator\Contract\CounterStore;
+use KaririCode\Authenticator\Core\Result\LoginResult;
 use KaririCode\Authenticator\Core\Security\AccountLockout;
 use KaririCode\Authenticator\Core\Security\CredentialStuffingDetector;
 use KaririCode\Authenticator\Exception\ConfigurationException;
+use KaririCode\Authenticator\Exception\LoginDeniedException;
 use KaririCode\Authenticator\Integration\InMemoryCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\InMemoryRateLimiter;
+use KaririCode\Authenticator\Tests\Fixture\InterruptedCounterStoreFixture;
 use KaririCode\Authenticator\Tests\Fixture\RecordingCounterStore;
 use KaririCode\Authenticator\Tests\Fixture\SteppingClock;
 use KaririCode\Authenticator\ValueObject\LockoutPolicy;
@@ -145,7 +149,7 @@ final class AccountLockoutTest extends TestCase
     #[Test]
     public function lockEndingNowIsOver(): void
     {
-        $store = new class implements \KaririCode\Authenticator\Contract\CounterStore {
+        $store = new class implements CounterStore {
             public function increment(string $key, int $by, int $ttlSeconds): int
             {
                 return 0;
@@ -173,6 +177,167 @@ final class AccountLockoutTest extends TestCase
 
         self::assertNotNull($until);
         self::assertEquals($until, $lockout->lockedUntil('ana'));
+    }
+
+    // ── Attempts at once ─────────────────────────────────────────────────
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anAccountHasAsManyChecksAtOnceAsFailuresLeft(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 3), $clock);
+
+        self::assertSame(3, self::checkedAtOnce($lockout, 10));
+        self::assertSame(3, self::checkedAtOnce($lockout, 10), 'a check that recorded no failure gives its place back');
+
+        $lockout->recordFailure('ana');
+        self::assertSame(2, self::checkedAtOnce($lockout, 10));
+
+        $lockout->recordFailure('ana');
+        $lockout->recordFailure('ana');
+        self::assertSame(0, self::checkedAtOnce($lockout, 10), 'locked');
+        self::assertSame(3, self::checkedAtOnce($lockout, 10, 'bob'));
+
+        $clock->advance(1);
+        self::assertSame(1, self::checkedAtOnce($lockout, 10), 'one by one behind the threshold');
+    }
+
+    /** The other attempt runs, from its start to its end, before each call that this one makes to the store. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function twoAttemptsNeverShareTheLastCheckInWhateverOrderTheyRun(): void
+    {
+        $before = 0;
+        do {
+            $clock = new SteppingClock(self::NOW);
+            $store = new InMemoryCounterStore($clock);
+            $policy = new LockoutPolicy(threshold: 3);
+            $other = new AccountLockout($store, $policy, $clock);
+            $other->recordFailure('ana');
+            $other->recordFailure('ana');
+            $checks = 0;
+            $interrupted = new InterruptedCounterStoreFixture($store, ++$before, static function () use ($other, &$checks): void {
+                self::wrongAttempt($other, $checks);
+            });
+
+            self::wrongAttempt(new AccountLockout($interrupted, $policy, $clock), $checks);
+
+            self::assertSame(1, $checks, "the other attempt ran before call {$before}");
+            self::assertNotNull($other->lockedUntil('ana'));
+        } while ($interrupted->calls >= $before);
+
+        self::assertGreaterThan(5, $before);
+    }
+
+    #[Test]
+    public function aCheckThatAProcessDidNotLiveToEndIsForgottenAfterAMinute(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $store = new InMemoryCounterStore($clock);
+        $store->increment('auth.lockout.checks.' . hash('sha256', 'ana'), 1, 60);
+        $lockout = new AccountLockout($store, new LockoutPolicy(threshold: 1), $clock);
+
+        self::assertSame(0, self::checkedAtOnce($lockout, 1));
+        $clock->advance(59);
+        self::assertSame(0, self::checkedAtOnce($lockout, 1));
+        $clock->advance(1);
+        self::assertSame(1, self::checkedAtOnce($lockout, 1), 'the refusals did not renew it');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCheckThatOutlivesItsReservationMakesRoomForNoOther(): void
+    {
+        $clock = new SteppingClock(self::NOW);
+        $lockout = new AccountLockout(new InMemoryCounterStore($clock), new LockoutPolicy(threshold: 1), $clock);
+
+        $lockout->attempt('ana', static function () use ($clock): LoginResult {
+            $clock->advance(60);
+
+            return self::refused();
+        });
+
+        self::assertSame(1, self::checkedAtOnce($lockout, 10));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCheckThatThrowsGivesItsPlaceBack(): void
+    {
+        $lockout = new AccountLockout(new InMemoryCounterStore(), new LockoutPolicy(threshold: 1));
+
+        try {
+            $lockout->attempt('ana', static fn(): never => throw new \RuntimeException('connection lost'));
+            self::fail('expected the failure of the check');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection lost', $failure->getMessage());
+        }
+
+        self::assertSame(1, self::checkedAtOnce($lockout, 10));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aStoreThatCountsNothingLetsNothingBeChecked(): void
+    {
+        $store = $this->createMock(CounterStore::class);
+        $store->expects(self::once())->method('increment')->willReturn(0);
+
+        self::assertSame(0, self::checkedAtOnce(new AccountLockout($store), 1));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aStoreThatFailsStopsTheAttemptBeforeTheCheck(): void
+    {
+        $store = $this->createStub(CounterStore::class);
+        $store->method('increment')->willThrowException(new \RuntimeException('connection lost'));
+        $this->expectExceptionMessage('connection lost');
+
+        (new AccountLockout($store))->attempt('ana', static fn(): never => self::fail('the credential was checked'));
+    }
+
+    #[Test]
+    public function theStoreNeverSeesThePrincipalOfAnAttempt(): void
+    {
+        $store = new RecordingCounterStore(new SteppingClock(self::NOW));
+        self::checkedAtOnce(new AccountLockout($store), 1, 'ana@example.com');
+
+        $digest = hash('sha256', 'ana@example.com');
+        self::assertSame([], array_diff($store->keys, ["auth.lockout.checks.{$digest}", "auth.lockout.failures.{$digest}", "auth.lockout.lock.{$digest}"]));
+    }
+
+    /** How many of $attempts for the account are checked when each starts while the one before is checked. */
+    private static function checkedAtOnce(AccountLockout $lockout, int $attempts, string $account = 'ana'): int
+    {
+        $checked = 0;
+        $check = static function () use (&$check, &$checked, &$attempts, $lockout, $account): LoginResult {
+            ++$checked;
+            while (--$attempts > 0) {
+                $lockout->attempt($account, $check);
+            }
+
+            return self::refused();
+        };
+        $lockout->attempt($account, $check);
+
+        return $checked;
+    }
+
+    private static function wrongAttempt(AccountLockout $lockout, int &$checks): void
+    {
+        $lockout->attempt('ana', static function () use ($lockout, &$checks): LoginResult {
+            ++$checks;
+            $lockout->recordFailure('ana');
+
+            return self::refused();
+        });
+    }
+
+    private static function refused(): LoginResult
+    {
+        return LoginResult::failed(LoginDeniedException::invalidCredentials());
     }
 
     // ── CredentialStuffingDetector ───────────────────────────────────────

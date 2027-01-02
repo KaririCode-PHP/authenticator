@@ -65,6 +65,8 @@ final class LoginOrchestratorTest extends TestCase
     /** @var list<object> */
     private array $events = [];
 
+    private ?LoginOrchestrator $crowded = null;
+
     protected function setUp(): void
     {
         $this->clock = new SteppingClock(1_800_000_000);
@@ -140,6 +142,35 @@ final class LoginOrchestratorTest extends TestCase
         self::assertSame(LoginStatus::AccountLocked, $login->login(new Credentials('ana@example.com', self::PASSWORD), $this->context)->status);
         self::assertCount(3, $this->users->lookups, 'a locked account is refused before the lookup');
         self::assertFailedEvent('ana@example.com', 'password', LoginStatus::AccountLocked);
+    }
+
+    /** Forty requests at once: each reaches the password check before any of the others has failed. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function attemptsAtOnceAreCheckedOnlyAsOftenAsTheAccountHasFailuresLeft(): void
+    {
+        $provider = $this->crowd(LoginResult::failed(LoginDeniedException::invalidCredentials()), 39, $answers);
+        $login = $this->login(new ProviderRegistry($provider));
+        $this->crowded = $login;
+
+        $last = $login->login(new Credentials('ana@example.com', 'wrong'), $this->context);
+
+        self::assertCount(3, $provider->received, 'the threshold of the lockout');
+        self::assertSame(LoginStatus::AccountLocked, $last->status);
+        self::assertSame(37, count(array_keys($answers, LoginStatus::RateLimited, true)));
+        self::assertSame(LoginStatus::AccountLocked, $login->login(new Credentials('ana@example.com', 'wrong'), $this->context)->status);
+    }
+
+    #[Test]
+    public function rightLoginsAtOnceLockNobodyOut(): void
+    {
+        $provider = $this->crowd(LoginResult::succeeded(self::identity()), 9, $answers);
+        $login = $this->login(new ProviderRegistry($provider));
+        $this->crowded = $login;
+
+        self::assertTrue($login->login(new Credentials('ana@example.com', self::PASSWORD), $this->context)->isSuccess());
+        self::assertSame([2, 7], [count(array_keys($answers, LoginStatus::Succeeded, true)), count(array_keys($answers, LoginStatus::RateLimited, true))]);
+        self::assertTrue($login->login(new Credentials('ana@example.com', self::PASSWORD), $this->context)->isSuccess(), 'and nothing is left of it');
     }
 
     #[Test]
@@ -275,6 +306,22 @@ final class LoginOrchestratorTest extends TestCase
         self::assertTrue($login->login(new Credentials('ana@example.com', self::PASSWORD), $this->context)->isSuccess());
         self::assertSame(LoginStatus::Failed, $login->login(new Credentials('ana@example.com', 'wrong'), $this->context)->status);
         self::assertSame([], $this->events);
+    }
+
+    /**
+     * A provider that starts the next of $others logins while it checks one; $answers holds how they ended.
+     *
+     * @param list<LoginStatus>|null $answers
+     */
+    private function crowd(LoginResult $answer, int $others, ?array &$answers): FixedLoginProvider
+    {
+        $answers = [];
+
+        return new FixedLoginProvider('password', $answer, function () use (&$others, &$answers): void {
+            while ($others-- > 0) {
+                $answers[] = $this->crowded?->login(new Credentials('ana@example.com', 'any'), $this->context)->status;
+            }
+        });
     }
 
     private function login(?ProviderRegistry $providers = null, ?SecondFactor $secondFactor = null, ?LoginGuard $guard = null): LoginOrchestrator

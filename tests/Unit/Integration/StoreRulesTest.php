@@ -55,6 +55,7 @@ final class StoreRulesTest extends TestCase
         yield from self::named([
             ['reads -1 for nothing', 'a key that is missing reads 0'],
             ['answers the old value', 'increment() adds and answers the new value'],
+            ['stops at zero', 'increment() by a negative number goes below zero'],
             ['adds where it puts', 'put() replaces the value'],
             ['deletes nothing', 'delete() removes the key'],
             ['ignores the case', 'every byte of a key counts'],

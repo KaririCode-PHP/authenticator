@@ -64,15 +64,15 @@ final readonly class ClientCertCredential implements Credential
     }
 
     /**
-     * CN attribute of the Subject DN, in either RFC 4514 ("CN=a,O=b") or
-     * OpenSSL ("/CN=a/O=b") notation; empty string when absent. Only an
-     * attribute of its own counts, never the text "CN=" inside the value of
-     * another one (ADR-016). The OpenSSL notation escapes nothing, so a name
-     * with several CN attributes is ambiguous there and gives an empty string.
+     * CN attribute of a Subject DN in RFC 4514 notation ("CN=a,O=b"); empty
+     * when there is none. Only an attribute of its own counts, never the text
+     * "CN=" inside the value of another one. The OpenSSL notation escapes
+     * nothing: "/O=b/CN=a" is also how it writes the organization "b/CN=a",
+     * so a name in it has no CN here (ADR-016, amendment).
      */
     public function commonName(): string
     {
-        return str_starts_with($this->subjectDn, '/') ? $this->oneLineCommonName() : $this->escapedCommonName();
+        return str_starts_with($this->subjectDn, '/') ? '' : $this->escapedCommonName();
     }
 
     /** The CN of the first RDN that has one; empty when the name is not well formed. */
@@ -93,13 +93,6 @@ final readonly class ClientCertCredential implements Credential
             static fn(array $escape): string => strlen($escape[1]) === 2 ? chr((int) hexdec($escape[1])) : $escape[1],
             $value,
         ) ?? '';
-    }
-
-    private function oneLineCommonName(): string
-    {
-        $names = self::commonNames(explode("\0", preg_replace('/\/(?=[A-Za-z0-9.]+=)/', "\0", $this->subjectDn) ?? ''));
-
-        return count($names) === 1 ? $names[0] : '';
     }
 
     /**
